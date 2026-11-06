@@ -99,6 +99,7 @@ import {
   developmentSections,
 } from '../shared/plugins.ts';
 import { resolvePlugins, validateCatalog } from '../shared/plugin-selection.ts';
+import { coreHttpNamespaces } from '../shared/plugin-resolver.ts';
 import { pluginManifestSchema, pluginPackSchema } from '../shared/plugin-schema.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-plugins-'));
@@ -1140,6 +1141,11 @@ test('manifest schemas and catalog checks reject ambiguous or unsupported contra
     assert.throws(() => validateCatalog(withHttp(path), PLUGIN_PACKS), /核心入口/);
   assert.throws(() => validateCatalog(withHttp('/api/operation-browser', '/status'), PLUGIN_PACKS), /核心入口/);
   assert.doesNotThrow(() => validateCatalog(withHttp('/api/operation-browser-tools', '/status'), PLUGIN_PACKS));
+  assert.throws(() => validateCatalog(withHttp('/api/recoveries', '/status'), PLUGIN_PACKS), /核心入口/);
+  assert.throws(() => validateCatalog(withHttp('/api/operation-results', '/12345678-1234-4123-8123-123456789abc'), PLUGIN_PACKS), /核心入口/);
+  assert.throws(() => validateCatalog(withHttp('/api/vms/:vmId/usb-hotplug', '/status'), PLUGIN_PACKS), /核心入口/);
+  assert.throws(() => validateCatalog(withHttp('/api/vms/:vmId/:vmId', '/status'), PLUGIN_PACKS), /核心入口/);
+  assert.doesNotThrow(() => validateCatalog(withHttp('/api/vms/:vmId/usb-hotplug-tools', '/status'), PLUGIN_PACKS));
   assert.throws(() => validateCatalog(withHttp('/api/vms/:vmId/stop'), PLUGIN_PACKS), /核心入口/);
   assert.throws(() => validateCatalog(withHttp('/api/images'), PLUGIN_PACKS), /路由归属冲突/);
   assert.throws(
@@ -1161,6 +1167,36 @@ test('manifest schemas and catalog checks reject ambiguous or unsupported contra
       validateCatalog(change({ contributes: { ...files.contributes, sockets: ['desktop'] } }), PLUGIN_PACKS),
     /WebSocket 归属冲突/,
   );
+});
+
+test('reserved HTTP namespaces follow the core routes and preserve plugin paths', async () => {
+  const { coreOperations } = await import('../server/core-operations.ts');
+  const global = new Set<string>(), vm = new Set<string>();
+  for (const operation of coreOperations) {
+    const [api, resource, instance, child] = operation.path.slice(1).split('/');
+    assert.equal(api, 'api', operation.path);
+    assert.match(resource, /^[a-z][a-z0-9-]*$/, operation.path);
+    global.add(resource);
+    if (resource !== 'vms' || instance === undefined) continue;
+    assert.equal(instance, '{vmId}', operation.path);
+    if (child !== undefined) {
+      assert.match(child, /^[a-z][a-z0-9-]*$/, operation.path);
+      vm.add(child);
+    }
+  }
+  assert.deepEqual([...coreHttpNamespaces.global].sort(), [...global].sort());
+  assert.deepEqual([...coreHttpNamespaces.vm].sort(), [...vm].sort());
+  validateCatalog(PLUGINS, PLUGIN_PACKS);
+
+  const { PluginGeneration } = await import('../src/plugin-generation.ts');
+  const disabled = new PluginGeneration();
+  disabled.update({ version: 1, instances: [] });
+  const instance = '/vms/12345678-1234-4123-8123-123456789abc';
+  assert.equal(disabled.capture('/recoveries'), undefined);
+  assert.equal(disabled.capture(instance + '/usb-hotplug'), undefined);
+  assert.equal(disabled.capture(instance + '/files')?.aborted, true);
+  assert.equal(disabled.identityFor('/community-plugins/extensions/example/status', 'POST'), 'community:example');
+  assert.equal(disabled.capture('/extension/connect', 'OPTIONS'), undefined);
 });
 
 /**

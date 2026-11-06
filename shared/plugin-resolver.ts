@@ -20,6 +20,24 @@ import {
   type PluginRoot,
 } from './plugin-protocol.ts';
 
+// The contract test compares these segments with the server's coreOperations. Keep
+// the shared manifest validator independent of server schemas and the full API client.
+export const coreHttpNamespaces = Object.freeze({
+  global: Object.freeze([
+    'access', 'assistant', 'audit', 'automation-rules', 'bootstrap', 'browser-extensions', 'build-farm',
+    'cold-migrations', 'community-plugins', 'downloads', 'events', 'extension', 'feature-rollouts',
+    'fleet-policy-rollouts', 'gpu-profiles', 'graphql', 'graphql-schema', 'guest', 'host-peers',
+    'host-runtime', 'jobs', 'log-retention', 'mobile-companion', 'monitor', 'native-clipboard',
+    'native-integration', 'network-runtime', 'openapi', 'operation-browser', 'operation-results',
+    'operations', 'plugins', 'recoveries', 'sdk', 'session', 'snapshot-replications', 'storage-pools',
+    'system', 'trusted-updates', 'vms', 'webhooks',
+  ]),
+  vm: Object.freeze([
+    'exec', 'host-mount', 'lockdown', 'logs', 'media-devices', 'memory-reclaim', 'start', 'stop',
+    'trusted-boot', 'usb-hotplug', 'virtio-fs',
+  ]),
+});
+
 /**
  * 中文：比较集合与原数组长度，重复声明时抛出带标签错误；只校验，不改变顺序或自动去重。
  * English: Compare set/array lengths and throw a labeled error for duplicate declarations; validate without changing order or silently deduplicating.
@@ -156,12 +174,13 @@ export function validateCatalog(plugins: PluginManifest[], packs: PluginPack[]) 
       const parts = segments(route.path);
       const global =
         parts.length === 2 &&
-        !['bootstrap', 'system', 'network-runtime', 'plugins', 'jobs', 'events', 'downloads', 'vms', 'audit', 'monitor', 'openapi', 'sdk', 'operation-browser', 'log-retention', 'graphql', 'graphql-schema', 'session', 'webhooks', 'assistant', 'trusted-updates', 'native-integration', 'native-clipboard'].includes(parts[1]);
+        !coreHttpNamespaces.global.includes(parts[1]);
       const vm =
         parts.length === 4 &&
         parts[1] === 'vms' &&
         parts[2] === ':vmId' &&
-        !['start', 'stop', 'exec', 'logs', 'lockdown'].includes(parts[3]);
+        parts[3] !== ':vmId' &&
+        !coreHttpNamespaces.vm.includes(parts[3]);
       if (!global && !vm && route.path !== '/api/vms/batch')
         throw new Error(`路由占用核心入口或路径不支持：${route.path}`);
       if (routes.some((path) => overlaps(path, route.path))) throw new Error(`路由归属冲突：${route.path}`);
