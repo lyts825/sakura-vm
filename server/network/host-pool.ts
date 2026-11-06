@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ROOT } from '../paths.ts';
+import { qemuToolPath } from '../../scripts/qemu-tools.mjs';
 import { hostRuntime, type ResourceLease } from '../host-runtime/index.ts';
 import { AppError } from '../../shared/errors.ts';
 
@@ -488,10 +489,7 @@ class HostWorker {
    * Failure handling: Catch paths execute `lease.release();`; `throw error;`; these statements determine whether a failure is absorbed or rejected again.
    */
   private ensureBackend(binary: unknown) {
-    const expected = join(
-      process.env.SAKURA_QEMU_DIR || join(ROOT, '.tools/qemu'),
-      `qemu-system-x86_64${process.platform === 'win32' ? '.exe' : ''}`,
-    );
+    const expected = qemuToolPath(ROOT, 'qemu-system-x86_64');
     /**
      * 入口 / Entry: HostWorker.ensureBackend.normalize.
      * 功能：在管理宿主网络工作进程和连接池中，执行此领域的具体处理步骤并返回其结果；本入口产生 `process.platform === 'win32' ? resolve(file).toLowerCase() : resolve(file)` 供上层消费（`HostWorker`）。

@@ -2,7 +2,6 @@
  * 模块职责：创建 QEMU/PosixLoom 引擎与运行后端，启动前检查所需宿主二进制及构建资源。
  * Module purpose: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
  */
-import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { writeStore } from './local-store.ts';
 import { join } from 'node:path';
@@ -15,6 +14,7 @@ import {
   NATIVE_COMMAND_ADAPTERS,
 } from '../.vendor/posixloom/dist/src/index.js';
 import { ROOT, DATA } from './paths.ts';
+import { isQemuExecutable, qemuToolPath, qemuToolsIssue } from '../scripts/qemu-tools.mjs';
 import { AppError } from '../shared/errors.ts';
 import { qemuCpuModel } from '../shared/hardware.ts';
 import { processSupervisor, type ProcessAdmission } from './process-supervisor.ts';
@@ -45,26 +45,24 @@ type RunOptions = {
  * 设计：二进制来自固定受支持位置，创建失败关闭已创建运行时；工具调用经监督与网络层归属，不允许任意替换程序。
  * Design: Binaries come from supported fixed paths, failed construction closes runtime resources and tools remain supervised/network-owned.
  * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
- * 输出 / Returns: `{ runtime, service, run, runStatus, version, whpxAvailable, qemuIoAvailable, aarch64Available: existsSync(binaries['sakura-qe…`.
+ * 输出 / Returns: PosixLoom 服务、QEMU 命令入口和可用能力 / PosixLoom service, managed QEMU commands and available capabilities.
  * 副作用 / Effects: `mkdir`; `writeStore`; `RuntimeManager.create`; `runtime.close`; `abort.abort`; 更新 / updates `process.env.POSIXLOOM_DATA_ROOT`, `whpxAvailable`.
- * 拒绝 / Refusals: 条件 / conditions `!existsSync(binary)`; `process.platform === 'win32' && !runtime.findNativeHost()`; 异常 / errors `new AppError(`缺少 QEMU：${binary}。请运行 npm run setup。`, 503)`; `new AppError('请先构建 PosixLoom Native Host：npm run setup', 503)`.
+ * 拒绝 / Refusals: 模拟器、磁盘工具或 Windows 原生宿主不可用时返回 503 / Required emulator, image tool or Windows native host unavailable.
  * 收尾：退出 try 区域时始终执行 `abort.abort();`; `await probe;`；这些步骤也适用于异常退出。
  * Finalization: Leaving the try region always executes `abort.abort();`; `await probe;`; these steps also apply to exceptional exits.
  * 失败处理：catch 分支执行 `if (!exited) await delay(100);`，是否吞掉错误或重新拒绝由这些语句决定。
  * Failure handling: Catch paths execute `if (!exited) await delay(100);`; these statements determine whether a failure is absorbed or rejected again.
  */
 export async function createRuntime() {
-  const qemuDir = process.env.SAKURA_QEMU_DIR || join(ROOT, '.tools/qemu');
-  const suffix = process.platform === 'win32' ? '.exe' : '';
+  const issue = qemuToolsIssue(ROOT, { requireIo: false });
+  if (issue) throw new AppError(issue, 503);
   const binaries = {
-    'sakura-qemu': join(qemuDir, `qemu-system-x86_64${suffix}`),
-    'sakura-qemu-aarch64': join(qemuDir, `qemu-system-aarch64${suffix}`),
-    'sakura-img': join(qemuDir, `qemu-img${suffix}`),
-    'sakura-io': join(qemuDir, `qemu-io${suffix}`),
+    'sakura-qemu': qemuToolPath(ROOT, 'qemu-system-x86_64'),
+    'sakura-qemu-aarch64': qemuToolPath(ROOT, 'qemu-system-aarch64'),
+    'sakura-img': qemuToolPath(ROOT, 'qemu-img'),
+    'sakura-io': qemuToolPath(ROOT, 'qemu-io'),
   };
-  for (const binary of [binaries['sakura-qemu'], binaries['sakura-img']])
-    if (!existsSync(binary)) throw new AppError(`缺少 QEMU：${binary}。请运行 npm run setup。`, 503);
-  const qemuIoAvailable = existsSync(binaries['sakura-io']);
+  const qemuIoAvailable = isQemuExecutable(binaries['sakura-io']);
   const data = join(DATA, 'posixloom');
   await mkdir(join(data, 'config'), { recursive: true });
   await writeStore(join(data, 'config/config.json'), {
@@ -85,9 +83,7 @@ export async function createRuntime() {
          * 入口 / Entry: createRuntime.activate.
          * 功能：在创建 QEMU/PosixLoom 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`runtime.ts`）。
          * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; the calls and state transitions below complete the operation. Module context: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
-         * 处理：通过 `context.provide`, `existsSync` 协调依赖；下列分支决定是否继续、返回或拒绝。
-         * Processing: Coordinates its dependencies through `context.provide`, `existsSync`; the branches below determine continuation, return or refusal.
-         * 分支 / Branches: `existsSync(executable)`.
+         * 处理：仅登记可执行的 QEMU 工具。 / Register the QEMU tools present as executable files.
          * 输入 / Inputs: context
          * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
          * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
@@ -107,7 +103,7 @@ export async function createRuntime() {
             adapt: (argv) => ({ argv: [...argv], decisions: [] }),
           });
           for (const [name, executable] of Object.entries(binaries))
-            if (existsSync(executable))
+            if (isQemuExecutable(executable))
               context.provide(NATIVE_COMMANDS, {
                 name,
                 executable,
@@ -128,15 +124,14 @@ export async function createRuntime() {
    * 入口 / Entry: createRuntime.execute.
    * 功能：在创建 QEMU/PosixLoom 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；本入口产生 `processSupervisor.run( { owner: options.owner || 'core:qemu', kind, label: tool, lane: options.lane, signal: options.signal, …` 供上层消费（`runtime.ts`）。
    * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; this entry produces `processSupervisor.run( { owner: options.owner || 'core:qemu', kind, label: tool, lane: options.lane, signal: options.signal, …` for its caller. Module context: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
-   * 处理：通过 `existsSync`, `tool.startsWith`, `args.includes`, `processSupervisor.run` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `existsSync`, `tool.startsWith`, `args.includes`, `processSupervisor.run`; the branches below determine continuation, return or refusal.
+   * 处理：检查可执行文件并将命令交给进程监管器。 / Check the executable before passing the command to the process supervisor.
    * 输入 / Inputs: tool: keyof typeof binaries; args: string[]; options: RunOptions
    * 输出 / Returns: `processSupervisor.run( { owner: options.owner || 'core:qemu', kind, label: tool, lane: options.lane, signal: options.signal, …`.
    * 副作用 / Effects: `tool.startsWith`.
-   * 拒绝 / Refusals: 条件 / conditions `!Object.hasOwn(binaries, tool) || !existsSync(binaries[tool])`; 异常 / errors `new AppError('未登记或不可用的 QEMU 工具', 503)`.
+   * 拒绝 / Refusals: 未登记或不能执行的工具返回 503 / Unknown or unavailable tools return 503.
    */
   const execute = async (tool: keyof typeof binaries, args: string[], options: RunOptions) => {
-    if (!Object.hasOwn(binaries, tool) || !existsSync(binaries[tool]))
+    if (!Object.hasOwn(binaries, tool) || !isQemuExecutable(binaries[tool]))
       throw new AppError('未登记或不可用的 QEMU 工具', 503);
     const kind =
       options.processKind || (tool.startsWith('sakura-qemu') && !args.includes('--version') ? 'vm' : 'tool');
@@ -319,7 +314,7 @@ export async function createRuntime() {
     version,
     whpxAvailable,
     qemuIoAvailable,
-    aarch64Available: existsSync(binaries['sakura-qemu-aarch64']),
+    aarch64Available: isQemuExecutable(binaries['sakura-qemu-aarch64']),
   };
 }
 export type Engine = Awaited<ReturnType<typeof createRuntime>>;

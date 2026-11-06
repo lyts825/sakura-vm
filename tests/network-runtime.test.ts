@@ -17,7 +17,7 @@ import ts from 'typescript';
 import { NetworkRuntime, NetworkScope, networkDefaults } from '../server/network/index.ts';
 import { availablePort } from '../server/network/vm-backend.ts';
 import { ROOT } from '../server/paths.ts';
-import { join } from 'node:path';
+import { qemuToolPath } from '../scripts/qemu-tools.mjs';
 import { networkBoundaryErrors } from '../scripts/network-boundaries.ts';
 
 /**
@@ -450,10 +450,7 @@ test('network boundary detects raw primitives, global fetch and SDK defaults, wh
   );
 });
 
-const qemu = join(
-  process.env.SAKURA_QEMU_DIR || join(ROOT, '.tools/qemu'),
-  `qemu-system-x86_64${process.platform === 'win32' ? '.exe' : ''}`,
-);
+const qemu = qemuToolPath(ROOT, 'qemu-system-x86_64');
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
  * English: Arrange inputs, invoke the subject and assert actual results for the regression scenario below.

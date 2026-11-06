@@ -4,7 +4,8 @@
  */
 import { constants, existsSync } from 'node:fs';
 import { copyFile, lstat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { qemuToolPath } from '../scripts/qemu-tools.mjs';
 import { AppError } from '../shared/errors.ts';
 import { ROOT, vmDir } from './paths.ts';
 import { regularDirectory } from './local-store.ts';
@@ -22,7 +23,7 @@ import { regularDirectory } from './local-store.ts';
  * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
  */
 function paths(architecture: 'x86_64' | 'aarch64' = 'x86_64') {
-  const share = join(process.env.SAKURA_QEMU_DIR || join(ROOT, '.tools/qemu'), 'share');
+  const share = join(dirname(qemuToolPath(ROOT, 'qemu-system-x86_64')), 'share');
   const bundled = architecture === 'aarch64'
     ? { code: join(share, 'edk2-aarch64-code.fd'), template: join(share, 'edk2-arm-vars.fd') }
     : { code: join(share, 'edk2-x86_64-code.fd'), template: join(share, 'edk2-i386-vars.fd') };

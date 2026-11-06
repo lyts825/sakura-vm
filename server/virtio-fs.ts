@@ -12,6 +12,7 @@ import type { BootAttachment } from './machines.ts';
 import type { VmAccess as Machines } from './vm-access.ts';
 import { AppError } from '../shared/errors.ts';
 import { DATA, ROOT } from './paths.ts';
+import { qemuToolPath } from '../scripts/qemu-tools.mjs';
 import { type VMRecord } from '../shared/contracts/vm.ts';
 import { quote } from './shell.ts';
 import { readStore, regularDirectory, within, writeStore } from './local-store.ts';
@@ -31,26 +32,19 @@ type BinaryProbe = (file: string, args: string[]) => Promise<BinaryResult>;
 type Paths = { qemu: string; virtiofsd: string };
 /**
  * 入口 / Entry: virtioFsPaths.
- * 功能：在探测并管理 Virtio-FS 宿主共享与客户机挂载中，执行此领域的具体处理步骤并返回其结果；本入口产生 `{ qemu: join( root, `qemu-system-${architecture === 'aarch64' ? 'aarch64' : 'x86_64'}${process.platform === 'win32' ? '.exe' …` 供上层消费（`virtio-fs.ts`）。
- * Purpose: Executes the domain-specific processing steps and returns their outcome in `virtio-fs.ts`; this entry produces `{ qemu: join( root, `qemu-system-${architecture === 'aarch64' ? 'aarch64' : 'x86_64'}${process.platform === 'win32' ? '.exe' …` for its caller. Module context: Probes/owns Virtio-FS shares and guest mounts, checking backend availability and helper-process resources.
- * 处理：通过 `join`, `inline.find` 协调依赖；下列分支决定是否继续、返回或拒绝。
- * Processing: Coordinates its dependencies through `join`, `inline.find`; the branches below determine continuation, return or refusal.
+ * 功能：按客户机架构选择 QEMU，并查找 Virtio-FS 守护程序。 / Locate the emulator for this guest architecture and the Virtio-FS daemon.
  * 输入 / Inputs: architecture: string
- * 输出 / Returns: Paths；结果来自 / values from `{ qemu: join( root, `qemu-system-${architecture === 'aarch64' ? 'aarch64' : 'x86_64'}${process.platform === 'win32' ? '.exe' …`.
+ * 输出 / Returns: Paths.
  * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
  * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
  */
 export const virtioFsPaths = (architecture: string): Paths => {
-  const root = process.env.SAKURA_QEMU_DIR || join(ROOT, '.tools/qemu');
   const installedDaemon =
     process.platform === 'linux'
       ? ['/usr/libexec/virtiofsd', '/usr/lib/qemu/virtiofsd'].find(existsSync)
       : undefined;
   return {
-    qemu: join(
-      root,
-      `qemu-system-${architecture === 'aarch64' ? 'aarch64' : 'x86_64'}${process.platform === 'win32' ? '.exe' : ''}`,
-    ),
+    qemu: qemuToolPath(ROOT, architecture === 'aarch64' ? 'qemu-system-aarch64' : 'qemu-system-x86_64'),
     virtiofsd: process.env.SAKURA_VIRTIOFSD_PATH || installedDaemon || 'virtiofsd',
   };
 };

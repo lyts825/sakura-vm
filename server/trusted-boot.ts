@@ -6,28 +6,29 @@ import { hostProcess } from './host-process.ts';
 import { AppError } from '../shared/errors.ts';
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { qemuToolPath } from '../scripts/qemu-tools.mjs';
 import type { VmAccess as Machines } from './vm-access.ts';
 import { ROOT } from './paths.ts';
 
 export type TrustedBootPaths = { qemu: string; secureFirmware: string; varsTemplate: string; swtpm: string };
 /**
  * 入口 / Entry: trustedBootPaths.
- * 功能：在探测宿主可信启动支持并生成客户机检查命令中，执行此领域的具体处理步骤并返回其结果；本入口产生 `{ qemu: join(root, `qemu-system-x86_64${process.platform === 'win32' ? '.exe' : ''}`), secureFirmware: process.env.SAKURA_SEC…` 供上层消费（`trusted-boot.ts`）。
- * Purpose: Executes the domain-specific processing steps and returns their outcome in `trusted-boot.ts`; this entry produces `{ qemu: join(root, `qemu-system-x86_64${process.platform === 'win32' ? '.exe' : ''}`), secureFirmware: process.env.SAKURA_SEC…` for its caller. Module context: Probes host trusted-boot support and constructs guest checks, distinguishing QEMU and swtpm capabilities.
+ * 功能：选择当前 QEMU、可信启动固件和 swtpm。 / Locate the selected emulator, Secure Boot firmware and swtpm.
  * 处理：通过 `join`, `existsSync` 协调依赖；下列分支决定是否继续、返回或拒绝。
  * Processing: Coordinates its dependencies through `join`, `existsSync`; the branches below determine continuation, return or refusal.
  * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
- * 输出 / Returns: TrustedBootPaths；结果来自 / values from `{ qemu: join(root, `qemu-system-x86_64${process.platform === 'win32' ? '.exe' : ''}`), secureFirmware: process.env.SAKURA_SEC…`.
+ * 输出 / Returns: TrustedBootPaths.
  * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
  * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
  */
 export const trustedBootPaths = (): TrustedBootPaths => {
-  const root = process.env.SAKURA_QEMU_DIR || join(ROOT, '.tools/qemu');
+  const qemu = qemuToolPath(ROOT, 'qemu-system-x86_64');
+  const root = dirname(qemu);
   const bundledCode = join(root, 'share', 'edk2-x86_64-secure-code.fd');
   const bundledVars = join(root, 'share', 'edk2-x86_64-secure-vars.fd');
   return {
-    qemu: join(root, `qemu-system-x86_64${process.platform === 'win32' ? '.exe' : ''}`),
+    qemu,
     secureFirmware: process.env.SAKURA_SECURE_BOOT_CODE ||
       (existsSync(bundledCode) ? bundledCode : '/usr/share/OVMF/OVMF_CODE_4M.ms.fd'),
     varsTemplate: process.env.SAKURA_SECURE_BOOT_VARS ||

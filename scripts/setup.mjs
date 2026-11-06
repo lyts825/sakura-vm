@@ -5,6 +5,7 @@ const setupNetwork = networkFor('tool:setup');
 const { fetch } = setupNetwork;
 import { mkdir, writeFile } from 'node:fs/promises';
 import { downloadAsset } from './download-asset.mjs';
+import { qemuToolsIssue } from './qemu-tools.mjs';
 import { existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,9 @@ import { patchPosixLoomRuntime } from './patch-posixloom-process.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 process.chdir(root);
+const initialQemuIssue = qemuToolsIssue(root);
+if (initialQemuIssue && (process.platform !== 'win32' || process.env.SAKURA_QEMU_DIR))
+  throw new Error(initialQemuIssue);
 /** 启动准备工具时注入受管代理环境，等待零退出并总在 finally 关闭本轮代理租约。
  * Inject managed proxy environment into setup tools, await zero exit and always close this proxy lease in finally. */
 const run = async (exe, args, cwd = root) => {
@@ -51,13 +55,7 @@ await npm(['ci'], vendor);
 await patchPosixLoomRuntime(vendor, { distribution: false });
 await npm(['run', 'build:all'], vendor);
 await patchPosixLoomRuntime(vendor);
-if (
-  process.platform === 'win32' &&
-  !process.env.SAKURA_QEMU_DIR &&
-  (!existsSync('.tools/qemu/qemu-system-x86_64.exe') ||
-    !existsSync('.tools/qemu/qemu-img.exe') ||
-    !existsSync('.tools/qemu/qemu-io.exe'))
-) {
+if (initialQemuIssue) {
   // Extract portable binaries; no installer, registry changes or administrator privileges.
   if (!existsSync('.tools/7zip/7z.exe')) {
     await download(
@@ -90,6 +88,8 @@ if (
     'share/*',
     'lib/*',
   ]);
+  const extractedQemuIssue = qemuToolsIssue(root);
+  if (extractedQemuIssue) throw new Error(extractedQemuIssue);
 }
 await download(ALPINE_URL, '.data/images/alpine-3.23.qcow2', ALPINE_SHA512);
 await writeFile(

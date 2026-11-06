@@ -15,11 +15,9 @@ import { join } from 'node:path';
 import { HostRuntime } from '../server/host-runtime/index.ts';
 import { HostNetworkPool } from '../server/network/host-pool.ts';
 import { ROOT } from '../server/paths.ts';
+import { qemuToolPath } from '../scripts/qemu-tools.mjs';
 
-const binary = join(
-  process.env.SAKURA_QEMU_DIR || join(ROOT, '.tools/qemu'),
-  `qemu-system-x86_64${process.platform === 'win32' ? '.exe' : ''}`,
-);
+const binary = qemuToolPath(ROOT, 'qemu-system-x86_64');
 const options = { maxWorkers: 4, connectionsPerWorker: 8, scaleAt: 1, idleMs: 60_000 };
 /**
  * 中文功能：完成本组用例中的受控步骤；效果通过调用记录、状态或断言观察。

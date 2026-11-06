@@ -41,6 +41,7 @@ await mkdir(join(root, '.sakura-server/docs'), { recursive: true });
 for (const file of ['network-runtime.md', 'delegated-actions.md', 'incident-capture.md', 'browser-lab.md', 'database-evolution.md', 'model-evaluation.md', 'event-lab.md', 'flow-studio.md', 'media-studio.md', 'learning-lab.md', 'suite-execution.md', 'release-2.8.0.md', 'release-2.8.1.md'])
   await cp(join(root, 'docs', file), join(root, '.sakura-server/docs', file));
 const networkSources = [
+  'scripts/qemu-tools.mjs',
   'server/network-entry.ts',
   'server/network/core.ts',
   'server/network/index.ts',

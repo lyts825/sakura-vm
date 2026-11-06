@@ -4,9 +4,9 @@
  */
 import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { HostNetworkPool } from './host-pool.ts';
 import { ROOT } from '../paths.ts';
+import { qemuToolPath } from '../../scripts/qemu-tools.mjs';
 
 export type VmNetworkOptions = {
   vmId: string;
@@ -143,10 +143,7 @@ export class VmNetworkBackend {
     });
     const id = 'n' + randomUUID().replaceAll('-', '');
     const hubid = ++this.nextHub;
-    const binary = join(
-      process.env.SAKURA_QEMU_DIR || join(ROOT, '.tools/qemu'),
-      `qemu-system-x86_64${process.platform === 'win32' ? '.exe' : ''}`,
-    );
+    const binary = qemuToolPath(ROOT, 'qemu-system-x86_64');
     /**
      * 入口 / Entry: VmNetworkBackend.attach.command.
      * 功能：把本层请求转交 `pin.call`，沿用该实现的结果与失败路径。

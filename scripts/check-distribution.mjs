@@ -117,6 +117,7 @@ if (process.platform === 'win32') {
     await readFile(join(root, '.sakura-server/assets/network-runtime.json'), 'utf8'),
   );
   const sources = [
+    'scripts/qemu-tools.mjs',
     'server/network-entry.ts',
     'server/network/core.ts',
     'server/network/index.ts',

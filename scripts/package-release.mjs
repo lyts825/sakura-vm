@@ -66,6 +66,7 @@ await mkdir(join(output, 'scripts', 'patches'));
 for (const file of [
   'setup.mjs',
   'download-asset.mjs',
+  'qemu-tools.mjs',
   'patch-posixloom-process.mjs',
   'patches/posixloom-process.json',
   'patches/posixloom-environment.json',
