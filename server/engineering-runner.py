@@ -1288,7 +1288,7 @@ def runtime_versions(root):
     result = {}
     for name, args in RUNTIME_TOOLS.items():
         if shutil.which(args[0]):
-            command = run(args, root, timeout=10, check=False)
+            command = run(args, root, timeout=60, check=False)
             result[name] = dict(path=shutil.which(args[0]), version=(command['stdout'] or command['stderr']).strip()[:2000], code=command['code'])
         else:
             result[name] = None
@@ -1339,7 +1339,11 @@ def environment_snapshot(root):
             if not file.is_file() or file.stat().st_size > 16 * 1024 * 1024:
                 raise Failure('依赖文件类型或大小不受支持：' + name)
             locks[name] = hashlib.sha256(file.read_bytes()).hexdigest()
-    tools = {name: value['version'] if value else None for name, value in runtime_versions(root).items()}
+    versions = runtime_versions(root)
+    for name, value in versions.items():
+        if value and (value['code'] != 0 or not value['version']):
+            raise Failure('环境工具版本尚未确认：' + name, exitCode=value['code'])
+    tools = {name: value['version'] if value else None for name, value in versions.items()}
     return dict(version=1, system=dict(os_info, architecture=platform.machine(), manager=manager), packages=packages, tools=tools, locks=locks)
 
 

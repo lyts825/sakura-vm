@@ -362,6 +362,12 @@ class Capabilities(unittest.TestCase):
         runner.run(['npm', 'install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], self.root)
         captured = self.execute('reproducible-env', mode='capture')
         self.assertGreater(captured['packages'], 0)
+        lock = self.root / '.sakura/environment.lock.json'
+        original = lock.read_bytes()
+        with patch.object(runner, 'runtime_versions', return_value={'npm': {'code': 124, 'version': ''}}):
+            with self.assertRaisesRegex(runner.Failure, '环境工具版本尚未确认：npm'):
+                self.execute('reproducible-env', mode='capture')
+        self.assertEqual(lock.read_bytes(), original)
         self.assertEqual(self.execute('reproducible-env', mode='verify')['code'], 0)
         installed = self.execute('reproducible-env', mode='install', installSystem=False, timeout=60)
         self.assertEqual(installed['code'], 0, installed)

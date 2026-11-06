@@ -162,17 +162,43 @@ try {
   await operate('command-risk', { command: 'rm -rf build' });
   console.log('Checking reviewed npm dependency upgrade in the guest');
   const fixture = '/workspace/dependency-bot-fixture';
-  assert.equal((await machines.exec(id, `mkdir -p ${fixture}`)).code, 0);
+  // Use a guest-local registry so the real npm review/apply/restore exercise has fixed versions.
+  const packageName = 'sakura-smoke-dependency';
+  const registry = 'http://127.0.0.1:18765';
+  const registrySetup = await machines.exec(id, `set -eu
+mkdir -p ${fixture} /tmp/sakura-npm-registry
+cd /tmp/sakura-npm-registry
+python3 - <<'PY'
+import base64, hashlib, io, json, tarfile
+from pathlib import Path
+name = '${packageName}'
+versions = {}
+for version in ('6.0.0', '7.0.0'):
+    manifest = dict(name=name, version=version)
+    content = json.dumps(manifest).encode()
+    archive = Path(f'{name}-{version}.tgz')
+    with tarfile.open(archive, 'w:gz') as tar:
+        info = tarfile.TarInfo('package/package.json')
+        info.size = len(content)
+        tar.addfile(info, io.BytesIO(content))
+    integrity = 'sha512-' + base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
+    versions[version] = {**manifest, 'dist': dict(tarball='${registry}/' + archive.name, integrity=integrity)}
+Path(name).write_text(json.dumps({'name': name, 'dist-tags': {'latest': '7.0.0'}, 'versions': versions}))
+PY
+busybox httpd -p 127.0.0.1:18765 -h /tmp/sakura-npm-registry
+wget -qO /dev/null ${registry}/${packageName}`);
+  assert.equal(registrySetup.code, 0, registrySetup.stderr);
+  await machines.writeGuestFile(id, fixture + '/.npmrc', 'registry=' + registry + '/\nfetch-retries=0\n', false);
   await machines.writeGuestFile(
     id,
     fixture + '/package.json',
-    JSON.stringify({ name: 'sakura-bot-smoke', version: '1.0.0', dependencies: { 'is-number': '6.0.0' } }),
+    JSON.stringify({ name: 'sakura-bot-smoke', version: '1.0.0', dependencies: { [packageName]: '6.0.0' } }),
     false,
   );
   const npmLock = await machines.exec(
     id,
     `cd ${fixture} && npm install --package-lock-only --ignore-scripts --no-audit --no-fund`,
-    90000,
+    300_000,
   );
   assert.equal(npmLock.code, 0, npmLock.stderr);
   await features.workspaces.save(id, { directory: fixture, environment: {} });
@@ -183,7 +209,7 @@ try {
     const job: any = await features.next.action(id!, {
       action: 'run',
       featureId: 'dependency-bot',
-      options,
+      options: { timeout: 300, ...options },
     });
     await features.next.jobs.wait(job.key);
     const state = features.next.jobs.view(job.key)!;
@@ -191,16 +217,16 @@ try {
     return (await features.next.jobs.result(job.id)) as any;
   };
   const upgradeScan = await botRun({ mode: 'scan', allowMajor: true });
-  const upgradePlan = upgradeScan.candidates.find((candidate: any) => candidate.name === 'is-number');
+  const upgradePlan = upgradeScan.candidates.find((candidate: any) => candidate.name === packageName);
   assert.equal(upgradePlan?.target, '7.0.0');
   const upgrade = await botRun({ mode: 'apply', allowMajor: true, planId: upgradePlan.planId });
   assert.equal(upgrade.updated.target, '7.0.0');
   const upgradedManifest = await machines.exec(id, `cat ${fixture}/package.json`);
-  assert.equal(JSON.parse(upgradedManifest.stdout).dependencies['is-number'], '7.0.0');
+  assert.equal(JSON.parse(upgradedManifest.stdout).dependencies[packageName], '7.0.0');
   const reverted = await botRun({ mode: 'restore', revisionId: upgrade.revisionId });
   assert.equal(reverted.restoredFrom, upgrade.revisionId);
   const restoredManifest = await machines.exec(id, `cat ${fixture}/package.json`);
-  assert.equal(JSON.parse(restoredManifest.stdout).dependencies['is-number'], '6.0.0');
+  assert.equal(JSON.parse(restoredManifest.stdout).dependencies[packageName], '6.0.0');
   await features.workspaces.save(id, {
     directory: '/workspace/app',
     environment: { MODE: 'dev', FLAG: 'true' },
@@ -266,7 +292,7 @@ try {
   const { ReverseTunnels } = await import('../server/reverse-tunnels.ts');
   const tunnels = new ReverseTunnels(projectVm, features.workspaces);
   // Software emulation must finish the real UID, cgroup and listener proofs within the lease.
-  const software = !process.env.SAKURA_TEST_ACCELERATOR || process.env.SAKURA_TEST_ACCELERATOR === 'tcg';
+  const software = process.env.SAKURA_TEST_ACCELERATOR === 'tcg';
   const leaseSeconds = software ? 300 : 60;
   const expirySeconds = software ? 120 : 10;
   try {
