@@ -180,7 +180,14 @@ export class VmSnapshots {
       const physical = disk.find(item => item.name === id);
       if (!physical) continue;
       const file = this.snapshotIdentityFile(vm.id, id);
-      storedIdentity.parse(JSON.parse(await readFile(file, 'utf8')));
+      try {
+        storedIdentity.parse(JSON.parse(await readFile(file, 'utf8')));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+        if (!(error instanceof SyntaxError || error instanceof z.ZodError)) throw error;
+        console.warn('历史快照身份文件无效，已保留原文件', vm.id, id);
+        continue;
+      }
       const created = physical['date-sec'] === undefined ? (await stat(file)).mtime : new Date(physical['date-sec'] * 1000);
       await this.publish(vm, { id, name: '恢复的快照 ' + id.slice(0, 8), createdAt: created.toISOString(),
         ...(physical['vm-state-size'] > 0 ? { consistency: 'vmstate' as const } : {}) });

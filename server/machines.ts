@@ -418,8 +418,14 @@ export class Machines extends EventEmitter {
     }
     for (const vm of this.records.values()) {
       await this.disks.recover(vm);
-      await this.snapshots.recover(vm);
-      await this.snapshots.recoverLegacy(vm);
+      try {
+        await this.snapshots.recover(vm);
+        await this.snapshots.recoverLegacy(vm);
+      } catch {
+        // Keep the original journal. Starting this VM retries recovery under its lock.
+        vm.lastError = '快照恢复待处理，请核对实例磁盘和快照记录后重试';
+        console.warn('快照恢复待处理', vm.id);
+      }
     }
     if ([...this.records.values()].some((vm) => vm.sandbox)) {
       await this.expireSandboxes();
@@ -1921,6 +1927,7 @@ export class Machines extends EventEmitter {
           throw new AppError('迁移目标实例必须处于停止状态', 409);
         if (this.live.has(id)) return this.view(id);
         await this.snapshots.recover(vm);
+        await this.snapshots.recoverLegacy(vm);
         if (vm.haWitnessEnrollment) {
           if (!this.haStartGuards.size)
             throw new AppError('见证启动校验不可用，拒绝启动已登记实例',
