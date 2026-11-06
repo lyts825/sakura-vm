@@ -197,7 +197,9 @@ export async function reverseTunnelIdentityOptions(t: { after: /**
      */
     runTask: async (...args) => {
       const [transport, id, project, execution, signal, _log, timeout, _agent, _cleanup, pins] = args;
-      assert.equal(transport, machines); assert.equal(timeout, 10000); assert.equal(pins?.expectedLive, machines.live.get(id));
+      assert.equal(transport, machines);
+      assert.equal(pins?.expectedLive, machines.live.get(id));
+      assert.equal(timeout, pins?.expectedLive?.accelerator === 'tcg' ? 60_000 : 10_000);
       assertHeld(project); signal.throwIfAborted(); projectIdentityPayload(execution);
       executions.push({ project: clone(project), ...execution }); events.push(binding(project) + ':uid-probe');
       const guest = machines as unknown as { commands?: string[]; hanging?: boolean };

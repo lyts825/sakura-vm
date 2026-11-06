@@ -356,7 +356,9 @@ function proof(f: Awaited<ReturnType<typeof fixture>>, scope = alpha) {
  * Design: Advance controlled steps in the source await order, allowing responses, cancellation or state changes to be arranged at asynchronous boundaries.
  */
 test('original named UID, home and complete durable intent precede the first broker frame', async t => {
-  const f = await fixture(t); const opened = await f.open(); const row = (await f.model.read()).sessions[0];
+  const f = await fixture(t);
+  Object.assign(f.live, { accelerator: 'tcg' });
+  const opened = await f.open(); const row = (await f.model.read()).sessions[0];
   reverseTunnelSessionSchema.parse(row); assert.equal(row.projectId, alpha); assert.equal(row.localPort, opened.localPort);
   assert.equal(row.execution.identity.uid, row.execution.identity.gid); assert.notEqual(row.execution.identity.uid, 0);
   assert.match(row.execution.identity.home, /^\/var\/lib\/sakura-project-homes\/[a-f0-9-]{36}$/);

@@ -572,8 +572,11 @@ export class ReverseTunnels {
     const execution = { command: probeCommand, environment: resolved.environment };
     try { projectIdentityPayload(execution); }
     catch { throw new AppError('临时隧道探测环境超过受保护输入边界', 413, 'PROJECT_IDENTITY_PAYLOAD_INVALID'); }
+    // This protected channel starts the project launcher as well as the Python probe.
+    // It runs before the tunnel lease is issued and remains bound to the original VM.
+    const probeTimeout = capture.live.accelerator === 'tcg' ? 60_000 : 10_000;
     const result = await (this.options.runTask || projectIdentityTask)(this.machines, capture.vmId, capture.project, execution,
-      capture.signal, undefined, 10000, undefined, undefined, { expectedLive: capture.live });
+      capture.signal, undefined, probeTimeout, undefined, undefined, { expectedLive: capture.live });
     await this.assertCapture(capture);
     if (!result || !Number.isInteger(result.code) || typeof result.stdout !== 'string' || typeof result.stderr !== 'string' ||
         Buffer.byteLength(result.stdout) + Buffer.byteLength(result.stderr) > 1024 * 1024)
