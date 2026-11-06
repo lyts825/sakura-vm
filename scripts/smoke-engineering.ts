@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { authorizeOwnedProjectFixture } from './owned-project-fixture.ts';
+import { quote } from '../server/shell.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-engineering-vm-'));
 await mkdir(join(directory, 'images'), { recursive: true });
@@ -20,6 +21,23 @@ await machines.init();
 const features = await Features.create(machines, ['extensions', 'platform', 'git', 'commands']);
 const projectVm = features.system.vm('operation-host', machines);
 let id: string | undefined;
+
+async function startGuestHttpServer(vmId: string, directory: string, port: number, resource: string) {
+  const log = '/tmp/sakura-http-' + port + '.log';
+  const url = 'http://127.0.0.1:' + port + '/' + resource;
+  const server = await machines.exec(vmId, [
+    'set -eu', 'cd ' + quote(directory),
+    `nohup python3 -m http.server ${port} --bind 127.0.0.1 >${quote(log)} 2>&1 </dev/null &`,
+    'pid=$!', 'for attempt in $(seq 1 60); do',
+    '  if ! kill -0 "$pid" 2>/dev/null; then break; fi',
+    `  if wget -q -T 1 -O /dev/null ${quote(url)}; then echo "$pid"; exit 0; fi`,
+    '  sleep 1', 'done', 'cat ' + quote(log) + ' >&2', 'kill "$pid" 2>/dev/null || true', 'exit 1',
+  ].join('\n'), 125_000);
+  assert.equal(server.code, 0, server.stderr);
+  const pid = Number(server.stdout.trim());
+  assert.ok(Number.isInteger(pid) && pid > 1, server.stdout);
+  return pid;
+}
 try {
   const vm = await machines.create({
     name: 'engineering-smoke',
@@ -184,10 +202,9 @@ for version in ('6.0.0', '7.0.0'):
     integrity = 'sha512-' + base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
     versions[version] = {**manifest, 'dist': dict(tarball='${registry}/' + archive.name, integrity=integrity)}
 Path(name).write_text(json.dumps({'name': name, 'dist-tags': {'latest': '7.0.0'}, 'versions': versions}))
-PY
-busybox httpd -p 127.0.0.1:18765 -h /tmp/sakura-npm-registry
-wget -qO /dev/null ${registry}/${packageName}`);
+PY`);
   assert.equal(registrySetup.code, 0, registrySetup.stderr);
+  const registryPid = await startGuestHttpServer(id, '/tmp/sakura-npm-registry', 18765, packageName);
   await machines.writeGuestFile(id, fixture + '/.npmrc', 'registry=' + registry + '/\nfetch-retries=0\n', false);
   await machines.writeGuestFile(
     id,
@@ -227,6 +244,7 @@ wget -qO /dev/null ${registry}/${packageName}`);
   assert.equal(reverted.restoredFrom, upgrade.revisionId);
   const restoredManifest = await machines.exec(id, `cat ${fixture}/package.json`);
   assert.equal(JSON.parse(restoredManifest.stdout).dependencies[packageName], '6.0.0');
+  assert.equal((await machines.exec(id, `kill ${registryPid}`)).code, 0);
   await features.workspaces.save(id, {
     directory: '/workspace/app',
     environment: { MODE: 'dev', FLAG: 'true' },
@@ -274,21 +292,7 @@ wget -qO /dev/null ${registry}/${packageName}`);
   assert.equal(captured.payloadIncluded, false);
   assert.doesNotMatch(JSON.stringify(captured), /\b(?:\d{1,3}\.){3}\d{1,3}\b/);
   console.log('PASS bounded guest tcpdump capture with anonymous flows');
-  const httpServer = await machines.exec(
-    id,
-    [
-      'set -eu', 'cd /workspace/app',
-      'nohup python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/sakura-tunnel-http.log 2>&1 </dev/null &',
-      'pid=$!', 'for attempt in $(seq 1 60); do',
-      '  if wget -q -T 1 -O /dev/null http://127.0.0.1:8765/file.txt; then echo "$pid"; exit 0; fi',
-      '  if ! kill -0 "$pid" 2>/dev/null; then break; fi', '  sleep 1', 'done',
-      'cat /tmp/sakura-tunnel-http.log >&2', 'kill "$pid" 2>/dev/null || true', 'exit 1',
-    ].join('\n'),
-    125_000,
-  );
-  assert.equal(httpServer.code, 0, httpServer.stderr);
-  const httpPid = Number(httpServer.stdout.trim());
-  assert.ok(Number.isInteger(httpPid) && httpPid > 1, httpServer.stdout);
+  const httpPid = await startGuestHttpServer(id, '/workspace/app', 8765, 'file.txt');
   const { ReverseTunnels } = await import('../server/reverse-tunnels.ts');
   const tunnels = new ReverseTunnels(projectVm, features.workspaces);
   // Software emulation must finish the real UID, cgroup and listener proofs within the lease.
