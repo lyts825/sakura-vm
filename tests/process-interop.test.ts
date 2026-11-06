@@ -10,6 +10,7 @@ import { appendFile, copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { Machines } from '../server/machines.ts';
 
 /**
@@ -95,7 +96,7 @@ test('Windows process interop permits only registered, unchanged EXEs from an in
       } as unknown as Machines;
       const interop = new ProcessInterop(machines, 7337);
       const allow = { mode: 'allow', programId: 'node', executable,
-        fixedArgs: ['-e', 'process.stdout.write("interop-ok")'] };
+        fixedArgs: ['-e', 'process.stdout.write("interop-ok"); process.stderr.write(String(process.pid))'] };
       const checked = await interop.action(id, allow, 'check');
       assert.equal(checked.executed, false);
       const empty = await interop.action(id, { mode: 'status' }, 'check');
@@ -117,9 +118,25 @@ test('Windows process interop permits only registered, unchanged EXEs from an in
       assert.equal(result.exitCode, 0);
       assert.equal(result.stdout, 'interop-ok');
       const reloaded = new ProcessInterop(machines, 7337);
-      assert.equal((await reloaded.guest({ vmId: id, programId: 'node' }, token)).exitCode, 0);
-      await appendFile(executable, 'changed');
-      await assert.rejects(reloaded.guest({ vmId: id, programId: 'node' }, token), /已改变/);
+      const rerun = await reloaded.guest({ vmId: id, programId: 'node' }, token);
+      assert.equal(rerun.exitCode, 0);
+      assert.match(rerun.stderr, /^[1-9]\d*$/);
+      assert.throws(() => process.kill(Number(rerun.stderr), 0), { code: 'ESRCH' });
+
+      // Windows can briefly deny writes to an executable image after its process has exited.
+      const deadline = performance.now() + 2000;
+      for (;;) {
+        try {
+          await appendFile(executable, 'changed');
+          break;
+        } catch (error) {
+          const { code, syscall } = error as NodeJS.ErrnoException;
+          if (code !== 'EBUSY' || syscall !== 'open' || performance.now() >= deadline) throw error;
+          await delay(25);
+        }
+      }
+      await assert.rejects(reloaded.guest({ vmId: id, programId: 'node' }, token),
+        { status: 409, message: 'Windows 程序已改变，请重新登记' });
       await interop.action(id, { mode: 'disable' }, 'run');
       await assert.rejects(interop.guest({ vmId: id, programId: 'node' }, token), /未授权/);
     } finally {
