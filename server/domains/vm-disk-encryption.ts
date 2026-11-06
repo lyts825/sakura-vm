@@ -80,7 +80,7 @@ export type DiskEncryptionPorts = {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  save(): Promise<void>;
+  save(vm: VMRecord): Promise<void>;
   /**
    * 签名 / Signature: DiskEncryptionPorts.changed.
    * 功能：为管理磁盘加密事务与恢复声明 changed 的输入与结果契约，所属容器为 DiskEncryptionPorts。
@@ -196,7 +196,7 @@ export class VmDiskEncryption {
         if (vm.diskEncryption && vm.diskEncryption.secretName !== config.secretName)
           throw new AppError(`实例 ${vm.name} 的磁盘口令引用与待恢复事务不一致`, 409);
         vm.diskEncryption = config;
-        await this.ports.save();
+        await this.ports.save(vm);
       } else if (vm.diskEncryption) {
         throw new AppError(`实例 ${vm.name} 的加密标记与明文磁盘不一致，请先恢复磁盘`, 409);
       }
@@ -294,7 +294,7 @@ export class VmDiskEncryption {
         await rename(paths.staged, paths.disk);
         published = true;
         vm.diskEncryption = config;
-        await this.ports.save();
+        await this.ports.save(vm);
         await rm(paths.backup, { force: true });
         await rm(paths.pending, { force: true });
         this.ports.changed();

@@ -126,7 +126,7 @@ export type VmStoragePlacementPorts = Pick<VmLockPort, 'locked' | 'requireStoppe
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  save(): Promise<void>;
+  save(vm: VMRecord): Promise<void>;
   /**
    * 签名 / Signature: VmStoragePlacementPorts.view.
    * 功能：为迁移实例存储池并校验受控路径声明 view 的输入与结果契约，所属容器为 VmStoragePlacementPorts。
@@ -248,7 +248,7 @@ export class VmStoragePlacement {
       vm.storagePoolId = targetPoolId === 'default' ? undefined : targetPoolId;
       this.ports.pools().bind(id, targetPoolId);
       try {
-        await this.ports.save();
+        await this.ports.save(vm);
       } catch (error) {
         vm.storagePoolId = sourcePoolId === 'default' ? undefined : sourcePoolId;
         this.ports.pools().bind(id, sourcePoolId);

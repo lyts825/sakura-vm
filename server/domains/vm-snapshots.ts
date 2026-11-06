@@ -3,16 +3,35 @@
  * Module purpose: Owns disk snapshots and identity records, validating ownership and count limits before restore or edit.
  */
 import { randomUUID } from 'node:crypto';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rm, stat } from 'node:fs/promises';
+import { z } from 'zod';
+import { readStore, writeStore } from '../local-store.ts';
 import { join } from 'node:path';
-import type { VMRecord, VMView } from '../../shared/contracts/vm.ts';
+import type { Snapshot, VMRecord, VMView } from '../../shared/contracts/vm.ts';
 import { AppError } from '../../shared/errors.ts';
 import { checkedId } from '../../shared/paths.ts';
 import { encryptedImageOptions, qemuSecretObject } from '../disk-encryption.ts';
-import { vmDir } from '../paths.ts';
+import { trustedSnapshotFile, vmDir } from '../paths.ts';
 import { qmp, qmpSnapshotJob } from '../qmp.ts';
 import type { VmEnginePort, VmLockPort, VmSnapshotStatePort, VmStoragePort } from '../vm-ports.ts';
 import { writeIdentityFile } from '../vm-storage.ts';
+
+const storedIdentity = z.object({ key: z.string(), seed: z.string(), pending: z.string().optional() }).strict();
+const pendingSnapshot = z.object({
+  version: z.literal(1), vmId: z.uuid(),
+  shot: z.object({
+    id: z.uuid().transform(id => id as ReturnType<typeof randomUUID>), name: z.string(), createdAt: z.iso.datetime(), diskGiB: z.number().int(),
+    pendingResize: z.boolean(), consistency: z.enum(['offline', 'filesystem', 'vmstate']),
+    stateFingerprint: z.string().optional(),
+  }).strict(),
+  identity: storedIdentity,
+}).strict();
+const imageSnapshotInfo = z.object({
+  format: z.literal('qcow2'),
+  snapshots: z.array(z.object({
+    name: z.string(), 'date-sec': z.number().optional(), 'vm-state-size': z.number().nonnegative(),
+  })).optional(),
+});
 
 export type DiskIdentity = { key: string; seed: Buffer; pending?: string };
 export type VmSnapshotStorePorts = Pick<VmLockPort, 'locked' | 'requireStopped'> &
@@ -56,7 +75,7 @@ export type VmSnapshotStorePorts = Pick<VmLockPort, 'locked' | 'requireStopped'>
      * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
      * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
      */
-    save(): Promise<void>;
+    save(vm: VMRecord): Promise<void>;
     /**
      * 签名 / Signature: VmSnapshotStorePorts.view.
      * 功能：为管理磁盘快照及对应身份记录声明 view 的输入与结果契约，所属容器为 VmSnapshotStorePorts。
@@ -104,6 +123,70 @@ export class VmSnapshots {
   private snapshotIdentityFile(id: string, snapshotId: string) {
     return join(vmDir(id), `.snapshot-${checkedId(snapshotId)}.json`);
   }
+  private async diskSnapshots(vm: VMRecord) {
+    const output = await this.ports.engine().run('sakura-img', [
+      'info', '-f', 'qcow2', '--output=json', join(vmDir(vm.id), 'disk.qcow2'),
+    ]);
+    return imageSnapshotInfo.parse(JSON.parse(output)).snapshots ?? [];
+  }
+
+  private async publish(vm: VMRecord, shot: Snapshot) {
+    const snapshots = [...vm.snapshots, shot];
+    await this.ports.save({ ...vm, snapshots });
+    vm.snapshots = snapshots;
+  }
+
+  // The journal and the disk tag share one UUID. A crash before the QEMU
+  // reply is resolved by inspecting the stopped disk, never by replaying capture.
+  async recover(vm: VMRecord, running = false) {
+    const file = join(vmDir(vm.id), 'snapshot-transaction.json');
+    const raw = await readStore<unknown>(file, () => undefined);
+    if (raw === undefined) return;
+    const { vmId, shot, identity } = pendingSnapshot.parse(raw);
+    if (vmId !== vm.id) throw new AppError('快照恢复记录的实例标识不匹配', 409);
+    if (vm.snapshots.some(item => item.id === shot.id)) {
+      await rm(file, { force: true });
+      return shot;
+    }
+    if (running) throw new AppError('上一次快照尚待核对，请停止实例后重试', 409, 'SNAPSHOT_RECOVERY_PENDING');
+    const found = (await this.diskSnapshots(vm)).some(item => item.name === shot.id);
+    if (found) {
+      await writeStore(this.snapshotIdentityFile(vm.id, shot.id), identity);
+      await this.publish(vm, shot);
+    } else {
+      await rm(this.snapshotIdentityFile(vm.id, shot.id), { force: true });
+      await rm(trustedSnapshotFile(vm.id, shot.id), { force: true });
+    }
+    await rm(file, { force: true });
+    return found ? shot : undefined;
+  }
+
+  // Older releases left a private identity file after a failed catalogue
+  // write. Import only a matching physical tag, preserving unknown tags.
+  async recoverLegacy(vm: VMRecord) {
+    const dir = vmDir(vm.id);
+    const files = await readdir(dir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    const known = new Set(vm.snapshots.map(shot => shot.id));
+    const candidates = files.flatMap(entry => {
+      const id = /^\.snapshot-([a-f0-9-]{36})\.json$/.exec(entry.name)?.[1];
+      return entry.isFile() && id && z.uuid().safeParse(id).success && !known.has(id) ? [id] : [];
+    });
+    if (!candidates.length) return;
+    const disk = await this.diskSnapshots(vm);
+    for (const id of candidates) {
+      const physical = disk.find(item => item.name === id);
+      if (!physical) continue;
+      const file = this.snapshotIdentityFile(vm.id, id);
+      storedIdentity.parse(JSON.parse(await readFile(file, 'utf8')));
+      const created = physical['date-sec'] === undefined ? (await stat(file)).mtime : new Date(physical['date-sec'] * 1000);
+      await this.publish(vm, { id, name: '恢复的快照 ' + id.slice(0, 8), createdAt: created.toISOString(),
+        ...(physical['vm-state-size'] > 0 ? { consistency: 'vmstate' as const } : {}) });
+    }
+  }
+
   /**
    * 入口 / Entry: VmSnapshots.identity.
    * 功能：在管理磁盘快照及对应身份记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `{ key: identity.key, seed: Buffer.from(identity.seed, 'base64'), pending: identity.pending }` / `{ key, seed, pending }` 供上层消费（`VmSnapshots`）。
@@ -175,6 +258,10 @@ export class VmSnapshots {
    */
   async capture(vm: VMRecord, name: string, onlinePort?: number,
     stateFingerprint?: string) {
+    const recovered = await this.recover(vm, onlinePort !== undefined);
+    if (recovered && recovered.name === name && recovered.consistency ===
+        (stateFingerprint ? 'vmstate' : onlinePort === undefined ? 'offline' : 'filesystem')) return recovered;
+    if (vm.snapshots.length >= 20) throw new AppError('最多保留 20 个磁盘快照');
     const shot = {
       id: randomUUID(),
       name,
@@ -186,11 +273,9 @@ export class VmSnapshots {
       ...(stateFingerprint ? { stateFingerprint } : {}),
     };
     const identity = await this.identity(vm.id);
-    const file = this.snapshotIdentityFile(vm.id, shot.id);
-    await writeFile(file, JSON.stringify({ ...identity, seed: identity.seed.toString('base64') }), {
-      flag: 'wx',
-      mode: 0o600,
-    });
+    const journal = join(vmDir(vm.id), 'snapshot-transaction.json');
+    const savedIdentity = { ...identity, seed: identity.seed.toString('base64') };
+    await writeStore(journal, { version: 1, vmId: vm.id, shot, identity: savedIdentity });
     try {
       if (onlinePort === undefined)
         await this.ports.trustedBoot()?.capture(vm.id, shot.id);
@@ -209,13 +294,12 @@ export class VmSnapshots {
       else
         await qmp(onlinePort, 'blockdev-snapshot-internal-sync',
           { device: 'sakura-disk', name: shot.id }, 30000);
+      await writeStore(this.snapshotIdentityFile(vm.id, shot.id), savedIdentity);
+      await this.publish(vm, shot);
+      await rm(journal, { force: true });
     } catch (error) {
-      await rm(file, { force: true });
-      await this.ports.trustedBoot()?.remove(vm.id, shot.id);
-      throw error;
+      throw new AppError('快照待核对 ' + shot.id + '：' + (error as Error).message, 503, 'SNAPSHOT_RECOVERY_PENDING');
     }
-    vm.snapshots.push(shot);
-    await this.ports.save();
     return shot;
   }
   /**
@@ -266,6 +350,7 @@ export class VmSnapshots {
     return this.ports.locked(id, async () => {
       const vm = this.ports.get(id);
       this.ports.requireStopped(id);
+      await this.recover(vm);
       const selected = vm.snapshots.find((s) => s.id === snapshotId);
       if (!selected) throw new AppError('快照不存在', 404);
       if (selected.consistency === 'vmstate')
@@ -294,7 +379,7 @@ export class VmSnapshots {
       else await rm(join(dir, 'identity.json'), { force: true });
       await restoreTrusted?.();
       delete vm.lastError;
-      await this.ports.save();
+      await this.ports.save(vm);
       return this.ports.view(id);
     });
   }
@@ -320,6 +405,7 @@ export class VmSnapshots {
     return this.ports.locked(id, async () => {
       this.ports.requireStopped(id);
       const vm = this.ports.get(id);
+      await this.recover(vm);
       const shot = vm.snapshots.find((s) => s.id === snapshotId);
       if (!shot) throw new AppError('快照不存在', 404);
       if (patch) Object.assign(shot, patch);
@@ -335,7 +421,7 @@ export class VmSnapshots {
         await rm(this.snapshotIdentityFile(id, shot.id), { force: true });
         await this.ports.trustedBoot()?.remove(id, shot.id);
       }
-      await this.ports.save();
+      await this.ports.save(vm);
       this.ports.changed();
       return this.ports.view(id);
     });

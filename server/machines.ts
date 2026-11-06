@@ -409,13 +409,18 @@ export class Machines extends EventEmitter {
         }
         this.storagePools.bind(r.id, r.storagePoolId);
         this.records.set(r.id, r);
+        this.committedRecords.set(r.id, structuredClone(r));
         if (r.liveMigrationFence?.completion)
           this.migrationCompletions.set(r.id, migrationDigest(r.liveMigrationFence));
       }
     } catch (e: any) {
       if (e.code !== 'ENOENT') throw e;
     }
-    for (const vm of this.records.values()) await this.disks.recover(vm);
+    for (const vm of this.records.values()) {
+      await this.disks.recover(vm);
+      await this.snapshots.recover(vm);
+      await this.snapshots.recoverLegacy(vm);
+    }
     if ([...this.records.values()].some((vm) => vm.sandbox)) {
       await this.expireSandboxes();
       this.watchSandboxes();
@@ -480,16 +485,8 @@ export class Machines extends EventEmitter {
      * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
      */
     trustedBoot: () => this.trustedBootSnapshot,
-    /**
-     * 入口 / Entry: Machines.save.
-     * 功能：把本层请求转交 `this.save`，沿用该实现的结果与失败路径。
-     * Purpose: Delegates this request to `this.save` and propagates the provider result or rejection.
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `this.save()`.
-     * 副作用 / Effects: `this.save`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
-    save: () => this.save(),
+    // Publish only the instance owned by this domain operation.
+    save: (vm) => this.save(vm.id, vm),
     /**
      * 入口 / Entry: Machines.view.
      * 功能：把本层请求转交 `this.view`，沿用该实现的结果与失败路径。
@@ -563,16 +560,8 @@ export class Machines extends EventEmitter {
      * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
      */
     pools: () => this.storagePools,
-    /**
-     * 入口 / Entry: Machines.save.
-     * 功能：把本层请求转交 `this.save`，沿用该实现的结果与失败路径。
-     * Purpose: Delegates this request to `this.save` and propagates the provider result or rejection.
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `this.save()`.
-     * 副作用 / Effects: `this.save`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
-    save: () => this.save(),
+    // Publish only the instance owned by this domain operation.
+    save: (vm) => this.save(vm.id, vm),
     /**
      * 入口 / Entry: Machines.view.
      * 功能：把本层请求转交 `this.view`，沿用该实现的结果与失败路径。
@@ -646,16 +635,8 @@ export class Machines extends EventEmitter {
      * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
      */
     locked: (id, work) => this.locked(id, work),
-    /**
-     * 入口 / Entry: Machines.save.
-     * 功能：把本层请求转交 `this.save`，沿用该实现的结果与失败路径。
-     * Purpose: Delegates this request to `this.save` and propagates the provider result or rejection.
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `this.save()`.
-     * 副作用 / Effects: `this.save`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
-    save: () => this.save(),
+    // Publish only the instance owned by this domain operation.
+    save: (vm) => this.save(vm.id, vm),
     /**
      * 入口 / Entry: Machines.changed.
      * 功能：在管理虚拟机目录、运行生命周期与领域端口中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`Machines`）。
@@ -869,28 +850,21 @@ export class Machines extends EventEmitter {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   private requireMutableConfig(vm: VMRecord) { this.sandboxes.requireMutable(vm); }
+  private committedRecords = new Map<string, VMRecord>();
   private saveQueue = Promise.resolve();
-  /**
-   * 入口 / Entry: Machines.save.
-   * 功能：在管理虚拟机目录、运行生命周期与领域端口中，校验并提交领域状态变更；处理结果记录到 `this.saveQueue`（`Machines`）。
-   * Purpose: Validates and commits a domain state change in `Machines`; the outcome is recorded in `this.saveQueue`. Module context: Owns VM catalogues, lifecycles and domain ports, coordinating startup, shutdown, snapshots, migration and cleanup.
-   * 处理：通过 `this.records.values`, `this.saveQueue.catch().then`, `this.saveQueue.catch` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.records.values`, `this.saveQueue.catch().then`, `this.saveQueue.catch`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: `this.saveQueue.catch().then`; `this.saveQueue.catch`; 更新 / updates `this.saveQueue`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
-  private async save() {
-    // Capture nested record values when the save is admitted, before waiting
-    // for an earlier publication. Later mutations belong to a later snapshot.
-    const snapshot = JSON.parse(JSON.stringify([...this.records.values()])) as VMRecord[];
-    const operation = this.saveQueue
-      .catch(() => {})
-      .then(async () => {
-        const file = join(DATA, 'machines.json');
-        await writeStore(file, snapshot);
-      });
+
+  // Capture this VM at admission. Merge it with the last successful publication
+  // inside the queue so an unrelated writer cannot commit a pending mutation.
+  private async save(id?: string, candidate?: VMRecord) {
+    const record = candidate ?? (id === undefined ? undefined : this.records.get(id));
+    const updates = structuredClone(id === undefined ? [...this.records.values()] : record ? [record] : []);
+    const operation = this.saveQueue.catch(() => {}).then(async () => {
+      const next = id === undefined ? new Map<string, VMRecord>() : new Map(this.committedRecords);
+      if (id !== undefined && !updates.length) next.delete(id);
+      for (const value of updates) next.set(value.id, value);
+      await writeStore(join(DATA, 'machines.json'), [...next.values()]);
+      this.committedRecords = next;
+    });
     this.saveQueue = operation;
     await operation;
   }
@@ -1347,7 +1321,7 @@ export class Machines extends EventEmitter {
         }
         this.requireUnreservedPorts(vm.forwards);
         this.records.set(vm.id, vm);
-        await this.save();
+        await this.save(vm.id);
         if (vm.sandbox) this.watchSandboxes();
         return this.view(vm.id);
       } catch (e) {
@@ -1414,16 +1388,8 @@ export class Machines extends EventEmitter {
      * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
      */
     locked: (id, work) => this.locked(id, work),
-    /**
-     * 入口 / Entry: Machines.save.
-     * 功能：把本层请求转交 `this.save`，沿用该实现的结果与失败路径。
-     * Purpose: Delegates this request to `this.save` and propagates the provider result or rejection.
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `this.save()`.
-     * 副作用 / Effects: `this.save`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
-    save: () => this.save(),
+    // Publish only the instance owned by this domain operation.
+    save: (vm) => this.save(vm.id, vm),
     /**
      * 入口 / Entry: Machines.changed.
      * 功能：在管理虚拟机目录、运行生命周期与领域端口中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`Machines`）。
@@ -1503,7 +1469,7 @@ export class Machines extends EventEmitter {
         throw new AppError('目标实例没有原迁移准备记录', 409);
       vm.liveMigrationOrigin = liveMigrationOriginSchema.parse({ ...previous,
         sessionId: receipt.sessionId, prepareReceipt: receipt, updatedAt: new Date().toISOString() });
-      try { await this.save(); }
+      try { await this.save(id); }
       catch (error) { vm.liveMigrationOrigin = previous; throw error; }
       return receipt;
     });
@@ -1550,7 +1516,7 @@ export class Machines extends EventEmitter {
       if (previous.status === 'prepared') {
         vm.liveMigrationOrigin = liveMigrationOriginSchema.parse({ ...previous,
           status: 'received', updatedAt: new Date().toISOString() });
-        try { await this.save(); }
+        try { await this.save(id); }
         catch (error) { vm.liveMigrationOrigin = previous; throw error; }
       }
     });
@@ -1601,7 +1567,7 @@ export class Machines extends EventEmitter {
       vm.liveMigrationOrigin = liveMigrationOriginSchema.parse({ ...previous,
         ...(sessionId ? { sessionId } : {}),
         status: 'received', updatedAt: new Date().toISOString() });
-      try { await this.save(); }
+      try { await this.save(id); }
       catch (error) { vm.liveMigrationOrigin = previous; throw error; }
       live.incoming = false;
       live.status = 'starting';
@@ -1670,7 +1636,7 @@ export class Machines extends EventEmitter {
         ...(origin ? { origin } : {}),
         fencedAt: new Date().toISOString() });
       vm.liveMigrationFence = fence;
-      try { await this.save(); }
+      try { await this.save(id); }
       catch (error) { delete vm.liveMigrationFence; throw error; }
       if (fence.sourceProcessId) this.migrationRuns.set(id, {
         identity: migrationFenceIdentity(fence), processId: fence.sourceProcessId, live,
@@ -1702,7 +1668,7 @@ export class Machines extends EventEmitter {
       throw new AppError('原在线迁移栅栏已变化', 409, 'LIVE_MIGRATION_FENCE_CHANGED');
     if (original.sourceStopped) {
       if (this.live.has(id)) throw new AppError('来源原进程尚未确认停止', 409);
-      await this.save();
+      await this.save(id);
       return original;
     }
     if (!run || run.identity !== identity || run.processId !== original.sourceProcessId ||
@@ -1736,13 +1702,13 @@ export class Machines extends EventEmitter {
       if (!current || migrationFenceIdentity(current) !== identity || this.live.has(id))
         throw new AppError('原在线迁移栅栏或来源进程已变化', 409, 'LIVE_MIGRATION_FENCE_CHANGED');
       if (current.sourceStopped) {
-        await this.save();
+        await this.save(id);
         return structuredClone(current);
       }
       const next = liveMigrationFenceSchema.parse({ ...current,
         sourceStopped: { sourceProcessId: run.processId, stoppedAt: run.stoppedAt } });
       this.get(id).liveMigrationFence = next;
-      try { await this.save(); }
+      try { await this.save(id); }
       catch (error) { this.get(id).liveMigrationFence = current; throw error; }
       this.emit('change');
       return structuredClone(next);
@@ -1837,7 +1803,7 @@ export class Machines extends EventEmitter {
         confirmedAt: new Date().toISOString(),
       } });
       vm.liveMigrationFence = next;
-      try { await this.save(); }
+      try { await this.save(id); }
       catch (error) { vm.liveMigrationFence = current; throw error; }
       this.migrationCompletions.set(id, migrationDigest(next));
       this.migrationRuns.delete(id);
@@ -1954,6 +1920,7 @@ export class Machines extends EventEmitter {
         if (incoming && this.live.has(id))
           throw new AppError('迁移目标实例必须处于停止状态', 409);
         if (this.live.has(id)) return this.view(id);
+        await this.snapshots.recover(vm);
         if (vm.haWitnessEnrollment) {
           if (!this.haStartGuards.size)
             throw new AppError('见证启动校验不可用，拒绝启动已登记实例',
@@ -2019,7 +1986,7 @@ export class Machines extends EventEmitter {
         delete vm.lastError;
         this.logs.set(id, '');
         try {
-          await this.save();
+          await this.save(id);
         } catch (error) {
           this.live.delete(id);
           await lifetime.close();
@@ -2264,7 +2231,7 @@ export class Machines extends EventEmitter {
                 sourceStopped: { sourceProcessId: run.processId, stoppedAt: run.stoppedAt } });
             }
             vm.lastUsedAt = new Date().toISOString();
-            await this.save().catch((error) => this.log(id, `\r\n保存实例状态失败：${String(error)}\r\n`));
+            await this.save(id).catch((error) => this.log(id, `\r\n保存实例状态失败：${String(error)}\r\n`));
             this.emit('change');
             if (cleanupFailure) throw new AppError('实例资源清理尚未确认', 503, 'VM_CLEANUP_PENDING');
           });
@@ -2390,7 +2357,7 @@ export class Machines extends EventEmitter {
           if (origin?.status === 'received') {
             vm.liveMigrationOrigin = liveMigrationOriginSchema.parse({ ...origin,
               status: 'ready', updatedAt: new Date().toISOString() });
-            try { await this.save(); }
+            try { await this.save(id); }
             catch (error) {
               vm.liveMigrationOrigin = origin;
               live.error = `迁移目标就绪记录保存失败：${String(error)}`;
@@ -2801,21 +2768,13 @@ export class Machines extends EventEmitter {
         throw new AppError('不能更改已有磁盘的发行版');
       if (config.architecture !== undefined && config.architecture !== (vm.architecture || 'x86_64'))
         throw new AppError('不能更改已有磁盘的架构');
-      const before = { ...vm };
       if (config.memoryMiB < distroInfo(vm.distro, vm.architecture).minimumMemory)
         throw new AppError('内存低于发行版最低要求');
       createSchema.parse({ ...config, architecture: vm.architecture,
         firmware: config.firmware ?? vm.firmware, hardware: config.hardware ?? vm.hardware });
       this.requireUnreservedPorts(config.forwards);
+      await this.save(id, { ...vm, ...config });
       Object.assign(vm, config);
-      try {
-        await this.save();
-      } catch (error) {
-        for (const key of Object.keys(config) as Array<keyof typeof config>)
-          if (!Object.hasOwn(before, key)) delete (vm as any)[key];
-        Object.assign(vm, before);
-        throw error;
-      }
       this.emit('change');
       return this.view(id);
     });
@@ -2947,7 +2906,7 @@ export class Machines extends EventEmitter {
             });
             const present = (await qmp(live.qmpPort, 'query-cpus-fast')) as unknown[];
             vm.cpus = present.length;
-            await this.save();
+            await this.save(id);
           }
           const guest = await this.exec(
             id,
@@ -3033,7 +2992,7 @@ export class Machines extends EventEmitter {
         }
         const actual = (await qmp(live.qmpPort, 'query-memory-size-summary')) as typeof size;
         vm.memoryMiB = (actual['base-memory'] + (actual['plugged-memory'] || 0)) / 1024 ** 2;
-        await this.save();
+        await this.save(id);
         this.emit('change');
         const expectedKiB = Math.floor(beforeKiB + (target - current) * 1024 * 0.95);
         const guest = await this.exec(
@@ -3087,7 +3046,7 @@ export class Machines extends EventEmitter {
         before = vm.organization;
       vm.organization = organization;
       try {
-        await this.save();
+        await this.save(id);
       } catch (error) {
         vm.organization = before;
         throw error;
@@ -3140,7 +3099,7 @@ export class Machines extends EventEmitter {
       ]);
       vm.diskGiB = diskGiB;
       vm.pendingResize = true;
-      await this.save();
+      await this.save(id);
       this.emit('change');
       return this.view(id);
     });
@@ -3150,7 +3109,7 @@ export class Machines extends EventEmitter {
    * 功能：把本层请求转交 `this.locked`，沿用该实现的结果与失败路径。
    * Purpose: Delegates this request to `this.locked` and propagates the provider result or rejection.
    * 输入 / Inputs: id: string
-   * 输出 / Returns: `this.locked(id, async () => { const vm = this.get(id); vm.pendingResize = false; await this.save(); this.emit('change'); })`.
+   * 输出 / Returns: `this.locked(id, async () => { const vm = this.get(id); vm.pendingResize = false; await this.save(id); this.emit('change'); })`.
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
@@ -3167,7 +3126,7 @@ export class Machines extends EventEmitter {
     return this.locked(id, async () => {
       const vm = this.get(id);
       vm.pendingResize = false;
-      await this.save();
+      await this.save(id);
       this.emit('change');
     });
   }
@@ -3742,7 +3701,7 @@ export class Machines extends EventEmitter {
         await this.removeVmDirectory(vm);
         this.records.delete(id);
         this.logs.delete(id);
-        await this.save();
+        await this.save(id);
         this.storagePools.unbind(id);
         this.migrationRuns.delete(id);
         this.migrationCompletions.delete(id);
@@ -3793,7 +3752,7 @@ export class Machines extends EventEmitter {
       const vm = this.get(id);
       if (vm.createdAt !== createdAt) throw new AppError('恢复副本创建身份已改变', 409);
       vm.managedNetwork = 'isolated';
-      await this.save();
+      await this.save(id);
       return this.view(id);
     });
   }
@@ -3902,7 +3861,7 @@ export class Machines extends EventEmitter {
         }
         vm.forwards = parsed;
         try {
-          await this.save();
+          await this.save(id);
         } catch (error) {
           vm.forwards = previous;
           await rollback();
@@ -4011,8 +3970,8 @@ export class Machines extends EventEmitter {
        * 输出 / Returns: `this.view(vm.id)`.
        * 副作用 / Effects: `createSshKey`; `createReadStream`; `createWriteStream`; `writeFile`; `this.records.set`; 更新 / updates `saved`.
        * 拒绝 / Refusals: 异常 / errors `cleanup`; `error`.
-       * 失败处理：catch 分支执行 `this.records.delete(vm.id);`; `if (saved) await this.save();`，是否吞掉错误或重新拒绝由这些语句决定。
-       * Failure handling: Catch paths execute `this.records.delete(vm.id);`; `if (saved) await this.save();`; these statements determine whether a failure is absorbed or rejected again.
+       * 失败处理：catch 分支执行 `this.records.delete(vm.id);`; `if (saved) await this.save(vm.id);`，是否吞掉错误或重新拒绝由这些语句决定。
+       * Failure handling: Catch paths execute `this.records.delete(vm.id);`; `if (saved) await this.save(vm.id);`; these statements determine whether a failure is absorbed or rejected again.
        */
       return withStorageLease({ owner: 'core:disk-adoption', taskId: 'disk-adoption:' + vm.id,
         label: 'Publish imported disk', mode: 'write', paths: [disk, destination],
@@ -4043,7 +4002,7 @@ export class Machines extends EventEmitter {
         await writeFile(join(dir, 'seed.iso'), seed);
         signal?.throwIfAborted();
         this.records.set(vm.id, vm);
-        await this.save();
+        await this.save(vm.id);
         saved = true;
         signal?.throwIfAborted();
         await lease.releaseTemporary(output);
@@ -4051,7 +4010,7 @@ export class Machines extends EventEmitter {
         return this.view(vm.id);
       } catch (error) {
         this.records.delete(vm.id);
-        if (saved) await this.save();
+        if (saved) await this.save(vm.id);
         try { await this.removeVmDirectory(vm); }
         catch (cleanup) { lease.cleanupPending(cleanup); throw cleanup; }
         this.storagePools.unbind(vm.id);
@@ -4161,7 +4120,7 @@ export class Machines extends EventEmitter {
               );
         } else if (project) await writeFile(join(dir, 'project.json'), JSON.stringify(project, null, 2));
         this.records.set(vm.id, vm);
-        await this.save();
+        await this.save(vm.id);
         await lease.releaseTemporary(output);
         if (branchOrigin) await lease.releaseTemporary(join(dir, 'branch-base.qcow2'));
         this.emit('change');
@@ -4181,7 +4140,7 @@ export class Machines extends EventEmitter {
    * 功能：把本层请求转交 `this.locked`，沿用该实现的结果与失败路径。
    * Purpose: Delegates this request to `this.locked` and propagates the provider result or rejection.
    * 输入 / Inputs: id: string; origin: NonNullable<VMRecord['mergeOrigin']>
-   * 输出 / Returns: `this.locked(id, async () => { const vm = this.get(id); this.requireStopped(id); vm.mergeOrigin = origin; await this.save(); t…`.
+   * 输出 / Returns: `this.locked(id, async () => { const vm = this.get(id); this.requireStopped(id); vm.mergeOrigin = origin; await this.save(id); t…`.
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
@@ -4199,7 +4158,7 @@ export class Machines extends EventEmitter {
       const vm = this.get(id);
       this.requireStopped(id);
       vm.mergeOrigin = origin;
-      await this.save();
+      await this.save(id);
       this.emit('change');
       return this.view(id);
     });

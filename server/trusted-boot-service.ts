@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { processSupervisor, type ManagedHelper } from './process-supervisor.ts';
 import { z } from 'zod';
+import { trustedSnapshotFile } from './paths.ts';
 import type { BootAttachment } from './machines.ts';
 import type { VmAccess as Machines } from './vm-access.ts';
 import { AppError } from '../shared/errors.ts';
@@ -248,7 +249,7 @@ export class TrustedBootService {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   private snapshotFile(id: string, snapshotId: string) {
-    return join(vmDir(id), `.snapshot-${z.uuid().parse(snapshotId)}.trusted-boot.json`);
+    return trustedSnapshotFile(id, snapshotId);
   }
 
   /**

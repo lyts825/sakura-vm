@@ -45,3 +45,7 @@ export function vmDir(id: string) {
   const checked = checkedId(id);
   return join(vmStorageRoots.get(checked) || VM_ROOT, checked);
 }
+
+export function trustedSnapshotFile(vmId: string, snapshotId: string) {
+  return join(vmDir(vmId), `.snapshot-${checkedId(snapshotId)}.trusted-boot.json`);
+}

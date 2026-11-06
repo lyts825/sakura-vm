@@ -54,7 +54,7 @@ export type VmHaAuthorityPorts = {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  save(): Promise<void>;
+  save(vm: VMRecord): Promise<void>;
   /**
    * 签名 / Signature: VmHaAuthorityPorts.changed.
    * 功能：为维护实例 HA 见证、栅栏和接管归属声明 changed 的输入与结果契约，所属容器为 VmHaAuthorityPorts。
@@ -115,7 +115,7 @@ export class VmHaAuthority {
       vm.haWitnessEnrollment = haWitnessEnrollmentSchema.parse({ targetHostId,
         failureThreshold,
         registeredAt: new Date().toISOString() });
-      try { await this.ports.save(); }
+      try { await this.ports.save(vm); }
       catch (error) { delete vm.haWitnessEnrollment; throw error; }
       this.ports.changed();
       return vm.haWitnessEnrollment;
@@ -147,7 +147,7 @@ export class VmHaAuthority {
       if (!previous || previous.targetHostId !== targetHostId)
         throw new AppError('实例见证登记已变化', 409);
       delete vm.haWitnessEnrollment;
-      try { await this.ports.save(); }
+      try { await this.ports.save(vm); }
       catch (error) { vm.haWitnessEnrollment = previous; throw error; }
       this.ports.changed();
     });
@@ -187,7 +187,7 @@ export class VmHaAuthority {
         return vm.haPromotion;
       }
       vm.haPromotion = promotion;
-      try { await this.ports.save(); }
+      try { await this.ports.save(vm); }
       catch (error) { delete vm.haPromotion; throw error; }
       this.ports.changed();
       return promotion;
@@ -221,7 +221,7 @@ export class VmHaAuthority {
         throw new AppError('故障接管栅栏已变化', 409);
       vm.haPromotion = haPromotionSchema.parse({ ...previous, ...patch,
         updatedAt: new Date().toISOString() });
-      try { await this.ports.save(); }
+      try { await this.ports.save(vm); }
       catch (error) { vm.haPromotion = previous; throw error; }
       this.ports.changed();
       return vm.haPromotion;
@@ -254,7 +254,7 @@ export class VmHaAuthority {
       if (!previous || previous.transferId !== transferId)
         throw new AppError('故障接管栅栏已变化', 409);
       delete vm.haPromotion;
-      try { await this.ports.save(); }
+      try { await this.ports.save(vm); }
       catch (error) { vm.haPromotion = previous; throw error; }
       this.ports.changed();
       return { released: true };
@@ -295,7 +295,7 @@ export class VmHaAuthority {
         throw new AppError('故障副本身份与导入记录不一致', 409);
       if (vm.haRetirement) return vm.haRetirement;
       vm.haRetirement = { ...identity, retiredAt: new Date().toISOString() };
-      try { await this.ports.save(); }
+      try { await this.ports.save(vm); }
       catch (error) { delete vm.haRetirement; throw error; }
       this.ports.changed();
       return vm.haRetirement;
