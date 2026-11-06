@@ -78,6 +78,8 @@ import { cpuSetSize } from './guest-hardware.ts';
 import { distroInfo } from './images.ts';
 import { liveMigrationProjectsSchema, type LiveMigrationProjects } from './live-migration-projects.ts';
 import { readStore, regularDirectory, within, writeStore } from './local-store.ts';
+import { atomicMetadataWrite } from './metadata-io.ts';
+import { serializedMetadata } from './metadata-queue.ts';
 import { DATA, IMAGE, VM_ROOT, vmDir } from './paths.ts';
 import { GuestAgent, freePort, qmp, qmpSnapshotJob } from './qmp.ts';
 import { resourcePolicy, validateAdmission } from './resource-policies.ts';
@@ -98,6 +100,7 @@ import { ManagedHooks } from './managed-hooks.ts';
 import { withResourceContext } from './host-runtime/index.ts';
 
 const { connectLocal: createConnection } = networkFor('core:machines');
+const BOOT_MARKER_PROBE_INTERVAL_MS = 5_000;
 export type BootAttachment = { args: string[];
 /**
  * 签名 / Signature: BootAttachment.close.
@@ -859,20 +862,44 @@ export class Machines extends EventEmitter {
   private committedRecords = new Map<string, VMRecord>();
   private saveQueue = Promise.resolve();
 
+  private publishRecords(update: (next: Map<string, VMRecord>) => void,
+    options: { check?: () => void; signal?: AbortSignal; published?: () => void } = {}) {
+    const operation = this.saveQueue.catch(() => {}).then(async () => {
+      const next = new Map(this.committedRecords);
+      options.check?.();
+      update(next);
+      const file = join(DATA, 'machines.json'), contents = JSON.stringify([...next.values()], null, 2);
+      await serializedMetadata(file, true, mark => atomicMetadataWrite(file, contents, options.check, mark, options.signal));
+      this.committedRecords = next;
+      options.published?.();
+    });
+    this.saveQueue = operation;
+    return operation;
+  }
+
   // Capture this VM at admission. Merge it with the last successful publication
   // inside the queue so an unrelated writer cannot commit a pending mutation.
   private async save(id?: string, candidate?: VMRecord) {
     const record = candidate ?? (id === undefined ? undefined : this.records.get(id));
     const updates = structuredClone(id === undefined ? [...this.records.values()] : record ? [record] : []);
-    const operation = this.saveQueue.catch(() => {}).then(async () => {
-      const next = id === undefined ? new Map<string, VMRecord>() : new Map(this.committedRecords);
+    const admitted = this.committedRecords;
+    await this.publishRecords(next => {
+      if (id === undefined) next.clear();
       if (id !== undefined && !updates.length) next.delete(id);
-      for (const value of updates) next.set(value.id, value);
-      await writeStore(join(DATA, 'machines.json'), [...next.values()]);
-      this.committedRecords = next;
+      for (const value of updates) {
+        const current = this.committedRecords.get(value.id);
+        // A boot watcher can commit while this operation is waiting to save its own fields.
+        if (current && current !== admitted.get(value.id)) {
+          if (current.bootstrapped) value.bootstrapped = true;
+          const ready = current.liveMigrationOrigin, captured = value.liveMigrationOrigin;
+          if (ready?.status === 'ready' && captured?.status === 'received' &&
+              ready.transferId === captured.transferId && ready.sourceHostId === captured.sourceHostId &&
+              ready.sourceVmId === captured.sourceVmId && ready.sessionId === captured.sessionId)
+            value.liveMigrationOrigin = ready;
+        }
+        next.set(value.id, value);
+      }
     });
-    this.saveQueue = operation;
-    await operation;
   }
   /**
    * 入口 / Entry: Machines.isBusy.
@@ -2284,6 +2311,35 @@ export class Machines extends EventEmitter {
     socket.on('data', (data) => this.log(id, data));
     live.serial = socket;
   }
+
+  private async publishGuestReadiness(vm: VMRecord, live: Live) {
+    const origin = vm.liveMigrationOrigin, id = vm.id, signal = live.bootAbort.signal;
+    if (vm.bootstrapped === true && origin?.status !== 'received') return;
+    const check = () => {
+      signal.throwIfAborted();
+      if (this.live.get(id) !== live || live.status !== 'starting' ||
+          this.records.get(id) !== vm || vm.liveMigrationOrigin !== origin)
+        throw new AppError('实例启动状态已变化', 409);
+    };
+    let readyOrigin: VMRecord['liveMigrationOrigin'];
+    await this.publishRecords(next => {
+      const stored = next.get(id);
+      if (!stored || stored.createdAt !== vm.createdAt) throw new AppError('实例启动记录已变化', 409);
+      if (origin?.status === 'received') {
+        const received = stored.liveMigrationOrigin;
+        if (received?.status !== 'received' || received.transferId !== origin.transferId ||
+            received.sourceVmId !== origin.sourceVmId || received.sourceHostId !== origin.sourceHostId ||
+            received.sessionId !== origin.sessionId)
+          throw new AppError('迁移目标就绪记录已变化', 409);
+        readyOrigin = liveMigrationOriginSchema.parse({ ...received, status: 'ready', updatedAt: new Date().toISOString() });
+      }
+      next.set(id, { ...stored, bootstrapped: true, ...(readyOrigin ? { liveMigrationOrigin: readyOrigin } : {}) });
+    }, { check, signal, published: () => {
+      if (this.records.get(id) !== vm) return;
+      vm.bootstrapped = true;
+      if (readyOrigin && vm.liveMigrationOrigin === origin) vm.liveMigrationOrigin = structuredClone(readyOrigin);
+    } });
+  }
   /**
    * 入口 / Entry: Machines.watchBoot.
    * 功能：观察串口与客户机连通性，运行固定初始化并确认当前 VM 已启动。
@@ -2299,38 +2355,38 @@ export class Machines extends EventEmitter {
    */
   private async watchBoot(id: string, live: Live) {
     const deadline = performance.now() + BOOT_TIMEOUT_MS;
+    let nextMarkerProbe = performance.now() + BOOT_MARKER_PROBE_INTERVAL_MS;
     const { signal } = live.bootAbort;
-    while (
-      performance.now() < deadline &&
-      this.live.get(id) === live &&
-      live.status === 'starting' &&
-      !signal.aborted
-    ) {
+    const vm = this.get(id);
+    const ownsBoot = () => this.records.get(id) === vm && this.live.get(id) === live &&
+      live.status === 'starting' && !signal.aborted;
+    while (performance.now() < deadline && ownsBoot()) {
       if (!live.serial || live.serial.destroyed) {
         this.connectSerial(id, live);
       }
-      // A newly created disk emits SAKURA_READY only after its one-time cloud
-      // provisioning has completed. Once the serial channel is connected,
-      // wait for that marker instead of repeatedly creating SSH sessions that
-      // can only fail while Tiny Cloud is still running. If the serial channel
-      // is unavailable, retain the SSH probe fallback for older images.
-      if (!live.bootstrapKnown && live.serialConnected && !live.serialReady) {
-        await delay(100, undefined, { signal });
-        continue;
+      // The serial marker belongs to first boot and may precede the serial connection.
+      // Give it priority, then periodically check the same authenticated guest proof used on every boot.
+      if (live.bootstrapKnown === false && !live.serialReady) {
+        const now = performance.now();
+        if (now < nextMarkerProbe) {
+          await delay(Math.min(100, nextMarkerProbe - now), undefined, { signal });
+          continue;
+        }
+        nextMarkerProbe = now + BOOT_MARKER_PROBE_INTERVAL_MS;
       }
       try {
         // The first SSH daemon is reachable before user-data restarts it. Do not
         // expose terminals until Tiny Cloud has finished provisioning the guest.
         const result = await this.exec(
           id,
-          this.get(id).distro && this.get(id).distro !== 'alpine'
+          vm.distro && vm.distro !== 'alpine'
             ? 'test -f /var/lib/cloud/instance/boot-finished && test -d /workspace && /bin/sync'
             : `set -e\ntest -f /var/lib/cloud/.bootstrap-complete\n${bootSetup()}\n/bin/sync`,
-          Math.max(1, Math.min(1800, deadline - performance.now())),
+          Math.max(1, Math.min(live.accelerator === 'tcg' ? 10_000 : 1800, deadline - performance.now())),
           signal,
         );
         if (result.code !== 0) throw new Error('Linux initialization is not finished');
-        signal.throwIfAborted();
+        if (!ownsBoot()) return;
         const identityFile = join(vmDir(id), 'identity.json');
         if (existsSync(identityFile)) {
           const identity = JSON.parse(await readFile(identityFile, 'utf8')) as ReturnType<
@@ -2355,27 +2411,26 @@ export class Machines extends EventEmitter {
           if (changed.code !== 0) throw new Error(changed.stderr);
           await rm(identityFile);
         }
-        if (this.live.get(id) === live && live.status === 'starting') {
+        if (ownsBoot()) {
           // Secure UEFI may reset once to register its signed boot loader. Once
           // Linux is ready, restore the usual stop-on-guest-reboot behavior.
           if (live.allowInitialReset)
             await qmp(live.qmpPort, 'set-action', { reboot: 'shutdown' });
-          const vm = this.get(id), origin = vm.liveMigrationOrigin;
-          if (origin?.status === 'received') {
-            vm.liveMigrationOrigin = liveMigrationOriginSchema.parse({ ...origin,
-              status: 'ready', updatedAt: new Date().toISOString() });
-            try { await this.save(id); }
-            catch (error) {
-              vm.liveMigrationOrigin = origin;
-              live.error = `迁移目标就绪记录保存失败：${String(error)}`;
+          if (!ownsBoot()) return;
+          try { await this.publishGuestReadiness(vm, live); }
+          catch (error) {
+            if (ownsBoot()) {
+              live.error = `${vm.liveMigrationOrigin?.status === 'received' ? '迁移目标' : '实例'}就绪记录保存失败：${String(error)}`;
               live.status = 'error';
               this.emit('change');
-              return;
             }
+            return;
           }
-          live.status = 'running';
-          this.get(id).bootstrapped = true;
+          if (!ownsBoot()) return;
           await resetBootGuard(id);
+          if (!ownsBoot()) return;
+          live.bootstrapKnown = true;
+          live.status = 'running';
           this.emit('change');
         }
         return;
@@ -2384,7 +2439,7 @@ export class Machines extends EventEmitter {
         await delay(Math.min(250, Math.max(0, deadline - performance.now())), undefined, { signal });
       }
     }
-    if (this.live.get(id) === live && live.status === 'starting') {
+    if (ownsBoot()) {
       live.error = 'Linux 启动超时；请查看启动日志，然后停止并重试。';
       live.status = 'error';
       this.emit('change');

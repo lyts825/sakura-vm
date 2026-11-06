@@ -5,30 +5,37 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: SSH authentication alone cannot mark an unprovisioned guest ready; stopping during a readiness probe cancels it and cannot revive the guest.
  */
-import { fakeVmNetwork } from './support/fake-vm-network.ts';
 import test, { after, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createServer, type Socket } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Engine } from '../server/runtime.ts';
-import { createSshKey } from '../server/seed.ts';
-import { freePort } from '../server/qmp.ts';
 import ssh2 from 'ssh2';
 const { Server: SshServer } = ssh2;
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-boot-test-'));
 process.env.SAKURA_DATA_DIR = root;
+const owner = randomUUID();
+const ownerFile = join(root, '.fixture-owner');
+await writeFile(ownerFile, owner, { flag: 'wx' });
+const { DATA, createSchema, vmDir } = await import('../server/model.ts');
+assert.equal(DATA, root, 'boot tests may only use their own temporary data directory');
+const { fakeVmNetwork } = await import('./support/fake-vm-network.ts');
+const { createSshKey } = await import('../server/seed.ts');
+const { freePort } = await import('../server/qmp.ts');
 const { Machines } = await import('../server/machines.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
 const key = createSshKey();
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-boot-test-'));
+  assert.equal(await readFile(ownerFile, 'utf8'), owner);
   await rm(root, { recursive: true, force: true });
 });
 
@@ -298,8 +305,123 @@ for (const distro of ['alpine', 'debian', 'ubuntu'] as const) {
     barrier.resolve({ stdout: '', stderr: '', code: 0 });
     await eventually(() => machines.state(id) === 'running');
     assert.equal(machines.get(id).bootstrapped, true);
+    const records = JSON.parse(await readFile(join(root, 'machines.json'), 'utf8'));
+    assert.equal(records.find((item: { id: string }) => item.id === id).bootstrapped, true);
   });
 }
+
+test('old false bootstrap record recovers through bounded authenticated probes without another serial marker',
+  { timeout: 30_000 }, async t => {
+    const { machines, id } = await fixture(t);
+    machines.get(id).bootstrapped = false;
+    await machines.organize(id, {});
+    const restarted = new Machines(machines.engine, fakeVmNetwork);
+    await restarted.init();
+    assert.equal(restarted.get(id).bootstrapped, false);
+    const connections = new Set<Socket>(), probes: number[] = [];
+    const serial = createServer(socket => {
+      connections.add(socket);
+      socket.once('close', () => connections.delete(socket));
+      socket.write('sshd started, login ready\n');
+    });
+    t.after(async () => {
+      if (restarted.live.has(id)) await restarted.stop(id, true);
+      for (const socket of connections) socket.destroy();
+      if (serial.listening) await new Promise<void>(done => serial.close(() => done()));
+      await restarted.close();
+    });
+    restarted.exec = async (_id, command) => {
+      assert.match(command, /test -f \/var\/lib\/cloud\/\.bootstrap-complete/);
+      assert.match(command, /\/bin\/sync/);
+      probes.push(performance.now());
+      return { code: probes.length === 1 ? 1 : 0, stdout: '', stderr: '' };
+    };
+    await restarted.start(id);
+    const live = restarted.live.get(id)!;
+    await new Promise<void>(done => serial.listen(live.serialPort, '127.0.0.1', done));
+    await eventually(() => live.serialConnected === true);
+    assert.equal(live.serialReady, false);
+    assert.equal(probes.length, 0);
+    await live.bootDone;
+    assert.equal(restarted.state(id), 'running');
+    assert.equal(probes.length, 2);
+    assert.ok(probes[1] - probes[0] >= 4900);
+    const records = JSON.parse(await readFile(join(root, 'machines.json'), 'utf8'));
+    assert.equal(records.find((record: { id: string }) => record.id === id).bootstrapped, true);
+  });
+
+test('failed readiness publication stays received while another VM saves; retry commits both fields once', { timeout: 15_000 }, async t => {
+  const { machines, id } = await fixture(t), vm = machines.get(id);
+  const now = new Date().toISOString(), other = randomUUID(), file = join(root, 'machines.json');
+  vm.bootstrapped = false;
+  const origin = vm.liveMigrationOrigin = { status: 'received', sourceHostId: randomUUID(),
+    sourceVmId: randomUUID(), transferId: randomUUID(), createdAt: now, updatedAt: now };
+  machines.records.set(other, { ...createSchema.parse({ name: 'other-ready-test' }), id: other,
+    createdAt: now, snapshots: [], bootstrapped: false });
+  await machines.organize(other, {});
+  const rename = fs.rename;
+  let entered!: () => void, finish!: () => void, fail = true, captures = 0;
+  let atCommit = new Promise<void>(done => { entered = done; });
+  let allowed = new Promise<void>(done => { finish = done; });
+  t.mock.method(fs, 'rename', async (...[from, to]: Parameters<typeof rename>) => {
+    if (to === file) {
+      const rows = JSON.parse(await readFile(from, 'utf8'));
+      const row = rows.find((record: { id: string }) => record.id === id);
+      if (row?.bootstrapped && row.liveMigrationOrigin.status === 'ready' && captures < (fail ? 1 : 2)) {
+        ++captures;
+        entered();
+        await allowed;
+        if (fail) throw Object.assign(new Error('injected readiness EIO'), { code: 'EIO' });
+      }
+    }
+    return rename(from, to);
+  });
+  syncBuiltinESMExports();
+  machines.exec = async () => ({ stdout: '', stderr: '', code: 0 });
+  try {
+    await machines.start(id);
+    machines.log(id, 'SAKURA_READY');
+    await atCommit;
+    const unrelated = machines.organize(other, { tags: ['independent'] });
+    assert.equal(vm.bootstrapped, false);
+    assert.equal(vm.liveMigrationOrigin, origin);
+    finish();
+    await unrelated;
+    await machines.live.get(id)!.bootDone;
+    assert.equal(machines.state(id), 'error');
+    assert.match(machines.live.get(id)!.error!, /就绪记录保存失败/);
+    let rows = JSON.parse(await readFile(file, 'utf8'));
+    let primary = rows.find((record: { id: string }) => record.id === id);
+    assert.equal(primary.bootstrapped, false);
+    assert.deepEqual(primary.liveMigrationOrigin, origin);
+    assert.deepEqual(rows.find((record: { id: string }) => record.id === other).organization.tags, ['independent']);
+
+    await machines.stop(id, true);
+    fail = false;
+    atCommit = new Promise<void>(done => { entered = done; });
+    allowed = new Promise<void>(done => { finish = done; });
+    await machines.start(id);
+    machines.log(id, 'SAKURA_READY');
+    await atCommit;
+    const concurrent = machines.organize(id, { tags: ['same-vm'] });
+    await eventually(() => vm.organization?.tags.includes('same-vm') === true);
+    finish();
+    await concurrent;
+    await machines.live.get(id)!.bootDone;
+    assert.equal(machines.state(id), 'running');
+    rows = JSON.parse(await readFile(file, 'utf8'));
+    primary = rows.find((record: { id: string }) => record.id === id);
+    assert.equal(primary.bootstrapped, true);
+    assert.equal(primary.liveMigrationOrigin.status, 'ready');
+    assert.deepEqual(primary.organization.tags, ['same-vm']);
+    assert.deepEqual(rows.find((record: { id: string }) => record.id === other).organization.tags, ['independent']);
+    assert.equal(captures, 2);
+  } finally {
+    finish();
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+});
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
