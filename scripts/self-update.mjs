@@ -219,20 +219,25 @@ export async function stageUpdate(source, installation = root, options = {}) {
   }
 }
 
-/** 重新核对候选目录、发行指纹和健康标记后替换活动指针，previous 保留原活动版本用于启动失败回滚。
- * Revalidate candidate directory/release fingerprint/health marker before pointer replacement, retaining the prior active version for rollback. */
-export async function activateUpdate(version, installation = root, check = () => {}) {
+/** 执行前重验暂存目录、发行指纹、目标主机和健康回执。 / Revalidate a staged release's location, fingerprint, host and health receipt before execution. */
+export async function verifyStagedRelease(installation, version, hostOptions) {
   const candidate = versionPath(installation, version);
   await validateInstallationPath(installation, candidate);
   if (version === '.') throw new Error('请选择已预检的新版本');
   const manifest = await verifyReleaseManifest(candidate);
-  await requireReleaseHost(installation);
-  await requireReleaseHost(candidate);
+  await requireReleaseHost(installation, hostOptions);
+  await requireReleaseHost(candidate, hostOptions);
   const info = await lstat(candidate);
   if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('候选版本目录不是普通目录');
   await validateInstallationPath(installation, join(candidate, '.sakura-verified.json'));
   const verified = JSON.parse(await readFile(join(candidate, '.sakura-verified.json'), 'utf8'));
   if (verified.fingerprint !== manifest.fingerprint) throw new Error('候选版本的验证记录不匹配');
+  return candidate;
+}
+
+/** 仅在主机和候选核验通过后切换指针。 / Switch the pointer only after verifying the candidate and host. */
+export async function activateUpdate(version, installation = root, check = () => {}) {
+  await verifyStagedRelease(installation, version);
   const before = await pointer(installation);
   if (before.active === version) return before;
   await check();

@@ -11,10 +11,12 @@ import './prepare-project-identity.mjs';
 import './prepare-ssh-agent.mjs';
 import './prepare-gpg-agent.mjs';
 import { prepareGpgAgentHostAssets } from './build-gpg-agent-host.mjs';
+import { writeControllerLaunchManifest } from './release-manifest.mjs';
 
 const root = process.cwd();
 const target = join(root, '.sakura-server', 'assets');
 await mkdir(target, { recursive: true });
+await writeControllerLaunchManifest(root);
 // Both Sans subsets share one license; preserve all three upstream font licenses in the runtime.
 const fontLicenses = join(root, 'dist', 'licenses', 'fonts');
 await mkdir(fontLicenses, { recursive: true });

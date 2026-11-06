@@ -93,6 +93,31 @@ export async function sha256(path) {
   return hash.digest('hex');
 }
 
+/** 绑定私有关闭协议与实际编译入口。 / Bind the private shutdown protocol to the compiled controller entry. */
+export async function writeControllerLaunchManifest(root) {
+  const entry = join(root, '.sakura-server', 'index.js');
+  const bytes = await readFile(entry);
+  if (!bytes.includes('sakura:control-ready') || !bytes.includes('sakura:shutdown') || !bytes.includes('SAKURA_LAUNCHER_IPC'))
+    throw new Error('控制器入口缺少关闭协议，请重新构建');
+  const manifest = { schemaVersion: 1, protocol: 1, entry: 'index.js', sha256: createHash('sha256').update(bytes).digest('hex') };
+  await writeFile(join(root, '.sakura-server/assets/controller-launch.json'), JSON.stringify(manifest, null, 2) + '\n');
+}
+
+/** 无标记的历史控制器保留原归属，损坏的显式标记拒绝启动。 / Preserve legacy ownership for unmarked controllers; reject damaged explicit markers. */
+export async function supportsControllerIpc(root) {
+  const file = join(root, '.sakura-server/assets/controller-launch.json');
+  let info;
+  try { info = await lstat(file); }
+  catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  if (!info.isFile() || info.isSymbolicLink() || info.size > 4096) throw new Error('控制器关闭协议清单无效');
+  const manifest = JSON.parse(await readFile(file, 'utf8'));
+  const entry = join(root, '.sakura-server', 'index.js');
+  if (manifest?.schemaVersion !== 1 || manifest.protocol !== 1 || manifest.entry !== 'index.js' ||
+      !/^[a-f0-9]{64}$/.test(manifest.sha256) || !(await lstat(entry)).isFile() || manifest.sha256 !== await sha256(entry))
+    throw new Error('控制器关闭协议与编译入口不符，请重新构建或安装完整运行包');
+  return true;
+}
+
 /** 递归列举允许发行条目，lstat 拒绝链接/特殊对象并核对根边界，返回稳定相对路径。
  * Recursively enumerate allowed release entries, refusing links/special objects via lstat and checking containment for stable relative paths. */
 async function list(root, part, files) {

@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { releaseTarget, writeReleaseManifest } from './release-manifest.mjs';
+import { releaseTarget, supportsControllerIpc, writeReleaseManifest } from './release-manifest.mjs';
 import {checkSeventhDistribution} from './check-seventh-distribution.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -163,6 +163,7 @@ for (const file of [
   'release-2.12.10.md',
   'release-2.12.11.md',
   'release-2.12.12.md',
+  'release-2.12.13.md',
 ])
   await cp(join(root, 'docs', file), join(output, '.sakura-server', 'docs', file));
 const copied = await checkSeventhDistribution(output);
@@ -272,10 +273,12 @@ const readme = [
   '认证 npm/pip 仓库在网络档案中按管理器设置下载端点、认证方式和另存的只读私密配置名称，预览并应用后用于共享预取。独占 SFTP 临时文件与有界回环代理限定凭证范围，不加载项目下载配置；认证 npm 需要第 2/3 版完整锁文件，pip 需要 HTML Simple 索引和二进制 wheel，安装继续在项目网络中离线执行。',
   '更新：从原安装目录运行 `npm run update:check -- <新包目录>`、`npm run update:stage -- <新包目录>`，',
   '然后运行 `npm run update:activate -- versions/<编号>` 并重启 Sakura。',
+  '从 2.12.12 升级时，请先退出原服务。在原安装目录运行 `node versions/<编号>/scripts/launch.mjs --installation-root .`，将 <编号> 换成已暂存并激活的实际编号。服务或快捷方式可一次性改为这条启动命令，并保留对应版本目录。新版启动器会核对完整性和暂存回执，使用原数据目录、端口配置和当前指针，后续切换与回滚仍生效。原根目录的 `npm start` 使用原启动器。',
   '可用 `npm run update:rollback` 切回上一个版本，再重启服务。更新前请保存或备份重要数据。',
   '系统设置中的“可信更新”可登记发布者公钥，并检查、暂存和启用本地签名发行包。签名验证通过后才安装依赖或运行候选程序；旧版无签名 CLI 更新仍保持兼容。发行方可用随包的 `scripts/sign-release.mjs` 签名，私钥须保存在包目录之外。',
   '',
 ].join('\n');
 await writeFile(join(output, 'README.md'), readme);
+if (!await supportsControllerIpc(output)) throw new Error('运行包副本缺少控制器关闭协议清单');
 await writeReleaseManifest(output);
 console.log(output);

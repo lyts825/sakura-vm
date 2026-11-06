@@ -8,8 +8,10 @@ import { Worker } from 'node:worker_threads';
 import { pathToFileURL } from 'node:url';
 import {checkSeventhDistribution} from './check-seventh-distribution.mjs';
 import { BUILD_TARGETS } from './build-targets.mjs';
+import { supportsControllerIpc } from './release-manifest.mjs';
 
 const root = process.cwd();
+if (!await supportsControllerIpc(root)) throw new Error('发行构建缺少控制器关闭协议清单');
 const { target } = await checkSeventhDistribution(root,{sourceRoot:root});
 for (const file of ['sakura-sans-ui-OFL.txt', 'sakura-serif-ui-OFL.txt', 'sakura-mono-OFL.txt']) {
   const original = await readFile(join(root, 'src', 'assets', 'fonts', file));
