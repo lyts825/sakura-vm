@@ -10,7 +10,7 @@ import {checkSeventhDistribution} from './check-seventh-distribution.mjs';
 import { BUILD_TARGETS } from './build-targets.mjs';
 
 const root = process.cwd();
-await checkSeventhDistribution(root,{sourceRoot:root});
+const { target } = await checkSeventhDistribution(root,{sourceRoot:root});
 for (const file of ['sakura-sans-ui-OFL.txt', 'sakura-serif-ui-OFL.txt', 'sakura-mono-OFL.txt']) {
   const original = await readFile(join(root, 'src', 'assets', 'fonts', file));
   if (!original.equals(await readFile(join(root, 'dist', 'licenses', 'fonts', file))))
@@ -70,7 +70,7 @@ for (const file of ['browser-lab.md', 'database-evolution.md', 'event-lab.md', '
 if (!(await readFile(join(root, 'server', 'knowledge-worker.mjs')))
     .equals(await readFile(join(root, '.sakura-server', 'assets', 'knowledge-worker.mjs'))))
   throw new Error('Packaged knowledge parser differs from its source');
-if (process.platform === 'win32') {
+if (target.platform === 'win32') {
   const folder = join(root, '.sakura-server', 'assets', 'resilience');
   const metadata = JSON.parse(await readFile(join(folder, 'drill-watchdog.json'), 'utf8'));
   const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -155,7 +155,7 @@ if (process.platform === 'win32') {
       metadata.files[3].sha256 !== metadata.sources.find((item) => item.file === 'server/network/parent-exec.py').sha256)
     throw new Error('Distributed network worker differs from its source');
 }
-if (process.platform === 'win32') {
+if (target.platform === 'win32') {
   const folder = join(root, '.sakura-server', 'assets', 'native-clipboard');
   const native = JSON.parse(await readFile(join(folder, 'native-clipboard.json'), 'utf8'));
   const names = [
@@ -318,7 +318,7 @@ const extensionRoot = join(root, 'browser-extension');
   }
   if (build.digest('hex') !== manifest.build) throw new Error('Single-app source build digest failed');
 }
-if (process.platform === 'win32') {
+if (target.platform === 'win32') {
   const folder = join(root, '.sakura-server/assets/gpg-agent-host');
   const manifest = JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8'));
   const expectedKeys = [

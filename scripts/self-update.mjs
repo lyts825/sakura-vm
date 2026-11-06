@@ -10,7 +10,7 @@ import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, wri
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { inside, releaseEntriesFor, verifyReleaseManifest } from './release-manifest.mjs';
+import { inside, releaseEntriesFor, requireReleaseHost, verifyReleaseManifest } from './release-manifest.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -179,6 +179,8 @@ export async function stageUpdate(source, installation = root, options = {}) {
   // 候选先复制到新版本目录并再次验摘要；使用独立数据目录预检，成功后才允许修改活动指针。
   const selected = await realpath(source);
   const manifest = await verifyReleaseManifest(selected);
+  await requireReleaseHost(installation);
+  await requireReleaseHost(selected);
   await validateInstallationPath(installation, join(installation, 'versions'), true);
   await validateInstallationPath(installation, join(installation, '.sakura-update'), true);
   await mkdir(join(installation, 'versions'), { recursive: true });
@@ -191,7 +193,9 @@ export async function stageUpdate(source, installation = root, options = {}) {
     for (const entry of releaseEntriesFor(manifest.schemaVersion))
       await cp(join(selected, entry), join(candidate, entry), { recursive: true, errorOnExist: true, force: false });
     await cp(join(selected, 'sakura-release.json'), join(candidate, 'sakura-release.json'));
-    await verifyReleaseManifest(candidate);
+    const copied = await verifyReleaseManifest(candidate);
+    if (copied.fingerprint !== manifest.fingerprint) throw new Error('复制期间发行包发生变化，请重新检查');
+    await requireReleaseHost(candidate);
     // 中文：可信入口在任何依赖安装或候选执行之前复核副本签名。English: Trusted callers revalidate the copied signature before dependency installation or candidate execution.
     if (options.verifyCandidate) await options.verifyCandidate(candidate);
     await prepareRuntime(candidate, installation);
@@ -222,6 +226,8 @@ export async function activateUpdate(version, installation = root, check = () =>
   await validateInstallationPath(installation, candidate);
   if (version === '.') throw new Error('请选择已预检的新版本');
   const manifest = await verifyReleaseManifest(candidate);
+  await requireReleaseHost(installation);
+  await requireReleaseHost(candidate);
   const info = await lstat(candidate);
   if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('候选版本目录不是普通目录');
   await validateInstallationPath(installation, join(candidate, '.sakura-verified.json'));
@@ -239,7 +245,10 @@ export async function activateUpdate(version, installation = root, check = () =>
 export async function rollbackUpdate(installation = root, check = () => {}) {
   const before = await pointer(installation);
   if (!before.previous) throw new Error('没有可回滚的上一个版本');
-  await validateInstallationPath(installation, versionPath(installation, before.previous));
+  const previous = versionPath(installation, before.previous);
+  await validateInstallationPath(installation, previous);
+  await requireReleaseHost(installation);
+  await requireReleaseHost(previous);
   await check();
   await setPointer(installation, before.previous, null, check);
   return await pointer(installation);

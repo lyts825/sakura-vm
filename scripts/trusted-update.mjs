@@ -4,7 +4,7 @@ import { lstat, mkdir, open, readFile, readdir, realpath, rm } from 'node:fs/pro
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pointer, versionPath, stageUpdate, activateUpdate, rollbackUpdate, validateInstallationPath } from './self-update.mjs';
-import { verifyReleaseManifest } from './release-manifest.mjs';
+import { requireReleaseHost, verifyReleaseManifest } from './release-manifest.mjs';
 
 const signatureName = 'sakura-release-signature.json';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -146,6 +146,8 @@ export async function stageTrustedUpdate(installation, input, options = {}) {
     const state = await trust(installation); requireRevision(state, input.revision);
     const selected = await realpath(input.path), source = await verified(selected, state);
     if (source.manifest.fingerprint !== input.fingerprint) throw new Error('候选发行包已变化，请重新检查');
+    await requireReleaseHost(installation);
+    await requireReleaseHost(selected);
     // 中文：仅精确重复的已暂存内容可以复用。English: Only an exactly matching, verified stage can be reused.
     const current = await trustedUpdateView(installation);
     for (const candidate of current.candidates) if (candidate.verified && candidate.fingerprint === input.fingerprint) {
@@ -170,6 +172,8 @@ export async function activateTrustedUpdate(installation, input, check = () => {
     const path = versionPath(installation, input.path);
     await validateInstallationPath(installation, path);
     const candidate = await verified(path, state);
+    await requireReleaseHost(installation);
+    await requireReleaseHost(path);
     const health = await describe(installation, input.path, state);
     if (!health.verified) throw new Error('候选健康记录无效');
     await rememberAccepted(installation, state, candidate, check);

@@ -8,10 +8,11 @@ import { access } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pointer, setPointer, versionPath, waitForHealth } from './self-update.mjs';
-import { verifyReleaseManifest } from './release-manifest.mjs';
+import { requireReleaseHost, verifyReleaseManifest } from './release-manifest.mjs';
 
 const installation = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const port = Number(process.env.SAKURA_PORT || 7337);
+const hostOptions = { wslBackend: process.argv.includes('--wsl-backend') };
 let stopping = false;
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('端口无效');
 
@@ -27,7 +28,10 @@ async function requireFreePort() {
  * Verify release/compiled entry and launch with persistent installation data; failed health kills only this child and throws, otherwise return it. */
 async function launch(version) {
   const path = versionPath(installation, version);
-  if (version !== '.') await verifyReleaseManifest(path);
+  if (version !== '.') {
+    await verifyReleaseManifest(path);
+    await requireReleaseHost(path, hostOptions);
+  }
   const entry = join(path, '.sakura-server', 'index.js');
   await access(entry);
   const child = spawn(process.execPath, [entry], {
@@ -55,6 +59,7 @@ async function launch(version) {
 /** 启动 active，失败时持久切回已存在 previous 并重启；转发终止信号并按最终 child 的退出码结束。
  * Launch active, persist/relaunch recorded previous on failure, forward termination signals and exit with the final child’s status. */
 async function main() {
+  await requireReleaseHost(installation, hostOptions);
   // 先确认目标端口空闲，避免把其他既有服务的健康响应误判成本轮启动成功。
   await requireFreePort();
   const current = await pointer(installation);
@@ -62,6 +67,7 @@ async function main() {
   try { child = await launch(current.active); }
   catch (error) {
     if (stopping || !current.previous) throw error;
+    await requireReleaseHost(versionPath(installation, current.previous), hostOptions);
     console.error(`新版本启动失败，自动回滚：${error.message}`);
     await setPointer(installation, current.previous, null);
     child = await launch(current.previous);

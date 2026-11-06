@@ -6,6 +6,7 @@ const { fetch } = setupNetwork;
 import { mkdir, writeFile } from 'node:fs/promises';
 import { downloadAsset } from './download-asset.mjs';
 import { qemuToolsIssue } from './qemu-tools.mjs';
+import { requireReleaseHost } from './release-manifest.mjs';
 import { existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,9 +16,14 @@ import { patchPosixLoomRuntime } from './patch-posixloom-process.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 process.chdir(root);
+const target = await requireReleaseHost(root);
 const initialQemuIssue = qemuToolsIssue(root);
 if (initialQemuIssue && (process.platform !== 'win32' || process.env.SAKURA_QEMU_DIR))
   throw new Error(initialQemuIssue);
+if (target) {
+  const { checkSeventhDistribution } = await import('./check-seventh-distribution.mjs');
+  await checkSeventhDistribution(root);
+}
 /** 启动准备工具时注入受管代理环境，等待零退出并总在 finally 关闭本轮代理租约。
  * Inject managed proxy environment into setup tools, await zero exit and always close this proxy lease in finally. */
 const run = async (exe, args, cwd = root) => {

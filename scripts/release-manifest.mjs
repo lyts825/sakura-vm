@@ -2,7 +2,8 @@
  * Enumerate allowed release files, reject links/special objects and generate/verify deterministic size/hash/version fingerprints. */
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { lstat, readdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { release as kernelRelease } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 
 const legacyReleaseEntries = [
@@ -10,6 +11,62 @@ const legacyReleaseEntries = [
   'package-lock.json', 'README.md',
 ];
 export const releaseEntries = [...legacyReleaseEntries, '.sakura-witness'];
+
+/** 从构建清单确定目标及原生能力。 / Derive the target and native requirements from the build. */
+export function releaseTarget(metadata, declared) {
+  const { platform, architecture, native } = metadata;
+  if (metadata.schemaVersion !== 1 || typeof platform !== 'string' || !/^[a-z][a-z0-9]+$/.test(platform) ||
+      typeof architecture !== 'string' || !/^[a-z][a-z0-9]+$/.test(architecture))
+    throw new Error('发行构建目标无效');
+  if (platform === 'win32') {
+    if (metadata.profile === 'base') throw new Error('基础构建用于本地运行。发行检查需要 npm run setup:creation 和 npm run build。');
+    if (architecture !== 'x64' || native?.platform !== platform || native.architecture !== architecture)
+      throw new Error('Windows x64 运行包缺少匹配的原生工具');
+  } else if (native !== null) {
+    throw new Error('发行构建目标与 Windows 原生工具不一致');
+  }
+  if (declared !== undefined && (declared?.platform !== platform || declared?.architecture !== architecture))
+    throw new Error('发行包声明的目标与构建资源不符');
+  return { platform, architecture };
+}
+
+/** 读取发行包的目标。源码和缺少目标元数据的历史包沿用原有入口。 / Read the packaged target, preserving source checkouts and historical packages without target metadata. */
+async function packagedTarget(root, pkg) {
+  if (!Object.hasOwn(pkg, 'sakuraTarget')) {
+    try { await lstat(join(root, 'sakura-release.json')); }
+    catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  }
+  let raw;
+  try { raw = await readFile(join(root, '.sakura-server', 'assets', 'seventh-runtime.json'), 'utf8'); }
+  catch (error) {
+    if (error.code === 'ENOENT' && !Object.hasOwn(pkg, 'sakuraTarget')) return null;
+    throw error;
+  }
+  return releaseTarget(JSON.parse(raw), pkg.sakuraTarget);
+}
+
+/** WSL 的 /init 会为 wsl.exe 会话设置发行版名称，自定义内核也使用此入口。 / WSL's /init sets the distro name for wsl.exe sessions, including those using a custom kernel. */
+async function isWslHost() {
+  if (/microsoft/i.test(kernelRelease())) return true;
+  if (!process.env.WSL_DISTRO_NAME) return false;
+  try {
+    const init = await stat('/init');
+    return init.isFile() && (init.mode & 0o111) !== 0;
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(error.code)) return false;
+    throw error;
+  }
+}
+
+/** 只在准备或运行控制器时核对主机。显式 WSL 后端使用 Windows 安装的 JS。 / Check hosts for controller execution; the explicit WSL backend runs the Windows installation’s JavaScript. */
+export async function requireReleaseHost(root, { wslBackend = false } = {}) {
+  const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+  const target = await packagedTarget(root, pkg);
+  if (!target || (target.platform === process.platform && target.architecture === process.arch)) return target;
+  if (wslBackend && process.platform === 'linux' && target.platform === 'win32' &&
+      target.architecture === process.arch && await isWslHost()) return target;
+  throw new Error(`发行包目标为 ${target.platform}/${target.architecture}，当前 Node 主机为 ${process.platform}/${process.arch}。请使用与主机匹配的运行包。`);
+}
 
 /** 按发行包 schema 选择明确允许的根条目，旧布局与带见证的新布局分别核实。
  * Select the explicitly allowed release root entries by schema, validating legacy and witness layouts separately. */
@@ -94,5 +151,6 @@ export async function verifyReleaseManifest(root) {
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
   if (pkg.name !== manifest.name || pkg.version !== manifest.version)
     throw new Error('发行包版本与 package.json 不符');
+  await packagedTarget(root, pkg);
   return manifest;
 }

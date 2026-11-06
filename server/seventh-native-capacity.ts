@@ -86,7 +86,7 @@ function store() {
 export const seventhNativeOptions = () => {
   const installed = join(ROOT, '.sakura-server', 'assets', 'seventh-creation');
   return {
-    assetRoot: existsSync(join(installed, 'runtime-manifest.json'))
+    assetRoot: existsSync(join(ROOT, 'sakura-release.json')) || existsSync(join(installed, 'runtime-manifest.json'))
       ? installed
       : join(ROOT, '.tools', 'seventh-creation'),
     workRoot: join(DATA, 'seventh-creation'),

@@ -48,7 +48,7 @@ if (process.platform !== 'win32') {
     'export SAKURA_QEMU_DIR=/usr/bin SAKURA_SWTPM_PATH=/usr/bin/swtpm SAKURA_VIRTIOFSD_PATH="$virtiofsd"',
     'export SAKURA_IMAGE_DIR="$repo/.data/images" SAKURA_IMAGE_PATH="$repo/.data/images/alpine-3.23.qcow2"',
     'export SAKURA_DATA_DIR="$data" SAKURA_PORT="$port"',
-    'exec node scripts/launch.mjs',
+    'exec node scripts/launch.mjs --wsl-backend',
   ].join('\n');
   const child = spawn('wsl.exe', ['--exec', 'bash', '-lc', script,
     'sakura-wsl', mode, dataDir, String(port)],
