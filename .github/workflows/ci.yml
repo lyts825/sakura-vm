@@ -96,8 +96,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         suite: [runtime, engineering, integration]
     runs-on: ${{ matrix.os }}
-    # Software-emulated boots and native guest builds have separate job deadlines.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 90 || 60 }}
+    # Engineering also installs guest toolchains and verifies several timed project processes.
+    timeout-minutes: ${{ matrix.suite == 'engineering' && (matrix.os == 'windows-latest' && 120 || 75) || (matrix.os == 'windows-latest' && 90 || 60) }}
     env:
       SAKURA_QEMU_DIR: ${{ matrix.os == 'ubuntu-latest' && '/usr/bin' || '' }}
       SAKURA_TEST_ACCELERATOR: tcg

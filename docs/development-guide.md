@@ -111,12 +111,14 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 | --- | --- |
 | 纯文档、注释 | 差异与本地链接检查；确认 shebang、编码声明、指令和字符串未被改变 |
 | TypeScript 或生成器 | `npx tsc --noEmit`；`npm run architecture:check`；`npm run plugins:check`；涉及语言资源时加 `npm run locales:check` |
-| 单个功能 | `npx tsx --test tests/<相关模块>.test.ts`，或对应 `package.json` 快速验证入口 |
+| 单个功能 | `npx tsx --import ./scripts/test-controller.ts --test tests/<相关模块>.test.ts`，或对应 `package.json` 快速验证入口 |
 | 浏览器交互 | 相关 Playwright 用例；`npm run test:e2e` 使用生产预览，先构建 |
 | VM、项目身份或磁盘 | 对应 `test:*` 真实运行入口；需要覆盖集成时使用 `npm run verify:vm` |
 | 发布候选 | `npm run verify`；构建包含原生辅助程序、浏览器与服务端资产，不等同于仅通过类型检查 |
 
 `npm run verify` 依次执行 `verify:core` 和浏览器 E2E。核心检查覆盖架构、插件、语言资源、单测、构建、分发清单和生产冒烟。`npm run verify:vm` 使用真实虚拟机。Windows 与 Ubuntu 的 CI 各自复用核心作业的前端产物做 E2E，并将真实 VM 验收分为生命周期与沙箱、工程工具、浏览器集成三个作业。沿用此前确认的约定，保留已有 CI 必需测试；新增本地验证脚本、截图和报告存放被忽略的 `artifacts/` 或精确忽略的本地测试路径，避免破坏克隆后的验证入口。
+
+`npm test` 和上表的定向命令会在导入服务前为每个测试进程创建独立的临时数据目录。测试夹具仍可选择自己的临时目录。需要模拟清单损坏或写入失败时，请先确认 `DATA` 指向本次夹具；不要对开发工作区的实例清单做故障注入。
 
 测试通过只能说明对应情景已验证；平台跳过、未运行的原生编译或真实 VM 检查必须单独列出。当前验证结论见 [项目状态](../PROJECT_STATUS.md)，过往结论见 [更新记录](../CHANGELOG.md)。
 

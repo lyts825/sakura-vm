@@ -286,6 +286,35 @@ test('cleanup retries its independent connection before the stage callback and r
   assert.equal(f.commands.at(-1)?.startsWith('# SAKURA_GUEST_TASK_RETIRE\n'), true);
 });
 
+test('owned cleanup has time for guest polling and TCG SSH setup independently of the worker timeout', async () => {
+  for (const accelerator of ['whpx', 'tcg']) {
+    const stages: string[] = [];
+    const signal = new AbortController().signal;
+    const machines = {
+      live: new Map([['owned', { accelerator }]]),
+      async exec(_id: string, command: string, timeout: number, controlSignal?: AbortSignal) {
+        const stage = command.split('\n', 1)[0].slice('# SAKURA_GUEST_TASK_'.length);
+        stages.push(stage);
+        if (stage === 'RUN') {
+          assert.equal(timeout, 1000);
+          assert.equal(controlSignal, signal);
+          return result;
+        }
+        assert.equal(controlSignal, undefined);
+        const connect = accelerator === 'tcg' ? 60_000 : 0;
+        const polling = stage === 'CLEANUP' ? 4500 : 0;
+        assert.ok(timeout >= connect + polling + 2000, `${stage} must also allow time to check ownership`);
+        assert.ok(timeout <= 90_000, 'each control attempt must have a bounded deadline');
+        return { ...result, code: 0 };
+      },
+    } as unknown as Machines;
+    const output = await guestTask(machines, 'owned', 'exit 7', signal, undefined, 1000, undefined,
+      async () => { stages.push('callback'); });
+    assert.deepEqual(output, result);
+    assert.deepEqual(stages, ['RUN', 'CLEANUP', 'CONFIRM_STOPPED', 'callback', 'RETIRE']);
+  }
+});
+
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
  * English: Arrange inputs, invoke the subject and assert actual results for the regression scenario below.
