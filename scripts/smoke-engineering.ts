@@ -21,6 +21,8 @@ await machines.init();
 const features = await Features.create(machines, ['extensions', 'platform', 'git', 'commands']);
 const projectVm = features.system.vm('operation-host', machines);
 let id: string | undefined;
+const failures: unknown[] = [];
+const software = process.env.SAKURA_TEST_ACCELERATOR === 'tcg';
 
 async function startGuestHttpServer(vmId: string, directory: string, port: number, resource: string) {
   const log = '/tmp/sakura-http-' + port + '.log';
@@ -122,7 +124,7 @@ try {
       await readFile(resolve(file), 'utf8'),
       false,
     );
-  const guestSuiteTimeout = process.platform === 'win32' && process.env.SAKURA_TEST_ACCELERATOR === 'tcg'
+  const guestSuiteTimeout = process.platform === 'win32' && software
     ? 20 * 60_000 : 5 * 60_000;
   for (const suite of ['engineering_runner_test.py', 'capability_runner_test.py']) {
     console.log('Running guest regression suite: ' + suite);
@@ -296,7 +298,6 @@ PY`);
   const { ReverseTunnels } = await import('../server/reverse-tunnels.ts');
   const tunnels = new ReverseTunnels(projectVm, features.workspaces);
   // Software emulation must finish the real UID, cgroup and listener proofs within the lease.
-  const software = process.env.SAKURA_TEST_ACCELERATOR === 'tcg';
   const leaseSeconds = software ? 300 : 60;
   const expirySeconds = software ? 120 : 10;
   try {
@@ -332,7 +333,8 @@ PY`);
     options: { mode: 'open', guestPort: 8765, durationSeconds: leaseSeconds },
   });
   await features.extended.jobs.wait(tunnelJob.key);
-  assert.equal(features.extended.jobs.view(tunnelJob.key)?.status, 'done');
+  const tunnelState = features.extended.jobs.view(tunnelJob.key);
+  assert.equal(tunnelState?.status, 'done', tunnelState?.error || tunnelState?.log);
   const tunnelResult: any = await features.extended.jobs.result(tunnelJob.id);
   assert.equal(tunnelResult.active, true);
   const routed = await fetch(`http://127.0.0.1:${tunnelResult.localPort}/file.txt`, {
@@ -345,7 +347,8 @@ PY`);
     options: { mode: 'close' },
   });
   await features.extended.jobs.wait(closeJob.key);
-  assert.equal(features.extended.jobs.view(closeJob.key)?.status, 'done');
+  const closeState = features.extended.jobs.view(closeJob.key);
+  assert.equal(closeState?.status, 'done', closeState?.error || closeState?.log);
   await assert.rejects(fetch(`http://127.0.0.1:${tunnelResult.localPort}/file.txt`));
   await machines.exec(id, `kill ${httpPid} 2>/dev/null || true`);
   const created = await capabilities.run(
@@ -398,13 +401,18 @@ PY`);
       ],
     },
   });
-  const until = Date.now() + 15000;
-  while ((await machines.exec(id, 'test -f /workspace/app/child.pid')).code !== 0) {
-    if (Date.now() > until) throw new Error('cancellable child did not start');
-    await delay(100);
+  const until = Date.now() + (software ? 240_000 : 15_000);
+  try {
+    while ((await machines.exec(id, 'test -f /workspace/app/child.pid')).code !== 0) {
+      const job = features.extended.jobs.view(cancelled.key);
+      if (job?.status !== 'running') throw new Error('Cancellable job ended before its child started: ' + job?.status + ' ' + (job?.error || ''));
+      if (Date.now() >= until) throw new Error('Cancellable job did not create its child PID before the admission deadline');
+      await delay(software ? 1000 : 100);
+    }
+  } finally {
+    features.extended.jobs.cancel(cancelled.key);
+    await features.extended.jobs.wait(cancelled.key);
   }
-  features.extended.jobs.cancel(cancelled.key);
-  await features.extended.jobs.wait(cancelled.key);
   assert.equal(features.extended.jobs.view(cancelled.key)?.status, 'cancelled');
   const checkChild = await machines.exec(
     id,
@@ -417,14 +425,17 @@ PY`);
   assert.equal(machines.live.has(id), false);
   await assert.rejects(machines.start(id), /应急锁定/);
   await machines.setIncidentLockdown(id, false);
-  console.log('Engineering VM validation passed');
 } catch (error) {
   if (id) console.error('Guest/QEMU diagnostic tail:\n' + (machines.logs.get(id) || '').slice(-12000));
-  throw error;
-} finally {
-  await features.close();
+  failures.push(error);
+}
+try { await features.close(); } catch (error) { failures.push(error); }
+try {
   await machines.close();
   assert.equal(dirname(directory), resolve(tmpdir()));
   assert.ok(basename(directory).startsWith('sakura-engineering-vm-'));
   await rm(directory, { recursive: true, force: true });
-}
+} catch (error) { failures.push(error); }
+if (failures.length === 1) throw failures[0];
+if (failures.length) throw new AggregateError(failures, 'Engineering scenario and resource cleanup failed');
+console.log('Engineering VM validation passed');
