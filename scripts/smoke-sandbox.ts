@@ -51,7 +51,7 @@ try {
     'printf persisted > /workspace/sandbox-marker',
     'echo ISOLATION_OK',
   ].join('\n');
-  const run = sandboxes.run(id, { command: checks, timeoutSeconds: 30, artifacts: ['sandbox-marker'] });
+  const run = sandboxes.run(id, { command: checks, artifacts: ['sandbox-marker'] });
   await sandboxes.jobs.wait(id);
   record(run.log);
   assert.equal(run.status, 'done', run.error + '\n' + (machines.logs.get(id) || ''));
@@ -70,10 +70,9 @@ try {
   });
   const online = sandboxes.run(nat.id, {
     command: 'nc -w 3 10.0.2.2 ' + hostPort,
-    timeoutSeconds: 10,
   });
   await sandboxes.jobs.wait(nat.id);
-  assert.equal(online.status, 'done', online.error);
+  assert.equal(online.status, 'done', online.error + '\n' + online.log);
   assert.match(online.log, /\nHOST\n/);
   assert.equal(connections, 1, 'The same host listener is reachable with explicit NAT access');
   await sandboxes.control(nat.id, 'destroy');
@@ -122,7 +121,6 @@ try {
   const transient = sandboxes.run(cow.id, {
     command: 'set -eu\nprintf keep-export > /workspace/cow-marker\nsync',
     artifacts: ['cow-marker'],
-    timeoutSeconds: 20,
   });
   await sandboxes.jobs.wait(cow.id);
   assert.equal(transient.status, 'done', transient.error + '\n' + machines.logs.get(cow.id));
@@ -144,7 +142,6 @@ try {
   const afterCancel = sandboxes.run(cow.id, {
     command:
       'set -eu\ntest ! -e /workspace/cow-marker\ntest ! -e /workspace/cow-cancelled\necho COW_RESET_OK',
-    timeoutSeconds: 20,
   });
   await sandboxes.jobs.wait(cow.id);
   assert.equal(afterCancel.status, 'done', afterCancel.error + '\n' + machines.logs.get(cow.id));

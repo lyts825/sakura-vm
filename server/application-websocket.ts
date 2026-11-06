@@ -25,19 +25,12 @@ import {
   type SocketServerMessage,
 } from '../shared/contracts/websocket.ts';
 
-/** Only this explicit domain code has a public recovery instruction; never expose exception messages. */
-/**
- * 入口 / Entry: terminalConnectionFailure.
- * 功能：在建立终端等 WebSocket 通道中，执行此领域的具体处理步骤并返回其结果；本入口产生 `'目录及父目录尚未授权给项目账户，请显式迁移权限（PROJECT_IDENTITY_DIRECTORY_MIGRATION_REQUIRED）。'` / `'终端连接暂不可用，请重试。'` 供上层消费（`application-websocket.ts`）。
- * Purpose: Executes the domain-specific processing steps and returns their outcome in `application-websocket.ts`; this entry produces `'目录及父目录尚未授权给项目账户，请显式迁移权限（PROJECT_IDENTITY_DIRECTORY_MIGRATION_REQUIRED）。'` / `'终端连接暂不可用，请重试。'` for its caller. Module context: Opens terminal and other WebSocket channels; observes disconnects during asynchronous preparation to retain cleanup ownership.
- * 分支 / Branches: `error instanceof AppError && error.code === 'PROJECT_IDENTITY_DIRECTORY_MIGRATION_REQUIRED'`.
- * 输入 / Inputs: error: unknown
- * 输出 / Returns: `'目录及父目录尚未授权给项目账户，请显式迁移权限（PROJECT_IDENTITY_DIRECTORY_MIGRATION_REQUIRED）。'`; `'终端连接暂不可用，请重试。'`.
- * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
- */
+/** 仅向终端公开目录权限的恢复步骤，其他异常使用通用提示。
+ * Expose recovery instructions for the directory-permission refusal alone. */
 export function terminalConnectionFailure(error: unknown) {
   if (error instanceof AppError && error.code === 'PROJECT_IDENTITY_DIRECTORY_MIGRATION_REQUIRED')
-    return '目录及父目录尚未授权给项目账户，请显式迁移权限（PROJECT_IDENTITY_DIRECTORY_MIGRATION_REQUIRED）。';
+    return '目录及父目录尚未授权给项目账户，请显式迁移权限（PROJECT_IDENTITY_DIRECTORY_MIGRATION_REQUIRED）。' +
+      '请由管理员启用「项目工作区」并重启 Sakura，再启动实例，在项目面板保存目录、核对并应用目录权限预览。';
   return '终端连接暂不可用，请重试。';
 }
 

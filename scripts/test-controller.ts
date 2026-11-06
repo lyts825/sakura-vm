@@ -1,7 +1,7 @@
 /** 启动临时认证控制器供烟雾验收使用，管理独立数据目录、API 请求和关闭清理生命周期。
  * Launch an isolated temporary authenticated controller for smoke checks, managing its data directory/API/guest shutdown and cleanup. */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -12,10 +12,6 @@ import { setTimeout as delay } from 'node:timers/promises';
  * Create isolated temporary state/loopback port and start the compiled authenticated controller; return request/log/restart/close handles, preserving simultaneous startup/cleanup failures in AggregateError. */
 export async function startTestController() {
   const directory = await mkdtemp(join(tmpdir(), 'sakura-browser-integration-'));
-  await writeFile(
-    join(directory, 'plugins.json'),
-    JSON.stringify({ schemaVersion: 3, plugins: ['sandbox', 'files', 'snapshots', 'projects'], packs: [] }),
-  );
   const listener = createServer();
   await new Promise<void>((done, fail) => listener.listen(0, '127.0.0.1', done).once('error', fail));
   const port = (listener.address() as { port: number }).port;
@@ -46,7 +42,8 @@ export async function startTestController() {
       );
     });
     const value = await response.json();
-    if (!response.ok) throw new Error(value.error || `HTTP ${response.status}`);
+    if (!response.ok)
+      throw new Error(`${method} ${path} (HTTP ${response.status}, ${value.code || 'unknown'}): ${value.error || 'request failed'}`);
     return value;
   };
   /** 清空旧输出并启动独立服务，保留最后 16000 字符诊断；在 30 秒内等待 bootstrap 令牌，提前退出或超时均失败。
@@ -104,7 +101,7 @@ export async function startTestController() {
     // test-owned guest through the real API before terminating the controller.
     try {
       const vms = await request<{ id: string; poweredOn: boolean }[]>('/vms');
-      for (const vm of vms) if (vm.poweredOn) await request(`/vms/${vm.id}/stop`, 'POST', { force: true });
+      for (const vm of vms) if (vm.poweredOn) await request(`/vms/${vm.id}/stop`, 'POST', { force: true }, 180_000);
     } finally {
       child.kill('SIGTERM');
       await Promise.race([exited, delay(10000, undefined, { ref: false })]);

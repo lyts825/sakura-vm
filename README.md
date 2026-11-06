@@ -55,7 +55,7 @@ Sakura 使用 [QEMU](https://www.qemu.org/) 运行 Linux 内核，由 [PosixLoom
 
 目前验证的平台：Windows x64、Node.js 22.12+、Git、Rust stable（需要 MSVC C++ 构建工具）。无需管理员权限或安装 WSL。TCG 回退模式无需启用系统虚拟化组件。
 
-Windows x64 基础构建使用两套 MinGW-w64 编译器。以下命令在项目目录准备它们。已有编译器时，可用 `SAKURA_NATIVE_CLIPBOARD_CXX` 和 `SAKURA_NATIVE_CLIPBOARD_CXX32` 指定 x64 和 i686 可执行文件的完整路径。
+Windows x64 源码请检出到本机实际目录，例如 `D:\Sakura`。GPG 组件会核对目录的真实路径。基础构建使用两套 MinGW-w64 编译器。以下命令在项目目录准备它们。已有编译器时，可用 `SAKURA_NATIVE_CLIPBOARD_CXX` 和 `SAKURA_NATIVE_CLIPBOARD_CXX32` 指定 x64 和 i686 可执行文件的完整路径。
 
 ```powershell
 npm ci
@@ -67,7 +67,9 @@ npm start
 
 基础构建可以创建实例、打开终端、启用插件。Windows 原生训练、求解和文档提取需要完整创作运行时。要使用这些操作或制作发行包，请按[固定构建环境](native/seventh-creation-sandbox/README.md)准备 Python 和 OCR 组件，再运行 `npm run setup:creation` 和 `npm run build`。完整构建在编译前报告缺少的工具。Linux 源码构建使用 `npm run setup` 和 `npm run build`。
 
-打开 **http://127.0.0.1:7337**，点击「创建发行版」。默认 2 vCPU、512 MiB 内存、8 GiB 增量磁盘及自动加速模式，首次启动自动配置网络和独立 SSH 密钥。系统就绪后终端自动连接。
+打开 **http://127.0.0.1:7337**，点击「创建发行版」。默认 2 vCPU、512 MiB 内存、8 GiB 增量磁盘及自动加速模式，首次启动自动配置网络和独立 SSH 密钥。系统就绪后，终端会尝试连接。
+
+首次连接如果提示 `PROJECT_IDENTITY_DIRECTORY_MIGRATION_REQUIRED`，请在「插件中心」启用「项目工作区」，按面板提示重启 Sakura，再启动实例。在实例的「项目」面板保存默认项目目录 `/workspace`。展开「目录账户权限」，点击「生成迁移预览」，核对文件和属主变更后，勾选确认并点击「应用这份预览」。回到「终端」点击「重新连接」。已有数据的目录也需先核对预览，详见[项目目录迁移](docs/project-directory-migration.md)。
 
 `setup` 将固定版本的 PosixLoom、QEMU 和 Alpine 下载到项目目录，不修改系统 PATH、注册表或 WSL。下载需要网络；镜像与 QEMU 会校验 SHA-512。之后常规启停可离线使用。Windows 下会提取便携 QEMU；已有安装可以设置 `SAKURA_QEMU_DIR` 指向同时包含 `qemu-system-x86_64.exe`、`qemu-img.exe` 和 `qemu-io.exe` 的目录。
 

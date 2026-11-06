@@ -104,14 +104,14 @@ try {
       await readFile(resolve(file), 'utf8'),
       false,
     );
-  console.log('Running guest executor regression suite');
-  const suite = await machines.exec(
-    id,
-    'cd /workspace/regression && python3 tests/engineering_runner_test.py && python3 tests/capability_runner_test.py',
-    180000,
-  );
-  console.log(suite.stdout + suite.stderr);
-  assert.equal(suite.code, 0, suite.stderr);
+  const guestSuiteTimeout = process.platform === 'win32' && process.env.SAKURA_TEST_ACCELERATOR === 'tcg'
+    ? 20 * 60_000 : 5 * 60_000;
+  for (const suite of ['engineering_runner_test.py', 'capability_runner_test.py']) {
+    console.log('Running guest regression suite: ' + suite);
+    const result = await machines.exec(id, 'cd /workspace/regression && python3 tests/' + suite,
+      guestSuiteTimeout, undefined, text => process.stdout.write(text));
+    assert.equal(result.code, 0, suite + '\n' + result.stderr);
+  }
   await features.workspaces.save(id, {
     directory: '/workspace/app',
     environment: { MODE: 'dev', FLAG: 'true' },
@@ -250,19 +250,30 @@ try {
   console.log('PASS bounded guest tcpdump capture with anonymous flows');
   const httpServer = await machines.exec(
     id,
-    'cd /workspace/app\nnohup python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/sakura-tunnel-http.log 2>&1 </dev/null &\necho $!',
+    [
+      'set -eu', 'cd /workspace/app',
+      'nohup python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/sakura-tunnel-http.log 2>&1 </dev/null &',
+      'pid=$!', 'for attempt in $(seq 1 60); do',
+      '  if wget -q -T 1 -O /dev/null http://127.0.0.1:8765/file.txt; then echo "$pid"; exit 0; fi',
+      '  if ! kill -0 "$pid" 2>/dev/null; then break; fi', '  sleep 1', 'done',
+      'cat /tmp/sakura-tunnel-http.log >&2', 'kill "$pid" 2>/dev/null || true', 'exit 1',
+    ].join('\n'),
+    125_000,
   );
   assert.equal(httpServer.code, 0, httpServer.stderr);
   const httpPid = Number(httpServer.stdout.trim());
   assert.ok(Number.isInteger(httpPid) && httpPid > 1, httpServer.stdout);
   const { ReverseTunnels } = await import('../server/reverse-tunnels.ts');
   const tunnels = new ReverseTunnels(projectVm, features.workspaces);
+  // Software emulation must finish the real UID, cgroup and listener proofs within the lease.
+  const software = !process.env.SAKURA_TEST_ACCELERATOR || process.env.SAKURA_TEST_ACCELERATOR === 'tcg';
+  const leaseSeconds = software ? 300 : 60;
+  const expirySeconds = software ? 120 : 10;
   try {
-    await delay(500);
     const guestResponse = await machines.exec(id, 'wget -qO- http://127.0.0.1:8765/file.txt');
     assert.equal(guestResponse.code, 0, guestResponse.stderr);
     assert.equal(guestResponse.stdout, 'hello');
-    const openedTunnel = await tunnels.open(id, 8765, 10);
+    const openedTunnel = await tunnels.open(id, 8765, leaseSeconds);
     assert.equal(openedTunnel.active, true);
     const address = `http://127.0.0.1:${openedTunnel.localPort}/file.txt`;
     const response = await fetch(address, { headers: { connection: 'close' } });
@@ -270,8 +281,10 @@ try {
     assert.equal(await response.text(), 'hello');
     assert.equal(await tunnels.stop(id), true);
     await assert.rejects(fetch(address));
-    const expiringTunnel = await tunnels.open(id, 8765, 10);
-    await delay(10300);
+    const expiringTunnel = await tunnels.open(id, 8765, expirySeconds);
+    const expires = Date.parse(expiringTunnel.expiresAt);
+    assert.ok(Number.isFinite(expires));
+    await delay(Math.max(0, expires - Date.now()) + 300);
     assert.equal(tunnels.status(id).active, false);
     await assert.rejects(fetch(`http://127.0.0.1:${expiringTunnel.localPort}/file.txt`));
     console.log('PASS expiring localhost TCP tunnel reaches the guest and closes');
@@ -286,7 +299,7 @@ try {
   const tunnelJob: any = await features.extended.action(id, {
     action: 'run',
     featureId: 'reverse-tunnel',
-    options: { mode: 'open', guestPort: 8765, durationSeconds: 10 },
+    options: { mode: 'open', guestPort: 8765, durationSeconds: leaseSeconds },
   });
   await features.extended.jobs.wait(tunnelJob.key);
   assert.equal(features.extended.jobs.view(tunnelJob.key)?.status, 'done');

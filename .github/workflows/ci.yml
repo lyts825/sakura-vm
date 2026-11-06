@@ -14,7 +14,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 60 || 45 }}
     env:
       SAKURA_QEMU_DIR: ${{ matrix.os == 'ubuntu-latest' && '/usr/bin' || '' }}
     steps:
@@ -89,14 +89,15 @@ jobs:
   # 中文：真实 VM 阶段使用受控 TCG 后端，结果作为 CI 材料留存。
   # English: Real-VM verification uses the controlled TCG backend and retains results as CI artifacts.
   virtual-machines:
-    needs: [verify, browser]
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        suite: [runtime, engineering, integration]
     runs-on: ${{ matrix.os }}
-    # TCG smoke scenarios reboot several guests in sequence on Windows.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 90 || 45 }}
+    # Software-emulated boots and native guest builds have separate job deadlines.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 90 || 60 }}
     env:
       SAKURA_QEMU_DIR: ${{ matrix.os == 'ubuntu-latest' && '/usr/bin' || '' }}
       SAKURA_TEST_ACCELERATOR: tcg
@@ -125,17 +126,24 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/setup-windows-creation.ps1
       - run: npx playwright install --with-deps chromium
+        if: matrix.suite == 'integration'
       - run: npm run build
       - run: npm run test:vm
+        if: matrix.suite == 'runtime'
       - run: npm run test:plugins:vm
+        if: matrix.suite == 'runtime'
       - run: npm run test:live-migration-distributed
+        if: matrix.suite == 'runtime'
       - run: npm run test:sandbox
+        if: matrix.suite == 'runtime'
       - run: npm run test:engineering
+        if: matrix.suite == 'engineering'
       - run: npm run test:integration
+        if: matrix.suite == 'integration'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: vm-results-${{ matrix.os }}
+          name: vm-results-${{ matrix.os }}-${{ matrix.suite }}
           path: |
             artifacts/*.log
             artifacts/boot-timings*.json

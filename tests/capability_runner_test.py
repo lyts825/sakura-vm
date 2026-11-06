@@ -76,7 +76,7 @@ class Capabilities(unittest.TestCase):
             listener.bind(('127.0.0.1', 0))
             port = listener.getsockname()[1]
             listener.listen(4)
-            listener.settimeout(5)
+            listener.settimeout(35)
 
             # 中文功能：完成该测试辅助步骤并交付其计算结果或可观察状态，供相邻验证流程复用。
             # English: Perform this test-helper step and expose its computed result or observable state for reuse by adjacent verification flows.
@@ -93,12 +93,12 @@ class Capabilities(unittest.TestCase):
             # Keep real hostname resolution coverage separate from this IPv4-only
             # listener: a rejected ::1 attempt can consume the probe deadline on Windows.
             dns = self.execute('network-diagnostics', target='localhost', port=port,
-                               probes=['dns'], timeout=3)
+                               probes=['dns'], timeout=15)
             worker = threading.Thread(target=refuse_tls, daemon=True)
             worker.start()
             result = self.execute('network-diagnostics', target='127.0.0.1', port=port,
-                                  probes=['tcp', 'https'], timeout=3)
-            worker.join(6)
+                                  probes=['tcp', 'https'], timeout=15)
+            worker.join(16)
             self.assertFalse(worker.is_alive())
             self.assertEqual([row['code'] for row in dns['results'] + result['results']], [0, 0, 1], (dns, result))
             self.assertEqual(result['code'], 1)
@@ -119,8 +119,9 @@ class Capabilities(unittest.TestCase):
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', 0))
             listener.listen(1)
-            listener.settimeout(4)
+            listener.settimeout(20)
             release = threading.Event()
+            connected = threading.Event()
 
             # 中文功能：完成该测试辅助步骤并交付其计算结果或可观察状态，供相邻验证流程复用。
             # English: Perform this test-helper step and expose its computed result or observable state for reuse by adjacent verification flows.
@@ -131,19 +132,28 @@ class Capabilities(unittest.TestCase):
             def stall():
                 connection, _ = listener.accept()
                 with connection:
-                    release.wait(4)
+                    connected.set()
+                    release.wait(20)
 
             worker = threading.Thread(target=stall, daemon=True)
             worker.start()
             started = time.monotonic()
             try:
                 result = self.execute('network-diagnostics', target='127.0.0.1', port=listener.getsockname()[1],
-                                      probes=['https'], timeout=1)
+                                      probes=['https'], timeout=12)
                 self.assertEqual(result['code'], 1)
-                self.assertLess(time.monotonic() - started, 3)
+                self.assertTrue(connected.is_set(), 'TLS probe must reach the stalled listener')
+                self.assertLess(time.monotonic() - started, 14)
             finally:
                 release.set()
                 worker.join(5)
+            # Keep the minimum deadline assertion even on a slow emulator where
+            # the subprocess may use its whole second starting the interpreter.
+            started = time.monotonic()
+            short = self.execute('network-diagnostics', target='127.0.0.1', port=listener.getsockname()[1],
+                                 probes=['https'], timeout=1)
+            self.assertEqual(short['code'], 1)
+            self.assertLess(time.monotonic() - started, 3)
 
     # 中文功能：安排该边界情景的输入并执行断言，验证生产辅助流程或受控模型的对应行为。
     # English: Arrange inputs and assertions for this boundary case, verifying the corresponding production-helper or controlled-model behavior.
@@ -153,7 +163,7 @@ class Capabilities(unittest.TestCase):
     # 协作入口 / Collaborators: `self.execute`, `self.assertEqual`, `self.assertIn`, `unittest.skipUnless`.
     @unittest.skipUnless(shutil.which('ip'), 'requires Linux iproute2 or BusyBox ip')
     def test_network_diagnostics_resolves_a_real_local_route(self):
-        result = self.execute('network-diagnostics', target='127.0.0.1', probes=['route'], timeout=3)
+        result = self.execute('network-diagnostics', target='127.0.0.1', probes=['route'], timeout=15)
         self.assertEqual(result['code'], 0, result)
         self.assertIn('127.0.0.1', result['results'][0]['routes'][0]['output'])
 

@@ -9,8 +9,8 @@ export default defineConfig({
   testDir: './integration',
   workers: 1,
   fullyParallel: false,
-  // 初始化跨多个异步阶段，保留十分钟上限 / Preserve the ten-minute case limit for multi-stage guest initialization.
-  timeout: 600000,
+  // A software-emulated run includes two boots, guest tool compilation and a directory migration.
+  timeout: process.env.SAKURA_TEST_ACCELERATOR === 'tcg' ? 35 * 60_000 : 10 * 60_000,
   expect: { timeout: 15000 },
   use: { browserName: 'chromium', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   outputDir: 'test-results/integration',

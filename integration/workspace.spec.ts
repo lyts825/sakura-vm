@@ -26,24 +26,34 @@ test('compiled controller: VM lifecycle, plugin panels, restart recovery and ret
   page,
 }, testInfo) => {
   const backend = await startTestController();
+  const software = process.env.SAKURA_TEST_ACCELERATOR === 'tcg';
+  const terminalPreparation = software ? 10 * 60_000 : 280_000;
   const errors: string[] = [];
   let failure: unknown;
   let directoryRefusal = '';
+  const terminalEvents: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('websocket', (socket) => {
     if (!socket.url().includes('/terminal?')) return;
+    terminalEvents.push('terminal socket opened');
     socket.on('framereceived', ({ payload }) => {
       const message = JSON.parse(payload.toString());
+      if (message.type === 'error') terminalEvents.push(String(message.data).slice(0, 500));
       if (message.type === 'error' && String(message.data).includes('DIRECTORY_MIGRATION_REQUIRED'))
         directoryRefusal = message.data;
     });
   });
   try {
+    expect((await backend.request('/plugins')).selection.plugins).toEqual([]);
+    for (const id of ['projects', 'files', 'snapshots', 'sandbox']) {
+      await backend.request('/plugins', 'PATCH', { kind: 'plugin', id, enabled: true });
+    }
+    await backend.restart();
     await page.goto(backend.origin);
     await page.getByRole('button', { name: '创建发行版', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('发行版名称').fill('browser-lifecycle');
-    if (process.env.SAKURA_TEST_ACCELERATOR === 'tcg')
+    if (software)
       await dialog.getByLabel('执行模式').selectOption('tcg');
     await dialog.getByRole('button', { name: '创建发行版', exact: true }).click();
     await expect(dialog).not.toBeVisible();
@@ -54,7 +64,9 @@ test('compiled controller: VM lifecycle, plugin panels, restart recovery and ret
       .poll(async () => (await backend.request(`/vms/${vm.id}`)).status, { timeout: 280000 })
       .toBe('running');
     // Let the original fixed-tool installation complete before starting a migration.
-    await expect.poll(() => directoryRefusal, { timeout: 280000 }).toContain('DIRECTORY_MIGRATION_REQUIRED');
+    await expect.poll(() => directoryRefusal || terminalEvents.slice(-5).join(' | '), {
+      timeout: terminalPreparation,
+    }).toContain('DIRECTORY_MIGRATION_REQUIRED');
     // Close the initial refused terminal before reviewing the test-owned directory.
     await page.goto('about:blank');
     await backend.request(`/vms/${vm.id}/project`, 'PUT', { directory: '/workspace' }, 360000);
@@ -81,16 +93,16 @@ test('compiled controller: VM lifecycle, plugin panels, restart recovery and ret
     );
     expect(applied.plan.state).toBe('applied');
     await page.goto(backend.origin);
-    await expect(page.locator('.terminal-session')).toContainText('SSH 已连接', { timeout: 280000 });
+    await expect(page.locator('.terminal-session')).toContainText('SSH 已连接', { timeout: terminalPreparation });
     const executed = await backend.request(`/vms/${vm.id}/exec`, 'POST', {
-      command: 'printf browser-real > /workspace/browser.txt; cat /workspace/browser.txt',
-    });
+      command: 'printf browser-real > /workspace/browser.txt; cat /workspace/browser.txt', timeoutSeconds: 120,
+    }, 360_000);
     expect(executed.stdout).toBe('browser-real');
     await page.getByRole('tab', { name: '文件', exact: true }).click();
-    await expect(page.getByText('browser.txt', { exact: true })).toBeVisible();
+    await expect(page.getByText('browser.txt', { exact: true })).toBeVisible({ timeout: software ? 120_000 : 15_000 });
     await page.locator('.machine-actions').getByRole('button', { name: '停止', exact: true }).click();
     await expect
-      .poll(async () => (await backend.request(`/vms/${vm.id}`)).poweredOn, { timeout: 30000 })
+      .poll(async () => (await backend.request(`/vms/${vm.id}`)).poweredOn, { timeout: software ? 180_000 : 30_000 })
       .toBe(false);
     await page.getByRole('button', { name: '更多插件功能', exact: true }).click();
     await page.getByRole('menuitem', { name: '快照', exact: true }).click();
@@ -138,6 +150,10 @@ test('compiled controller: VM lifecycle, plugin panels, restart recovery and ret
     expect(errors).toEqual([]);
   } catch (error) {
     failure = error;
+    const terminalText = await page.locator('.terminal-session').allTextContents().catch(() => []);
+    await testInfo.attach('terminal-status.txt', {
+      body: [...terminalText, ...terminalEvents.slice(-10)].join('\n'), contentType: 'text/plain',
+    });
   }
   try {
     await backend.close();
