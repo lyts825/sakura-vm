@@ -426,6 +426,9 @@ export async function cleanupGuestTaskPlan(machines: Machines, id: string, insta
   runId: string, commands: ReturnType<typeof guestTaskControlPlan>, afterCleanup?: () => Promise<void>,
   log?: (text: string) => void) {
   const { receipt } = guestTaskControlPaths(runId);
+  // The cleanup polls for ownership (1 s), TERM (1.5 s) and empty scope after KILL (2 s),
+  // alongside boot/inode and file checks. TCG includes up to 60 s of SSH setup in the same deadline.
+  const controlTimeoutMs = instance && 'accelerator' in instance && instance.accelerator === 'tcg' ? 90_000 : 15_000;
   /**
    * 入口 / Entry: cleanupGuestTaskPlan.control.
    * 功能：在管理客户机任务控制目录、进程归属和取消清理中，执行此领域的具体处理步骤并返回其结果；本入口产生 `void` 供上层消费（`guest-task.ts`）。
@@ -457,7 +460,7 @@ export async function cleanupGuestTaskPlan(machines: Machines, id: string, insta
       }
       try {
         if (typeof operation === 'string') {
-          const result = await machines.exec(id, operation, 5000);
+          const result = await machines.exec(id, operation, controlTimeoutMs);
           if (result.code !== 0)
             throw new Error(result.stderr.trim() || result.stdout.trim() || '任务 cgroup 清理失败');
         } else await operation();
@@ -491,7 +494,7 @@ export async function cleanupGuestTaskPlan(machines: Machines, id: string, insta
         await control(async () => {
           // A guest reboot can retain the host's Live object. Each callback
           // attempt also checks the original guest boot and the removed scope.
-          const confirmed = await machines.exec(id, commands.confirmStopped, 5000);
+          const confirmed = await machines.exec(id, commands.confirmStopped, controlTimeoutMs);
           if (confirmed.code !== 0) throw new Error(confirmed.stderr.trim() || '任务停止身份未确认');
           if (machines.live.get(id) !== instance) throw new Error('客户机实例已改变');
           await afterCleanup();
