@@ -31,6 +31,14 @@ export type ApiOperation = {
   'x-sakura-operation'?: OperationDeclaration;
   'x-sakura-response'?: { kind: 'json' | 'text' | 'binary' | 'event-stream' | 'empty' };
 };
+export type ApiBrowserPage = {
+  page: number;
+  pages: number;
+  total: number;
+  items: { operationId: string; method: string; path: string; summary: string; enabled: boolean }[];
+  selected: (ApiOperation & { method: string; path: string }) | null;
+  prefixes?: ApiDocument['x-sakura-route-prefixes'];
+};
 export type ApiDocument = {
   openapi: string;
   info: { title: string; version: string; description: string };

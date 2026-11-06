@@ -18,7 +18,7 @@ import { createServer as createTcpServer } from 'node:net';
 import { LocalAssistant, assistantRequest } from '../server/local-assistant';
 import { capabilityViews } from '../server/capability-definitions';
 import { PLUGINS, PLUGIN_PACKS, emptySelection } from '../shared/plugins.ts';
-import { apiDocument } from '../server/openapi.ts';
+import { apiBrowserPage, apiDocument } from '../server/openapi.ts';
 import { generateSdk } from '../server/sdk.ts';
 import { graphqlInfo, GraphApi, querySnapshot } from '../server/graphql-api.ts';
 import type { Machines } from '../server/machines.ts';
@@ -2532,7 +2532,7 @@ test('Explorer handoffs preserve explicit project selection, open directories an
     await page.evaluate(() => {
       location.hash = 'native-error=' + encodeURIComponent('<script>bad()</script>');
     });
-    await expect(page.getByRole('status').filter({ hasText: '<script>bad()</script>' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: '<script>bad()</script>' })).toBeVisible();
   } finally {
     await native.close();
     await rm(directory, { recursive: true, force: true });
@@ -3462,7 +3462,11 @@ test('API explorer filters declared operations, sends safe reads and downloads a
 }) => {
   await app(page, ['metrics'], true);
   const specification = apiDocument(['metrics'], 7337);
-  await page.route('**/api/openapi', (route) => route.fulfill({ json: specification }));
+  let exports = 0;
+  await page.route('**/api/openapi', (route) => { exports++; return route.fulfill({ json: specification }); });
+  await page.route('**/api/operation-browser?*', route => route.fulfill({
+    json: apiBrowserPage(['metrics'], new URL(route.request().url()).searchParams),
+  }));
   await page.route('**/api/sdk', (route) =>
     route.fulfill({
       json: { filename: 'sakura-client.mjs', mime: 'text/javascript', content: generateSdk(specification) },
@@ -3477,6 +3481,10 @@ test('API explorer filters declared operations, sends safe reads and downloads a
   await page.getByRole('button', { name: '打开 API 浏览器', exact: true }).click();
   const explorer = page.getByRole('region', { name: 'API 浏览器', exact: true });
   await expect(explorer.getByLabel('API 操作')).toHaveValue('core.monitor');
+  expect(exports).toBe(0);
+  await expect(explorer.getByLabel('API 操作').locator('option')).toHaveCount(51);
+  await explorer.getByRole('button', { name: '下一页' }).click();
+  await expect(explorer.getByRole('button', { name: '上一页' })).toBeEnabled();
   await explorer.getByRole('button', { name: '执行只读查询' }).click();
   await expect(explorer.getByLabel('API 查询结果')).toContainText('API_READ_OK');
   expect(reads).toBe(1);
@@ -3484,7 +3492,7 @@ test('API explorer filters declared operations, sends safe reads and downloads a
   await explorer.getByLabel('API 操作').selectOption('core.vms.start');
   await explorer.getByLabel('API vmId').fill(vm.id);
   await expect(explorer.getByRole('button', { name: '执行只读查询' })).toBeDisabled();
-  await explorer.getByLabel('搜索 API 接口').fill('');
+  await explorer.getByLabel('搜索 API 接口').fill('metrics.sample');
   await explorer.getByLabel('API 操作').selectOption('metrics.sample');
   await explorer.getByLabel('API vmId').fill('../escape');
   await explorer.getByRole('button', { name: '执行只读查询' }).click();

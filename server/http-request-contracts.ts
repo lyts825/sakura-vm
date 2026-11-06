@@ -236,6 +236,8 @@ const project = () => z.string().regex(/^(default|[a-f0-9]{16})$/);
 const flag = () => z.enum(['0', '1']);
 type QueryShape = Record<string, z.ZodType>;
 const queries: Readonly<Record<string, QueryShape>> = {
+  'core.operation-browser': { q: z.string().max(256).optional(), page: z.string().regex(/^[1-9][0-9]{0,5}$/).optional(),
+    selected: z.string().max(512).optional(), prefixes: z.literal('1').optional() },
   ...foundryHttpQueries,
   ...resilienceHttpQueries,
   ...Object.fromEntries(Object.keys(integrationRequestSchemas).flatMap(domain =>

@@ -11,7 +11,7 @@ import { logRetentionRequest } from './log-retention.ts';
 import { metadataQueueSnapshot } from './metadata-queue.ts';
 import { monitorSnapshot } from './monitor.ts';
 import { networkRuntime } from './network/index.ts';
-import { apiDocument } from './openapi.ts';
+import { apiBrowserPage, apiDocument } from './openapi.ts';
 import { PORT } from './paths.ts';
 import { remoteAuditAction } from './remote-audit.ts';
 import { scheduler } from './scheduler.ts';
@@ -424,6 +424,7 @@ export function systemOperationHandlers(
     'core.network-runtime': networkRuntimeHandler,
     'core.graphql.schema': graphqlSchemaHandler,
     'core.graphql.query': graphqlQueryHandler,
+    'core.operation-browser': async (_req, res, url) => send(res, apiBrowserPage(services.features.enabled, url.searchParams)),
     'core.openapi': openapiHandler,
     'core.sdk': openapiHandler,
     'core.monitor': monitorHandler,

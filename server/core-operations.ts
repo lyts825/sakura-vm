@@ -841,6 +841,9 @@ export const coreOperations: {
   { id: 'trustedBoot.change', method: 'POST', path: '/api/vms/{vmId}/trusted-boot', title: '配置受信启动', body: request(trustedBootRequest),
     policy: {"access":"controller","roles":["owner"],"projectScoped":false,"identity":"lifecycle","maintenance":"block","transport":"json","mutating":true,"session":"required","vmLock":"require-unlocked","projectBinding":"none","approval":"none","extensionAuth":"none"},
   },
+  { id: 'operation-browser', method: 'GET', path: '/api/operation-browser', title: '分页查询 API 操作',
+    policy: {"access":"controller","roles":["owner"],"projectScoped":false,"identity":"host","maintenance":"allow","transport":"json","mutating":false,"session":"required","vmLock":"allow-locked","projectBinding":"none","approval":"none","extensionAuth":"none"},
+  },
 ];
 coreOperations.find((item) => item.id === 'host-runtime')!.response = z.toJSONSchema(hostRuntimeDiagnosticSchema);
 coreOperations.find((item) => item.id === 'network-runtime')!.response = z.toJSONSchema(networkRuntimeDiagnosticSchema);

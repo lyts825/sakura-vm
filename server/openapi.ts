@@ -3,8 +3,9 @@
  * Module purpose: Generates public OpenAPI documentation from operations so request/response contracts remain aligned with declarations.
  */
 import { PLUGINS } from '../shared/plugins.ts';
-import type { ApiDocument, ApiParameter } from '../shared/api-document.ts';
-import { operationDirectory, operationEntries } from './operation-catalog.ts';
+import type { ApiBrowserPage, ApiDocument, ApiOperation, ApiParameter } from '../shared/api-document.ts';
+import type { OperationDeclaration } from '../shared/contracts/operations.ts';
+import { operationDirectory, operationEntries, type OperationEntry } from './operation-catalog.ts';
 import { APP_VERSION } from '../shared/version.ts';
 import { z } from 'zod';
 
@@ -18,6 +19,72 @@ function emptyParameterSchema(schema: z.ZodObject) {
     !schema.def.checks?.length && !schema._zod.parent && !schema._zod.toJSONSchema &&
     !z.globalRegistry.get(schema) && Object.getPrototypeOf(shape) === Object.prototype &&
     Reflect.ownKeys(shape).length === 0;
+}
+
+function describeOperation(entry: OperationEntry, policy: OperationDeclaration): ApiOperation {
+  const response = entry.responseContract;
+  const parameters: ApiParameter[] = [...policy.path.matchAll(/\{([^}]+)\}/g)].map((match) => ({
+    name: match[1],
+    in: 'path',
+    required: true,
+    schema: { type: 'string' },
+  }));
+  for (const [location, schema] of [['query', entry.requestContract!.query], ['header', entry.requestContract!.headers]] as const) {
+    if (emptyParameterSchema(schema)) continue;
+    const json = z.toJSONSchema(schema, { io: 'input' });
+    for (const [name, value] of Object.entries(json.properties || {})) parameters.push({ name, in: location,
+      required: (json.required || []).includes(name), schema: value as Record<string, unknown> });
+  }
+  const security =
+    policy.access === 'controller'
+      ? undefined
+      : policy.access === 'guest'
+        ? [{ GuestToken: [] }]
+        : policy.extensionAuth === 'paired'
+          ? [{ ExtensionToken: [] }]
+          : [];
+  return {
+    operationId: policy.id,
+    summary: entry.title,
+    description:
+      policy.id === 'core.vms.update'
+        ? '需要提交完整配置；实例名称、磁盘容量、发行版不能通过此接口改变。'
+        : '入口与资源排队后均按本操作的权限、项目和运行身份重新校验。',
+    tags: [policy.owner],
+    parameters,
+    'x-sakura-enabled': policy.enabled,
+    'x-sakura-inspectable': !!entry.inspect,
+    'x-sakura-contract': policy.contract,
+    'x-sakura-operation': policy,
+    'x-sakura-response': { kind: response!.kind },
+    ...(security ? { security } : {}),
+    ...(entry.requestContract?.kind !== 'none'
+      ? {
+          requestBody: {
+            required: entry.requestContract!.required && !entry.requestContract!.bodylessQuery,
+            ...(entry.requestContract!.bodylessQuery ? { description:
+              `未提供查询参数 ${entry.requestContract!.bodylessQuery} 时必须发送 JSON 正文；提供该参数时禁止发送正文。` } : {}),
+            content: {
+              [entry.requestContract!.media!]: {
+                schema: entry.body || { type: 'string', format: 'binary' },
+              },
+            },
+          },
+        }
+      : {}),
+    responses: {
+      ...Object.fromEntries((response?.statuses || [entry.status]).map(status => [status, {
+        description: status >= 400 ? '协议错误响应' : '成功',
+        ...(response?.kind === 'empty' ? {} : {
+          content: { [response?.media || entry.media || 'application/json']: {
+            schema: entry.response || { type: 'string',
+              ...(response?.kind === 'binary' ? { format: 'binary' } : {}) },
+          } },
+        }),
+      }])),
+      default: { description: '参数、权限、维护状态、运行身份变化或运行失败。' },
+    },
+  };
 }
 
 /**
@@ -54,80 +121,54 @@ export function apiDocument(active: Iterable<string>, port: number, catalogVersi
     paths: {},
     'x-sakura-operations': directory,
     'x-sakura-catalog-version': catalogVersion,
-    'x-sakura-route-prefixes': PLUGINS.flatMap((plugin) =>
-      plugin.contributes.http.map((route) => ({
-        owner: plugin.id,
-        ...route,
-        enabled: enabled.has(plugin.id),
-      })),
-    ),
+    'x-sakura-route-prefixes': routePrefixes(enabled),
   };
   for (const [index, entry] of operationEntries.entries()) {
     const policy = directory[index];
     if (policy.method === 'UPGRADE') continue;
-    const response = entry.responseContract;
-    const parameters: ApiParameter[] = [...policy.path.matchAll(/\{([^}]+)\}/g)].map((match) => ({
-      name: match[1],
-      in: 'path',
-      required: true,
-      schema: { type: 'string' },
-    }));
-    for (const [location, schema] of [['query', entry.requestContract!.query], ['header', entry.requestContract!.headers]] as const) {
-      if (emptyParameterSchema(schema)) continue;
-      const json = z.toJSONSchema(schema, { io: 'input' });
-      for (const [name, value] of Object.entries(json.properties || {})) parameters.push({ name, in: location,
-        required: (json.required || []).includes(name), schema: value as Record<string, unknown> });
-    }
-    const security =
-      policy.access === 'controller'
-        ? undefined
-        : policy.access === 'guest'
-          ? [{ GuestToken: [] }]
-          : policy.extensionAuth === 'paired'
-            ? [{ ExtensionToken: [] }]
-            : [];
-    (document.paths[policy.path] ||= {})[policy.method.toLowerCase()] = {
-      operationId: policy.id,
-      summary: entry.title,
-      description:
-        policy.id === 'core.vms.update'
-          ? '需要提交完整配置；实例名称、磁盘容量、发行版不能通过此接口改变。'
-          : '入口与资源排队后均按本操作的权限、项目和运行身份重新校验。',
-      tags: [policy.owner],
-      parameters,
-      'x-sakura-enabled': policy.enabled,
-      'x-sakura-inspectable': !!entry.inspect,
-      'x-sakura-contract': policy.contract,
-      'x-sakura-operation': policy,
-      'x-sakura-response': { kind: response!.kind },
-      ...(security ? { security } : {}),
-      ...(entry.requestContract?.kind !== 'none'
-        ? {
-            requestBody: {
-              required: entry.requestContract!.required && !entry.requestContract!.bodylessQuery,
-              ...(entry.requestContract!.bodylessQuery ? { description:
-                `未提供查询参数 ${entry.requestContract!.bodylessQuery} 时必须发送 JSON 正文；提供该参数时禁止发送正文。` } : {}),
-              content: {
-                [entry.requestContract!.media!]: {
-                  schema: entry.body || { type: 'string', format: 'binary' },
-                },
-              },
-            },
-          }
-        : {}),
-      responses: {
-        ...Object.fromEntries((response?.statuses || [entry.status]).map(status => [status, {
-          description: status >= 400 ? '协议错误响应' : '成功',
-          ...(response?.kind === 'empty' ? {} : {
-            content: { [response?.media || entry.media || 'application/json']: {
-              schema: entry.response || { type: 'string',
-                ...(response?.kind === 'binary' ? { format: 'binary' } : {}) },
-            } },
-          }),
-        }])),
-        default: { description: '参数、权限、维护状态、运行身份变化或运行失败。' },
-      },
-    };
+    (document.paths[policy.path] ||= {})[policy.method.toLowerCase()] = describeOperation(entry, policy);
   }
   return document;
+}
+
+function routePrefixes(enabled: Set<string>) {
+  return PLUGINS.flatMap(plugin => plugin.contributes.http.map(route => ({
+    owner: plugin.id, ...route, enabled: enabled.has(plugin.id),
+  })));
+}
+
+function indexBrowserEntries() {
+  // The explorer opens the monitor on its first page.
+  const entries = operationEntries.filter(entry => entry.declaration.method !== 'UPGRADE');
+  entries.sort((a, b) => Number(b.declaration.id === 'core.monitor') - Number(a.declaration.id === 'core.monitor'));
+  return entries.map(entry => {
+    const { method, path, id: operationId } = entry.declaration;
+    const summary = { method: method.toLowerCase(), path, operationId, summary: entry.title };
+    return { entry, summary, search: [path, method, entry.title, operationId].join(' ').toLowerCase() };
+  });
+}
+
+let browserIndex: ReturnType<typeof indexBrowserEntries>;
+
+export function apiBrowserPage(active: Iterable<string>, query: URLSearchParams): ApiBrowserPage {
+  browserIndex ??= indexBrowserEntries();
+  const enabled = new Set(active);
+  const isEnabled = (entry: OperationEntry) => entry.declaration.owner === 'core' || enabled.has(entry.declaration.owner);
+  const search = (query.get('q') ?? '').trim().toLowerCase();
+  const matches = search ? browserIndex.filter(item => item.search.includes(search)) : browserIndex;
+  const pageSize = 50;
+  const pages = Math.max(1, Math.ceil(matches.length / pageSize));
+  const page = Math.min(pages, Math.max(1, Number(query.get('page')) || 1));
+  const start = (page - 1) * pageSize;
+  const selected = query.get('selected');
+  const selection = selected ? browserIndex.find(item => item.summary.operationId === selected) : undefined;
+  return {
+    page, pages, total: matches.length,
+    items: matches.slice(start, start + pageSize).map(({ entry, summary }) => ({ ...summary, enabled: isEnabled(entry) })),
+    selected: selection ? {
+      path: selection.summary.path, method: selection.summary.method,
+      ...describeOperation(selection.entry, { ...selection.entry.declaration, enabled: isEnabled(selection.entry) }),
+    } : null,
+    ...(query.get('prefixes') === '1' ? { prefixes: routePrefixes(enabled) } : {}),
+  };
 }

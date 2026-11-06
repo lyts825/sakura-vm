@@ -5,7 +5,7 @@
  * Detailed scope (English): Public entry points include ApiExplorer. The scope covers Building API requests from published operation contracts and presenting responses. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { useEffect, useId, useRef, useState } from 'react';
-import { apiPath, type ApiDocument } from '../shared/api-document';
+import { apiPath, type ApiBrowserPage, type ApiDocument } from '../shared/api-document';
 import { Feedback, useAction, useRemote, type Request } from './feature-shared';
 import { saveBlob } from './export-file';
 import './request-explorers.css';
@@ -17,24 +17,22 @@ import './request-explorers.css';
  * English: Inputs: { request } provides context fields request (transport capability bound to identity/authority scope)
  */
 export function ApiExplorer({ request }: { request: Request }) {
-  const remote = useRemote<ApiDocument>(request, '/openapi', true, 0);
   const action = useAction();
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState('core.monitor');
+  const [page, setPage] = useState(1);
+  const [showPrefixes, setShowPrefixes] = useState(false);
+  const query = new URLSearchParams({ q: filter.trim(), page: String(page), selected });
+  if (showPrefixes) query.set('prefixes', '1');
+  const remote = useRemote<ApiBrowserPage>(request, '/operation-browser?' + query, true, 0);
   const [parameters, setParameters] = useState<Record<string, string>>({});
   const [result, setResult] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
-  const operations = Object.entries(remote.data?.paths || {}).flatMap(([path, methods]) =>
-    Object.entries(methods).map(([method, operation]) => ({ path, method, ...operation })),
-  );
-  const visible = operations.filter((item) =>
-    [item.path, item.method, item.summary, item.operationId]
-      .join(' ')
-      .toLowerCase()
-      .includes(filter.trim().toLowerCase()),
-  );
-  const operation = operations.find((item) => item.operationId === selected);
+  const changeFilter = (value: string) => { setFilter(value); setPage(1); };
+  const visible = remote.data?.items ?? [];
+  const operation = remote.data?.selected;
+  const currentPage = remote.data?.page ?? 1;
   const selectedVisible = visible.some((item) => item.operationId === selected);
   const missingParameters = operation?.parameters.filter((item) => item.required && !parameters[item.name]) || [];
   const queryHint = !operation ? '' : !operation['x-sakura-enabled'] ? '请先启用此接口所属的插件。'
@@ -65,8 +63,11 @@ export function ApiExplorer({ request }: { request: Request }) {
       <div className="button-row">
         <button
           className="secondary compact"
-          disabled={!remote.data}
-          onClick={() => download('sakura-openapi.json', JSON.stringify(remote.data, null, 2))}
+          disabled={action.busy}
+          onClick={() => void action.run(async signal => {
+            const document = await request<ApiDocument>('/openapi', 'GET', undefined, signal);
+            download('sakura-openapi.json', JSON.stringify(document, null, 2));
+          })}
         >
           下载 OpenAPI
         </button>
@@ -98,23 +99,24 @@ export function ApiExplorer({ request }: { request: Request }) {
           ref={searchRef}
           type="search"
           aria-label="搜索 API 接口"
+          maxLength={256}
           value={filter}
-          onChange={(event) => setFilter(event.target.value)}
+          onChange={(event) => changeFilter(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Escape' && !event.nativeEvent.isComposing && event.keyCode !== 229) setFilter('');
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing && event.keyCode !== 229) changeFilter('');
           }}
           placeholder="路径、插件、操作名称"
         />
       </label>
       <div className="explorer-search-summary">
-        <p role="status">{remote.data ? `显示 ${visible.length} / ${operations.length} 个接口`
+        <p role="status">{remote.data ? `显示 ${visible.length} / ${remote.data.total} 个接口`
           : remote.error ? '接口列表读取失败，可点击上方刷新。' : '正在读取接口列表…'}</p>
         {filter && <button className="text-button" onClick={() => {
-          setFilter('');
+          changeFilter('');
           searchRef.current?.focus();
         }}>清空接口搜索</button>}
       </div>
-      {remote.data && !visible.length && <p className="explorer-empty">{operations.length
+      {remote.data && !visible.length && <p className="explorer-empty">{filter.trim()
         ? '没有匹配的接口，请调整关键词或清空搜索。' : '当前没有已声明的接口。'}</p>}
       <label>
         已声明操作
@@ -128,12 +130,19 @@ export function ApiExplorer({ request }: { request: Request }) {
           {visible.map((item) => (
             <option key={item.operationId} value={item.operationId}>
               {item.method.toUpperCase()} {item.path} · {item.summary}
-              {item['x-sakura-enabled'] ? '' : ' · 插件未启用'}
+              {item.enabled ? '' : ' · 插件未启用'}
             </option>
           ))}
         </select>
       </label>
-      {operation && !selectedVisible && <p className="explorer-context">当前选中接口不在筛选结果中，下方仍显示该接口。搜索不会更换执行目标。</p>}
+      {remote.data && remote.data.pages > 1 && (
+        <div className="button-row" aria-label="接口分页">
+          <button className="text-button" disabled={remote.data.page <= 1} onClick={() => setPage(currentPage - 1)}>上一页</button>
+          <span>{remote.data.page} / {remote.data.pages}</span>
+          <button className="text-button" disabled={remote.data.page >= remote.data.pages} onClick={() => setPage(currentPage + 1)}>下一页</button>
+        </div>
+      )}
+      {operation && !selectedVisible && <p className="explorer-context">当前选中接口不在本页，下方仍显示该接口。搜索不会更换执行目标。</p>}
       {remote.data && !operation && visible.length > 0 && <p className="explorer-empty">选择一个接口，查看参数与查询条件。</p>}
       {operation && (
         <>
@@ -218,10 +227,10 @@ export function ApiExplorer({ request }: { request: Request }) {
           </section>
         </>
       )}
-      <details>
+      <details onToggle={event => setShowPrefixes(event.currentTarget.open)}>
         <summary>插件路由前缀（不等于具体端点）</summary>
         <ul>
-          {remote.data?.['x-sakura-route-prefixes'].map((route) => (
+          {remote.data?.prefixes?.map((route) => (
             <li key={route.owner + route.path}>
               {route.owner} · {route.methods.join('/')} {route.path} · {route.enabled ? '已启用' : '未启用'}
               {route.projectScoped ? ' · 项目范围' : ''}

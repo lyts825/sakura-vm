@@ -186,6 +186,12 @@ export const coreResponseSchemas: Readonly<Record<string, z.ZodType>> = {
       status: z.enum(['error', 'cancelled', 'interrupted']), message: z.string().optional(), errorCode: z.string().optional(), at: z.string()
     }).strict())
   }).strict(),
+  'operation-browser': z.object({
+    page: z.number().int().positive(), pages: z.number().int().positive(), total: z.number().int().nonnegative(),
+    items: z.array(z.object({ operationId: z.string(), method: z.string(), path: z.string(), summary: z.string(), enabled: z.boolean() }).strict()).max(50),
+    selected: apiOperation.extend({ method: z.string(), path: z.string() }).nullable(),
+    prefixes: openApiResponseSchema.shape['x-sakura-route-prefixes'].optional(),
+  }).strict(),
   openapi: openApiResponseSchema, sdk: z.object({ filename: z.literal('sakura-client.mjs'), mime: z.literal('text/javascript'), content: z.string() }).strict(),
   'session.passkeyOptions': passkeyAuthenticationSchema, 'access.jitList': z.object({ requests: dto.jitListSchema }).strict(), 'access.jitCreate': dto.jitRequestSchema,
   'access.jitDecision': dto.jitRequestSchema, 'access.jitExecute': dto.jitRequestSchema,
