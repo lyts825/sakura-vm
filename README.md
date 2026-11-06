@@ -2,7 +2,7 @@
 
 一个从基础终端开始、通过插件扩展的本地 Linux 工作空间。
 
-应用与内置包版本：**2.12.11**；宿主插件 API：**5**。
+应用与内置包版本：**2.12.12**；宿主插件 API：**5**。
 
 Sakura 使用 [QEMU](https://www.qemu.org/) 运行 Linux 内核，由 [PosixLoom](https://github.com/lyts825/posixloom) 负责命令编排、会话与 Windows 进程树管理。它不依赖已有的 WSL 发行版，当前也不作为 WSL 的替代实现。
 
@@ -55,16 +55,17 @@ Sakura 使用 [QEMU](https://www.qemu.org/) 运行 Linux 内核，由 [PosixLoom
 
 目前验证的平台：Windows x64、Node.js 22.12+、Git、Rust stable（需要 MSVC C++ 构建工具）。无需管理员权限或安装 WSL。TCG 回退模式无需启用系统虚拟化组件。
 
-Windows 源码构建另需 x64 与 i686 MinGW-w64 C++ 编译器，分别通过 `SAKURA_NATIVE_CLIPBOARD_CXX` 和 `SAKURA_NATIVE_CLIPBOARD_CXX32` 指定完整路径。独立运行包已包含两种应用架构的代理，使用运行包无需编译器。范围、设置与验证见 [Windows 应用剪贴板策略](docs/native-clipboard.md)。
-
-KDE 桌面的「原生应用剪贴板」入口可按完整 ELF 路径与摘要启动 Linux X11 应用，执行复制、粘贴、格式与敏感文本规则，支持热更新、服务重载及子进程清理。客户机需要 cgroup v2；现有应用、原生 Wayland 和底层协议路径仍未覆盖。用法和验证见 [Linux X11 应用剪贴板策略](docs/x11-clipboard.md)。
+Windows x64 基础构建使用两套 MinGW-w64 编译器。以下命令在项目目录准备它们。已有编译器时，可用 `SAKURA_NATIVE_CLIPBOARD_CXX` 和 `SAKURA_NATIVE_CLIPBOARD_CXX32` 指定 x64 和 i686 可执行文件的完整路径。
 
 ```powershell
 npm ci
 npm run setup
-npm run build
+npm run setup:compilers
+npm run build:base
 npm start
 ```
+
+基础构建可以创建实例、打开终端、启用插件。Windows 原生训练、求解和文档提取需要完整创作运行时。要使用这些操作或制作发行包，请按[固定构建环境](native/seventh-creation-sandbox/README.md)准备 Python 和 OCR 组件，再运行 `npm run setup:creation` 和 `npm run build`。完整构建在编译前报告缺少的工具。Linux 源码构建使用 `npm run setup` 和 `npm run build`。
 
 打开 **http://127.0.0.1:7337**，点击「创建发行版」。默认 2 vCPU、512 MiB 内存、8 GiB 增量磁盘及自动加速模式，首次启动自动配置网络和独立 SSH 密钥。系统就绪后终端自动连接。
 
@@ -171,6 +172,8 @@ Windows 的 TCG 使用单线程和自动指令时钟，处理本机测试中出�
 第七批 20 个插件包包含 285 个内部插件。成员、工具、页面、HTTP、CLI、容量和恢复见 [二十包使用指南](docs/seventh-plugin-packs.md)，镜像准备见 [固定工具镜像](docs/seventh-tool-images.md)。全部整合包按用途列在[基础版与插件](#基础版与插件)。
 
 ## Linux 图形桌面（实验性）
+
+KDE 桌面的「原生应用剪贴板」入口可按完整 ELF 路径与摘要启动 Linux X11 应用，执行复制、粘贴、格式与敏感文本规则，支持热更新、服务重载及子进程清理。客户机需要 cgroup v2；现有应用、原生 Wayland 和底层协议路径仍未覆盖。用法和验证见 [Linux X11 应用剪贴板策略](docs/x11-clipboard.md)。
 
 先在插件中心启用 `desktop` 插件或「图形桌面」整合包，并重启服务。
 

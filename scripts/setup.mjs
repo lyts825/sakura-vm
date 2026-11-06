@@ -121,5 +121,7 @@ await writeFile(
 console.log(
   existsSync('.sakura-server/index.js')
     ? '\nSakura is ready. Run npm start.'
-    : '\nSakura is ready. Run npm run build, then npm start.',
+    : process.platform === 'win32'
+      ? '\nRuntime ready. Run npm run setup:compilers, npm run build:base, then npm start.'
+      : '\nSakura is ready. Run npm run build, then npm start.',
 );

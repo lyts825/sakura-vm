@@ -1,3 +1,4 @@
+import { windowsCompiler } from './windows-build-tools.mjs';
 /** 构建 Windows x64/x86 剪贴板控制器与策略 DLL，核对 MinHook/Detours 来源摘要并记录源码和输出身份。
  * Build Windows x64/x86 clipboard controllers/policy DLLs, verify MinHook/Detours source provenance and record source/output identities. */
 import { execFile } from 'node:child_process';
@@ -5,7 +6,6 @@ import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { existsSync } from 'node:fs';
 
 if (process.platform !== 'win32') {
   console.log('Windows native clipboard helper requires a Windows build host.');
@@ -52,20 +52,17 @@ for (const file of earlyProvenance.files) {
 const build = hash.digest('hex');
 // 构建身份覆盖自有源码与已核实的第三方字节；策略段和控制器必须使用同一摘要。
 await mkdir(target, { recursive: true });
-const bundled32 = resolve('.tools/mingw32-16.2.0/mingw32/bin/g++.exe');
 const compilers = [
   {
     bits: 64,
-    compiler: process.env.SAKURA_NATIVE_CLIPBOARD_CXX || 'g++.exe',
+    compiler: windowsCompiler(64),
     prefix: /^x86_64-(?:\w+-)*mingw32\s*$/,
     suffix: '',
     decoder: 'hde64.c',
   },
   {
     bits: 32,
-    compiler:
-      process.env.SAKURA_NATIVE_CLIPBOARD_CXX32 ||
-      (existsSync(bundled32) ? bundled32 : 'i686-w64-mingw32-g++.exe'),
+    compiler: windowsCompiler(32),
     prefix: /^i686-(?:\w+-)*mingw32\s*$/,
     suffix: '-x86',
     decoder: 'hde32.c',

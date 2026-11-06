@@ -821,9 +821,13 @@ try {
   await new Promise((done, fail) => peer.listen(0, '127.0.0.1', done).once('error', fail));
   for (const folder of ['scripts', '.sakura-server/assets'])
     await mkdir(join(networkFixture, folder), { recursive: true });
-  for (const file of ['scripts/network-client.mjs', '.sakura-server/network-entry.js',
-    '.sakura-server/assets/network-worker.mjs', '.sakura-server/assets/bounded-qmp-policy.mjs'])
-    await copyFile(resolve(file), join(networkFixture, file));
+  const manifest = JSON.parse(await readFile('.sakura-server/assets/network-runtime.json', 'utf8'));
+  await copyFile('scripts/network-client.mjs', join(networkFixture, 'scripts/network-client.mjs'));
+  for (const { file } of manifest.files) {
+    const target = resolve(networkFixture, '.sakura-server', file);
+    assert.ok(target.startsWith(join(networkFixture, '.sakura-server') + sep));
+    await copyFile(join('.sakura-server', file), target);
+  }
   await writeFile(join(networkFixture, 'package.json'), '{"type":"module"}\n');
   await symlink(resolve('node_modules'), join(networkFixture, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   dependenciesLinked = true;

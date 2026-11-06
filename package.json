@@ -1,6 +1,6 @@
 {
   "name": "sakura-vm",
-  "version": "2.12.11",
+  "version": "2.12.12",
   "private": true,
   "type": "module",
   "description": "A WSL-inspired local Linux workspace, powered by PosixLoom and QEMU",
@@ -9,6 +9,9 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
+    "setup:compilers": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-windows-toolchains.ps1",
+    "setup:creation": "python native/seventh-creation-sandbox/prepare-runtime.py",
+    "build:base": "node scripts/build.mjs --base",
     "dev": "tsx server/index.ts --dev",
     "preview": "vite preview",
     "build": "node scripts/build.mjs",
@@ -152,7 +155,8 @@
     "locales:check": "node scripts/generate-locale-pack.mjs --check",
     "plugins:sync": "tsx scripts/suite-routes.ts && tsx scripts/sync-plugin-catalog.ts",
     "features:audit": "tsx scripts/audit-features.ts",
-    "verify": "npm run architecture:check && npm run plugins:check && npm run locales:check && npm test && npm run build && npm run dist:check && npm run test:production && npm run test:e2e",
+    "verify:core": "npm run architecture:check && npm run plugins:check && npm run locales:check && npm test && npm run build && npm run dist:check && npm run test:production",
+    "verify": "npm run verify:core && npm run test:e2e",
     "dist:check": "node scripts/check-distribution.mjs",
     "release:prepare": "node scripts/package-release.mjs",
     "update:status": "node scripts/self-update.mjs status",

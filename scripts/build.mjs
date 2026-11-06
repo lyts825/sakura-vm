@@ -1,5 +1,6 @@
 /** 顺序执行源码检查、原生构建、前后端入口与资产准备；每个编译器独占进程并在失败时停止。
  * Run source checks, native builds, application entries and asset preparation in order; isolate compilers and stop on failure. */
+import { checkWindowsBuild } from './windows-build-tools.mjs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BUILD_TARGETS } from './build-targets.mjs';
@@ -25,6 +26,9 @@ function run(script, args = []) {
 }
 
 try {
+  const base = process.argv[2] === '--base';
+  if (process.argv.length > (base ? 3 : 2)) throw new Error('用法：node scripts/build.mjs [--base]');
+  checkWindowsBuild(base);
   run('scripts/patch-posixloom-process.mjs');
   run(tsc, ['--noEmit']);
   run('scripts/build-native-clipboard.mjs');
@@ -41,7 +45,7 @@ try {
     ]);
   }
   run('scripts/prepare-server-assets.mjs');
-  run('scripts/build-seventh.mjs');
+  run('scripts/build-seventh.mjs', base ? ['--base'] : []);
 } catch (error) {
   console.error(error.message);
   process.exitCode = error.exitCode ?? 1;

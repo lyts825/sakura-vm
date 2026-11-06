@@ -1,11 +1,12 @@
 $ErrorActionPreference = 'Stop'
 
 # Pin both native build targets; hosted runners do not guarantee an i686 compiler.
-if (-not $env:RUNNER_TEMP -or -not $env:GITHUB_ENV) {
-    throw 'This helper requires a GitHub Actions runner.'
-}
+$ciRunner = $env:GITHUB_ACTIONS -eq 'true'
+$repoRoot = Split-Path $PSScriptRoot -Parent
 $archiveTool = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
-$toolRoot = Join-Path $env:RUNNER_TEMP 'sakura-mingw-16.2.0'
+if (-not (Test-Path -LiteralPath $archiveTool)) {
+    $archiveTool = Join-Path $repoRoot '.tools/7zip/7z.exe'
+}
 $releaseUrl = 'https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3'
 $toolchains = @(
     @{
@@ -23,8 +24,21 @@ $toolchains = @(
         Variable = 'SAKURA_NATIVE_CLIPBOARD_CXX32'
     }
 )
-New-Item -ItemType Directory -Path $toolRoot -Force | Out-Null
 foreach ($toolchain in $toolchains) {
+    $toolRoot = if ($ciRunner) { Join-Path $env:RUNNER_TEMP 'sakura-mingw-16.2.0' }
+        else { Join-Path $repoRoot ('.tools/' + $toolchain.Directory + '-16.2.0') }
+    $compiler = Join-Path $toolRoot "$($toolchain.Directory)/bin/g++.exe"
+    if (-not $ciRunner) {
+        $configured = [Environment]::GetEnvironmentVariable($toolchain.Variable)
+        $localCompiler = if ($configured) { $configured } else { $compiler }
+        if (Test-Path -LiteralPath $localCompiler) {
+            $target = & $localCompiler -dumpmachine
+            if ($LASTEXITCODE -eq 0 -and $target.Trim() -eq $toolchain.Target) { continue }
+        }
+        if ($configured) { throw "Invalid compiler override: $($toolchain.Variable)" }
+    }
+    if (-not (Test-Path -LiteralPath $archiveTool)) { throw 'Run npm run setup first, or install 7-Zip.' }
+    New-Item -ItemType Directory -Path $toolRoot -Force | Out-Null
     $archive = Join-Path $toolRoot $toolchain.Asset
     Invoke-WebRequest -Uri "$releaseUrl/$($toolchain.Asset)" -OutFile $archive
     if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $toolchain.Sha256) {
@@ -37,5 +51,5 @@ foreach ($toolchain in $toolchains) {
     if ($LASTEXITCODE -ne 0 -or $target.Trim() -ne $toolchain.Target) {
         throw "Compiler target mismatch: $($toolchain.Directory)"
     }
-    "$($toolchain.Variable)=$compiler" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+    if ($ciRunner) { "$($toolchain.Variable)=$compiler" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append }
 }

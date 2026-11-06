@@ -32,7 +32,7 @@ jobs:
       - name: Install pinned Windows native compilers
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./.github/scripts/setup-windows-toolchains.ps1
+        run: ./scripts/setup-windows-toolchains.ps1
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils
         if: runner.os == 'Linux'
@@ -41,12 +41,55 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./.github/scripts/setup-windows-creation.ps1
+      # Production smoke opens Chromium against the compiled controller.
       - run: npx playwright install --with-deps chromium
-      - run: npm run verify
+      - run: npm run verify:core
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-dist-${{ matrix.os }}
+          path: dist/
+          retention-days: 1
+  browser:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      SAKURA_QEMU_DIR: ${{ matrix.os == 'ubuntu-latest' && '/usr/bin' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Use canonical Windows temporary paths
+        if: runner.os == 'Windows'
+        run: node -e "const fs=require('node:fs');const p=fs.realpathSync(process.env.RUNNER_TEMP);fs.appendFileSync(process.env.GITHUB_ENV,'TEMP='+p+'\\nTMP='+p+'\\n');"
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils
+        if: runner.os == 'Linux'
+      - run: npm run setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-dist-${{ matrix.os }}
+          path: dist/
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failures-${{ matrix.os }}
+          path: test-results/
   # 中文：真实 VM 阶段使用受控 TCG 后端，结果作为 CI 材料留存。
   # English: Real-VM verification uses the controlled TCG backend and retains results as CI artifacts.
   virtual-machines:
-    needs: verify
+    needs: [verify, browser]
     strategy:
       fail-fast: false
       matrix:
@@ -71,7 +114,7 @@ jobs:
       - name: Install pinned Windows native compilers
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./.github/scripts/setup-windows-toolchains.ps1
+        run: ./scripts/setup-windows-toolchains.ps1
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils
         if: runner.os == 'Linux'

@@ -10,12 +10,17 @@
 
 ## 准备固定工具
 
-源码构建要求本地已经安装 Windows x64 CPython **3.12.10**、[requirements.txt](requirements.txt) 的固定版本，以及 `C:/Program Files/Tesseract-OCR` 中的 Tesseract **v5.4.0.20240606**。脚本严格核对版本，只复制已经安装的组件，不联网、不安装依赖、不修改系统 Python。发行安装携带完整固定运行时，不需要用户预装这些工具。
+Windows 完整发行构建要求本地已经安装 x64 CPython **3.12.10**、[requirements.txt](requirements.txt) 的固定版本，以及 `C:/Program Files/Tesseract-OCR` 中的 Tesseract **v5.4.0.20240606**。脚本严格核对版本，只复制已经安装的组件，不联网、不安装依赖、不修改系统 Python。发行安装携带完整固定运行时，不需要用户预装这些工具。
 
-在符合锁定版本的构建环境运行：
+可在项目目录创建专用 Python 环境。先确认 Python 启动器选中的解释器是 3.12.10，并按上文准备 Tesseract。以下命令只在专用环境中安装依赖。
 
 ```powershell
-python native/seventh-creation-sandbox/prepare-runtime.py
+py -3.12 -m venv .tools/creation-build-env
+$env:Path = (Resolve-Path .tools/creation-build-env/Scripts).Path + ';' + $env:Path
+python --version
+python -m pip install -r native/seventh-creation-sandbox/requirements.txt
+npm run setup:creation
+npm run build
 ```
 
 脚本复制解释器、标准库、所需包和英语 OCR 资源，编译本机辅助程序，并在 `.tools/seventh-creation/` 生成逐文件长度及 SHA-256 清单。运行包须同时包含 `sandbox.exe`、根 worker 副本、`runtime-manifest.json` 和完整 `runtime/`。

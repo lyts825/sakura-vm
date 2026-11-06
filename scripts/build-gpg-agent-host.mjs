@@ -1,3 +1,4 @@
+import { windowsCompiler } from './windows-build-tools.mjs';
 /** 构建 Windows x64 GnuPG 中继并封装摘要清单；核实 ACL、目录和 PE 身份后发布工具及服务资源。
  * Build the Windows x64 GnuPG relay and hash manifest; publish tool/service assets only after ACL, directory and PE identity checks. */
 import {spawn} from 'node:child_process';
@@ -123,7 +124,7 @@ export async function buildGpgAgentHost(){
  if(process.platform!=='win32'){console.log('GPG host transport is unsupported on this build platform.');return{supported:false};}
  if(process.arch!=='x64')throw new Error('GPG host transport requires Windows x64');
  const source=join(root,'native','gpg-agent','windows-relay.cpp'),sourceBytes=await readFile(source),sourceSha256=sha(sourceBytes);
- const compiler=process.env.SAKURA_GPG_AGENT_CXX||process.env.SAKURA_NATIVE_CLIPBOARD_CXX||'g++.exe';
+ const compiler=process.env.SAKURA_GPG_AGENT_CXX||windowsCompiler(64);
  const machine=await execute(compiler,['-dumpmachine']);if(!/^x86_64-(?:\w+-)*mingw32\s*$/.test(machine.stdout))throw new Error('GPG host transport requires x64 MinGW-w64 C++');
  // The configured build compiler is operator-selected. Its digest records the
  // toolchain; it is not a claim that an arbitrary compiler is authenticated.

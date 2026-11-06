@@ -7,6 +7,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import sysconfig
 
 if sys.platform != 'win32' or sys.version_info[:2] != (3, 12):
     raise SystemExit('Requires Windows x64 CPython 3.12 and the fixed installed tool packages')
@@ -29,7 +30,7 @@ for pattern in ('python.exe', 'python3.dll', 'python312.dll', 'vcruntime*.dll'):
 shutil.copy2(source / 'LICENSE.txt', target / 'LICENSE.txt')
 for name in ('DLLs', 'Lib'):
     shutil.copytree(source / name, target / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns('site-packages', '__pycache__', 'test', 'tests', 'idlelib', 'tkinter', 'turtledemo', 'ensurepip'))
-site = source / 'Lib' / 'site-packages'
+site = pathlib.Path(sysconfig.get_path('purelib'))
 out = target / 'Lib' / 'site-packages'
 out.mkdir(exist_ok=True)
 for name in ('numpy', 'numpy.libs', 'scipy', 'scipy.libs', 'sklearn', 'sklearn.libs', 'joblib', 'narwhals', 'threadpoolctl.py', 'PIL', 'pillow.libs', 'pymupdf', 'pytesseract', 'packaging', 'pypdf'):
