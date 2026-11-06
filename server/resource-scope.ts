@@ -166,7 +166,7 @@ export class ResourceScope {
    * 副作用 / Effects: `this.resources.splice().sort`; `this.resources.splice`; 更新 / updates `this.closing`.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  close(): Promise<void> {
+  close(options: { requiredAtProcessExit?: string } = {}): Promise<void> {
     if (!this.closing) {
       const resources = this.resources.splice(0).sort((a, b) => a.order - b.order || b.sequence - a.sequence);
       // 先发布关闭 Promise，再开始销毁，让并发 close 调用等待同一次清理。
@@ -184,12 +184,22 @@ export class ResourceScope {
       this.closing = Promise.resolve().then(async () => {
         this.controller.abort();
         const failures: Error[] = [];
-        const remaining = new Set(resources), failed = new Set<Resource>();
+        const remaining = new Set(resources), failed = new Set<Resource>(), retained = new Set<Resource>();
         while (remaining.size) {
           // 消费者先于依赖关闭；消费者失败时保留它依赖的资源，便于下一次原位重试。
-          const resource = [...remaining].find(candidate => !failed.has(candidate) &&
-            ![...remaining].some(consumer => consumer.requires.includes(candidate.name)));
-          if (!resource) break;
+          let resource = [...remaining].find(candidate => !failed.has(candidate) &&
+            ![...remaining].some(consumer => consumer.requires.includes(candidate.name) &&
+              (candidate.name !== options.requiredAtProcessExit || !retained.has(consumer))));
+          if (!resource) {
+            if (!failures.length)
+              failures.push(new Error('Resource cleanup dependencies form a cycle: ' +
+                [...remaining].map(item => item.name).join(', ')));
+            // An ordinary close retains providers for an in-process retry. When the controller
+            // is exiting, its guests must still receive their normal shutdown before it disappears.
+            resource = [...remaining].find(candidate =>
+              candidate.name === options.requiredAtProcessExit && !failed.has(candidate));
+            if (!resource) break;
+          }
           try {
             resource.lease.beginCleanup?.();
             await resource.dispose();
@@ -199,6 +209,14 @@ export class ResourceScope {
             resource.lease.cleanupPending(cause);
             failed.add(resource);
             failures.push(new Error(`Resource cleanup failed: ${resource.name}`, { cause }));
+            if (options.requiredAtProcessExit) {
+              // Providers retained by a failed consumer cannot run their own cleanup in this pass.
+              // Keep all of them except the explicitly required final resource in the retry graph.
+              retained.add(resource);
+              for (const consumer of retained)
+                for (const provider of remaining)
+                  if (consumer.requires.includes(provider.name)) retained.add(provider);
+            }
           }
         }
         for (const resource of remaining) {
@@ -208,9 +226,6 @@ export class ResourceScope {
           }
           this.resources.push(resource);
         }
-        if (remaining.size && !failures.length)
-          failures.push(new Error('Resource cleanup dependencies form a cycle: ' +
-            [...remaining].map(resource => resource.name).join(', ')));
         this.detach();
         this.settled = true;
         if (failures.length) throw new AggregateError(failures, 'Application cleanup failed');

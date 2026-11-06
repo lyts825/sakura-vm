@@ -88,7 +88,7 @@ export async function createApplicationServices(resources: ResourceScopeV1, plug
   recoveries.register(pluginRecoverySource(plugins, () => hostRuntime.snapshot()));
   recoveries.register(resourceRecoverySource(() => hostRuntime.snapshot()));
   await recoveries.init();
-  let refreshPending = false;
+  let refreshPending: Promise<void> | undefined;
   let refreshRequested = false;
   /**
    * 入口 / Entry: createApplicationServices.refreshRecoveries.
@@ -105,8 +105,7 @@ export async function createApplicationServices(resources: ResourceScopeV1, plug
   const refreshRecoveries = () => {
     refreshRequested = true;
     if (refreshPending) return;
-    refreshPending = true;
-    void withoutOperationContext(() => withoutPluginAuthority(() => withNewResourceContext({ owner: 'core:recovery' }, async () => {
+    refreshPending = withoutOperationContext(() => withoutPluginAuthority(() => withNewResourceContext({ owner: 'core:recovery' }, async () => {
       while (refreshRequested) {
         refreshRequested = false;
         await recoveries.refresh();
@@ -114,12 +113,17 @@ export async function createApplicationServices(resources: ResourceScopeV1, plug
     })))
       .catch((error) => console.error('恢复目录持久化失败：', error))
       .finally(() => {
-        refreshPending = false;
+        refreshPending = undefined;
       });
   };
+  const stopRecoveryEvents = plugins.directory.subscribe(refreshRecoveries);
   resources.defer(
     'recovery-directory-events',
-    plugins.directory.subscribe(refreshRecoveries),
+    async () => {
+      stopRecoveryEvents();
+      // The resource-event subscriber is already detached. Drain its last refresh before closing the catalogue.
+      await refreshPending;
+    },
     ClosePhase.audit - 2,
   );
   resources.defer(

@@ -11,8 +11,114 @@ import { EventEmitter } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { listenHttpServer } from '../server/http-listener.ts';
-import { ResourceScope } from '../server/resource-scope.ts';
+import { ClosePhase, ResourceScope } from '../server/resource-scope.ts';
+import { installControllerShutdown } from '../server/controller-shutdown.ts';
+import { HostRuntime } from '../server/host-runtime/governor.ts';
 import { OperationTracker, requestScope } from '../server/operation-scope.ts';
+
+test('process exit attempts guest shutdown once and retains failed plugin and machine receipts', async () => {
+  for (const refuses of [false, true]) {
+    const runtime = new HostRuntime({ budgets: {} });
+    const scope = new ResourceScope({ registry: runtime, owner: 'test:shutdown' });
+    const events: string[] = [];
+    let recovered = false;
+    scope.defer('features', () => {
+      events.push('features');
+      if (!recovered) throw new Error('plugin cleanup unconfirmed');
+    }, ClosePhase.plugins, ['machines', 'network']);
+    scope.defer('machines', () => {
+      events.push('machines');
+      if (refuses && !recovered) throw new Error('guest stop unconfirmed');
+    }, ClosePhase.machines, ['network']);
+    scope.defer('recovery-directory', () => events.push('record'), ClosePhase.audit - 1);
+    scope.defer('network', () => events.push('network'), ClosePhase.transport);
+    await assert.rejects(scope.close({ requiredAtProcessExit: 'machines' }), (error: AggregateError) => {
+      assert.deepEqual(error.errors.map(failure => failure.cause.message),
+        refuses ? ['plugin cleanup unconfirmed', 'guest stop unconfirmed'] : ['plugin cleanup unconfirmed']);
+      return true;
+    });
+    assert.deepEqual(events, ['features', 'machines', 'record']);
+    assert.deepEqual(runtime.snapshot().resources.map(resource => resource.label).sort(),
+      refuses ? ['features', 'machines', 'network'] : ['features', 'network']);
+    recovered = true;
+    await scope.retryCleanup();
+    assert.deepEqual(events.slice(3), refuses ? ['features', 'machines', 'network'] : ['features', 'network']);
+    runtime.close();
+  }
+});
+
+test('ordinary in-process cleanup retains the original machine provider for plugin retry', async () => {
+  const runtime = new HostRuntime({ budgets: {} }), scope = new ResourceScope({ registry: runtime });
+  const events: string[] = [];
+  let recovered = false;
+  scope.defer('features', () => {
+    events.push('features');
+    if (!recovered) throw new Error('plugin cleanup unconfirmed');
+  }, ClosePhase.plugins, ['machines']);
+  scope.defer('machines', () => events.push('machines'), ClosePhase.machines);
+  await assert.rejects(scope.close(), AggregateError);
+  assert.deepEqual(events, ['features']);
+  recovered = true;
+  await scope.retryCleanup();
+  assert.deepEqual(events, ['features', 'features', 'machines']);
+  runtime.close();
+});
+
+test('private IPC validates shutdown messages and waits for the same close after signals or parent loss', async t => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
+  for (const mode of ['command', 'disconnect', 'already-disconnected', 'unmanaged'] as const) {
+    const events = new EventEmitter(), replies: unknown[] = [], exits: number[] = [];
+    const control = Object.assign(events, {
+      env: mode === 'unmanaged' ? {} : { SAKURA_LAUNCHER_IPC: '1' },
+      connected: mode !== 'already-disconnected',
+      send(message: { type: 'sakura:control-ready'; version: 1 }, delivered: (error: Error | null) => void) {
+        assert.ok(events.listenerCount('SIGTERM') && events.listenerCount('message') && events.listenerCount('disconnect'));
+        replies.push(message);
+        delivered(null);
+        return true;
+      },
+      exit(code: number) { exits.push(code); },
+    });
+    let finish!: () => void, calls = 0;
+    const work = new Promise<void>(resolve => { finish = resolve; });
+    const shutdown = installControllerShutdown(async () => {
+      ++calls;
+      await work;
+      if (mode === 'disconnect') throw new Error('plugin cleanup unconfirmed');
+    }, control);
+    if (mode === 'unmanaged') {
+      events.emit('message', { type: 'sakura:shutdown', version: 1 });
+      events.emit('disconnect');
+      assert.equal(shutdown.requested, false);
+      assert.deepEqual(replies, []);
+      events.emit('SIGINT');
+    } else if (mode === 'already-disconnected') {
+      assert.deepEqual(replies, []);
+      assert.equal(shutdown.requested, true);
+    } else {
+      assert.deepEqual(replies, [{ type: 'sakura:control-ready', version: 1 }]);
+      for (const invalid of [null, { type: 'sakura:shutdown', version: '1' },
+        { type: 'sakura:shutdown', version: 2 }, { type: 'sakura:shutdown', version: 1, extra: true }])
+        events.emit('message', invalid);
+      assert.equal(shutdown.requested, false);
+      if (mode === 'command') events.emit('message', { type: 'sakura:shutdown', version: 1 });
+      else events.emit('disconnect');
+    }
+    assert.equal(shutdown.requested, true);
+    events.emit('SIGTERM');
+    const closing = shutdown.request();
+    assert.equal(shutdown.request(), closing);
+    await Promise.resolve();
+    assert.equal(calls, 1);
+    assert.deepEqual(exits, []);
+    finish();
+    await closing;
+    assert.deepEqual(exits, [mode === 'disconnect' ? 1 : 0]);
+    shutdown.detach();
+    assert.equal(events.eventNames().length, 0);
+  }
+});
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
