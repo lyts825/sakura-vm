@@ -151,24 +151,31 @@ function indexBrowserEntries() {
 let browserIndex: ReturnType<typeof indexBrowserEntries>;
 
 export function apiBrowserPage(active: Iterable<string>, query: URLSearchParams): ApiBrowserPage {
-  browserIndex ??= indexBrowserEntries();
   const enabled = new Set(active);
+  const part = query.get('part');
+  const result: ApiBrowserPage = { page: 1, pages: 1, total: 0, items: [], selected: null };
+  if (part === 'prefixes') return { ...result, prefixes: routePrefixes(enabled) };
+
+  browserIndex ??= indexBrowserEntries();
   const isEnabled = (entry: OperationEntry) => entry.declaration.owner === 'core' || enabled.has(entry.declaration.owner);
+  const selected = query.get('selected');
+  const selection = selected ? browserIndex.find(item => item.summary.operationId === selected) : undefined;
+  if (selection) result.selected = {
+    path: selection.summary.path, method: selection.summary.method,
+    ...describeOperation(selection.entry, { ...selection.entry.declaration, enabled: isEnabled(selection.entry) }),
+  };
+  if (part === 'selected') return result;
+
   const search = (query.get('q') ?? '').trim().toLowerCase();
   const matches = search ? browserIndex.filter(item => item.search.includes(search)) : browserIndex;
   const pageSize = 50;
   const pages = Math.max(1, Math.ceil(matches.length / pageSize));
   const page = Math.min(pages, Math.max(1, Number(query.get('page')) || 1));
   const start = (page - 1) * pageSize;
-  const selected = query.get('selected');
-  const selection = selected ? browserIndex.find(item => item.summary.operationId === selected) : undefined;
   return {
     page, pages, total: matches.length,
     items: matches.slice(start, start + pageSize).map(({ entry, summary }) => ({ ...summary, enabled: isEnabled(entry) })),
-    selected: selection ? {
-      path: selection.summary.path, method: selection.summary.method,
-      ...describeOperation(selection.entry, { ...selection.entry.declaration, enabled: isEnabled(selection.entry) }),
-    } : null,
+    selected: result.selected,
     ...(query.get('prefixes') === '1' ? { prefixes: routePrefixes(enabled) } : {}),
   };
 }

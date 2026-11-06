@@ -237,7 +237,8 @@ const flag = () => z.enum(['0', '1']);
 type QueryShape = Record<string, z.ZodType>;
 const queries: Readonly<Record<string, QueryShape>> = {
   'core.operation-browser': { q: z.string().max(256).optional(), page: z.string().regex(/^[1-9][0-9]{0,5}$/).optional(),
-    selected: z.string().max(512).optional(), prefixes: z.literal('1').optional() },
+    selected: z.string().max(512).optional(), prefixes: z.literal('1').optional(),
+    part: z.enum(['selected', 'prefixes']).describe('selected 仅返回选中操作，prefixes 仅返回插件路由前缀。省略时返回分页操作列表。').optional() },
   ...foundryHttpQueries,
   ...resilienceHttpQueries,
   ...Object.fromEntries(Object.keys(integrationRequestSchemas).flatMap(domain =>

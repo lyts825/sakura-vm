@@ -4,15 +4,15 @@
  * 详细范围（中文）：公开入口包括 ApiExplorer；职责覆盖依据公开操作契约构造 API 请求并呈现响应，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include ApiExplorer. The scope covers Building API requests from published operation contracts and presenting responses. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { apiPath, type ApiBrowserPage, type ApiDocument } from '../shared/api-document';
 import { Feedback, useAction, useRemote, type Request } from './feature-shared';
 import { saveBlob } from './export-file';
 import './request-explorers.css';
 
 /**
- * 中文：呈现依据公开操作契约构造 API 请求并呈现响应中的 ApiExplorer 界面，订阅 /openapi，将表单输入和用户动作绑定到当前传入上下文；错误与在途状态由本组件调用的反馈入口显示
- * English: Render the ApiExplorer surface for Building API requests from published operation contracts and presenting responses, subscribing to /openapi. Bind form input/user actions to the supplied context; the invoked feedback surface displays errors/in-flight state
+ * 中文：分别读取操作列表、选中操作和展开的插件路由前缀，按当前操作契约构造只读请求。
+ * English: Read the operation list, selected operation and expanded plugin prefixes separately. Build read-only requests from the selected contract.
  * 中文：输入：{ request } 提供 request（带身份和权限作用域的传输能力） 上下文字段
  * English: Inputs: { request } provides context fields request (transport capability bound to identity/authority scope)
  */
@@ -22,16 +22,20 @@ export function ApiExplorer({ request }: { request: Request }) {
   const [selected, setSelected] = useState('core.monitor');
   const [page, setPage] = useState(1);
   const [showPrefixes, setShowPrefixes] = useState(false);
-  const query = new URLSearchParams({ q: filter.trim(), page: String(page), selected });
-  if (showPrefixes) query.set('prefixes', '1');
-  const remote = useRemote<ApiBrowserPage>(request, '/operation-browser?' + query, true, 0);
+  const [showSchema, setShowSchema] = useState(false);
+  const listQuery = new URLSearchParams({ q: filter.trim(), page: String(page) });
+  const selectedQuery = new URLSearchParams({ part: 'selected', selected });
+  const remote = useRemote<ApiBrowserPage>(request, '/operation-browser?' + listQuery, true, 0);
+  const detail = useRemote<ApiBrowserPage>(request, '/operation-browser?' + selectedQuery, !!selected, 0);
+  const prefixes = useRemote<ApiBrowserPage>(request, '/operation-browser?part=prefixes', showPrefixes, 0);
   const [parameters, setParameters] = useState<Record<string, string>>({});
   const [result, setResult] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
   const changeFilter = (value: string) => { setFilter(value); setPage(1); };
   const visible = remote.data?.items ?? [];
-  const operation = remote.data?.selected;
+  const operation = detail.data?.selected;
+  const schemaText = useMemo(() => showSchema && operation ? JSON.stringify(operation, null, 2) : '', [showSchema, operation]);
   const currentPage = remote.data?.page ?? 1;
   const selectedVisible = visible.some((item) => item.operationId === selected);
   const missingParameters = operation?.parameters.filter((item) => item.required && !parameters[item.name]) || [];
@@ -88,11 +92,15 @@ export function ApiExplorer({ request }: { request: Request }) {
         >
           下载 JavaScript SDK
         </button>
-        <button className="text-button" disabled={action.busy} onClick={remote.reload}>
+        <button className="text-button" disabled={action.busy} onClick={() => {
+          remote.reload();
+          if (selected) detail.reload();
+          if (showPrefixes) prefixes.reload();
+        }}>
           刷新接口列表
         </button>
       </div>
-      <Feedback error={remote.error || action.error} message={action.message} />
+      <Feedback error={remote.error || detail.error || prefixes.error || action.error} message={action.message} />
       <label>
         搜索接口
         <input
@@ -142,8 +150,9 @@ export function ApiExplorer({ request }: { request: Request }) {
           <button className="text-button" disabled={remote.data.page >= remote.data.pages} onClick={() => setPage(currentPage + 1)}>下一页</button>
         </div>
       )}
-      {operation && !selectedVisible && <p className="explorer-context">当前选中接口不在本页，下方仍显示该接口。搜索不会更换执行目标。</p>}
-      {remote.data && !operation && visible.length > 0 && <p className="explorer-empty">选择一个接口，查看参数与查询条件。</p>}
+      {operation && remote.data && !selectedVisible && <p className="explorer-context">当前选中接口不在本页，下方仍显示该接口。搜索不会更换执行目标。</p>}
+      {selected && !detail.data && !detail.error && <p role="status">正在读取…</p>}
+      {(!selected || detail.data) && !operation && visible.length > 0 && <p className="explorer-empty">选择一个接口，查看参数与查询条件。</p>}
       {operation && (
         <>
           <div className="explorer-operation-heading">
@@ -214,9 +223,9 @@ export function ApiExplorer({ request }: { request: Request }) {
           >
             {action.busy ? '正在处理请求…' : '执行只读查询'}
           </button>
-          <details>
+          <details open={showSchema} onToggle={event => setShowSchema(event.currentTarget.open)}>
             <summary>参数及响应 Schema</summary>
-            <pre className="api-json" tabIndex={0} aria-label="API 参数及响应 Schema">{JSON.stringify(operation, null, 2)}</pre>
+            {showSchema && <pre className="api-json" tabIndex={0} aria-label="API 参数及响应 Schema">{schemaText}</pre>}
           </details>
           <section className="explorer-response" aria-label="API 查询响应" aria-busy={action.busy}>
             <h4>查询响应</h4>
@@ -229,8 +238,9 @@ export function ApiExplorer({ request }: { request: Request }) {
       )}
       <details onToggle={event => setShowPrefixes(event.currentTarget.open)}>
         <summary>插件路由前缀（不等于具体端点）</summary>
+        {showPrefixes && !prefixes.data && !prefixes.error && <p role="status">正在读取…</p>}
         <ul>
-          {remote.data?.prefixes?.map((route) => (
+          {prefixes.data?.prefixes?.map((route) => (
             <li key={route.owner + route.path}>
               {route.owner} · {route.methods.join('/')} {route.path} · {route.enabled ? '已启用' : '未启用'}
               {route.projectScoped ? ' · 项目范围' : ''}

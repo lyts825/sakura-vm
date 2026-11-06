@@ -3466,13 +3466,22 @@ test('log retention requires a fresh preview, preserves drafts and displays dura
 test('API explorer filters declared operations, sends safe reads and downloads a usable specification and SDK', async ({
   page,
 }) => {
+  let notifyPluginChange: (() => void) | undefined;
+  await page.routeWebSocket(/\/ws\/events\?/, socket => {
+    notifyPluginChange = () => socket.send(JSON.stringify({ type: 'change', data: null }));
+  });
   await app(page, ['metrics'], true);
   const specification = apiDocument(['metrics'], 7337);
   let exports = 0;
+  let enabled = ['metrics'];
+  const browserRequests: URLSearchParams[] = [];
+  const partReads = (part: string) => browserRequests.filter(query => query.get('part') === part).length;
   await page.route('**/api/openapi', (route) => { exports++; return route.fulfill({ json: specification }); });
-  await page.route('**/api/operation-browser?*', route => route.fulfill({
-    json: apiBrowserPage(['metrics'], new URL(route.request().url()).searchParams),
-  }));
+  await page.route('**/api/operation-browser?*', route => {
+    const query = new URL(route.request().url()).searchParams;
+    browserRequests.push(query);
+    return route.fulfill({ json: apiBrowserPage(enabled, query) });
+  });
   await page.route('**/api/sdk', (route) =>
     route.fulfill({
       json: { filename: 'sakura-client.mjs', mime: 'text/javascript', content: generateSdk(specification) },
@@ -3489,11 +3498,30 @@ test('API explorer filters declared operations, sends safe reads and downloads a
   await expect(explorer.getByLabel('API 操作')).toHaveValue('core.monitor');
   expect(exports).toBe(0);
   await expect(explorer.getByLabel('API 操作').locator('option')).toHaveCount(51);
+  await expect(explorer.getByRole('button', { name: '执行只读查询' })).toBeEnabled();
+  const schema = explorer.getByLabel('API 参数及响应 Schema');
+  await expect(schema).toHaveCount(0);
+  await explorer.getByText('参数及响应 Schema', { exact: true }).click();
+  await expect(schema).toContainText('core.monitor');
+  await explorer.getByText('参数及响应 Schema', { exact: true }).click();
+  expect(partReads('prefixes')).toBe(0);
+  await explorer.getByText('插件路由前缀（不等于具体端点）').click();
+  const metricPrefix = explorer.getByRole('listitem').filter({ hasText: /^metrics · / }).first();
+  await expect(metricPrefix).toContainText('已启用');
+  const selectedReads = partReads('selected'), prefixReads = partReads('prefixes');
   await explorer.getByRole('button', { name: '下一页' }).click();
   await expect(explorer.getByRole('button', { name: '上一页' })).toBeEnabled();
   await explorer.getByRole('button', { name: '执行只读查询' }).click();
   await expect(explorer.getByLabel('API 查询结果')).toContainText('API_READ_OK');
   expect(reads).toBe(1);
+  await explorer.getByLabel('搜索 API 接口').fill('no-matching-operation');
+  await expect(explorer.getByText('没有匹配的接口，请调整关键词或清空搜索。')).toBeVisible();
+  await expect(explorer.getByLabel('API 查询结果')).toContainText('API_READ_OK');
+  await explorer.getByRole('button', { name: '清空接口搜索' }).click();
+  await expect(explorer.getByLabel('API 操作')).toHaveValue('core.monitor');
+  expect(partReads('selected')).toBe(selectedReads);
+  expect(partReads('prefixes')).toBe(prefixReads);
+  expect(browserRequests.filter(query => !query.has('part')).every(query => !query.has('selected') && !query.has('prefixes'))).toBe(true);
   await explorer.getByLabel('搜索 API 接口').fill('vms.start');
   await explorer.getByLabel('API 操作').selectOption('core.vms.start');
   await explorer.getByLabel('API vmId').fill(vm.id);
@@ -3503,6 +3531,16 @@ test('API explorer filters declared operations, sends safe reads and downloads a
   await explorer.getByLabel('API vmId').fill('../escape');
   await explorer.getByRole('button', { name: '执行只读查询' }).click();
   await expect(explorer.getByRole('alert')).toContainText('路径参数 vmId 无效');
+  enabled = [];
+  await expect.poll(() => typeof notifyPluginChange).toBe('function');
+  notifyPluginChange!();
+  await expect(metricPrefix).toContainText('未启用');
+  await expect(explorer.getByLabel('API 操作').locator('option:checked')).toContainText('插件未启用');
+  await expect(explorer.getByRole('button', { name: '执行只读查询' })).toBeDisabled();
+  enabled = ['metrics'];
+  await explorer.getByRole('button', { name: '刷新接口列表' }).click();
+  await expect(metricPrefix).toContainText('已启用');
+  await expect(explorer.getByRole('button', { name: '执行只读查询' })).toBeEnabled();
   const openapi = page.waitForEvent('download');
   await explorer.getByRole('button', { name: '下载 OpenAPI', exact: true }).click();
   const specFile = await openapi;

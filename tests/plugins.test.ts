@@ -1126,20 +1126,20 @@ test('manifest schemas and catalog checks reject ambiguous or unsupported contra
   /**
    * 中文功能：完成本组用例中的受控步骤；效果通过调用记录、状态或断言观察。
    * English: Perform a controlled step in this suite; its effects are observed through call records, state or assertions.
-   * 输入 / Inputs: path: string; projectScoped = false。
-   * 结果：返回分支计算值（`change({ contributes: { ...files.contributes, http: [{ path, projectScoped, meth…`）。
-   * Result: Return the branch-computed value (`change({ contributes: { ...files.contributes, http: [{ path, projectScoped, meth…`).
+   * 输入 / Inputs: path 为插件前缀，suffix 为精确端点的可选后缀 / plugin prefix and optional exact-route suffix.
    * 验证场景 / Scenario: manifest schemas and catalog checks reject ambiguous or unsupported contracts
    * 协作入口 / Collaborators: `change`, `path.replace`.
    */
-  const withHttp = (path: string, projectScoped = false) =>
+  const withHttp = (path: string, suffix = '') =>
     change({ contributes: { ...files.contributes,
-      http: [{ path, projectScoped, methods: ['GET'] }],
-      routes: [{ ...files.contributes.routes[0], path: path.replace(':vmId', '{vmId}') }],
+      http: [{ path, projectScoped: false, methods: ['GET'] }],
+      routes: [{ ...files.contributes.routes[0], path: path.replace(':vmId', '{vmId}') + suffix }],
     } });
   assert.throws(() => validateCatalog(withHttp('/api/plugins'), PLUGIN_PACKS), /核心入口/);
   for (const path of ['/api/audit', '/api/monitor', '/api/openapi', '/api/sdk', '/api/log-retention', '/api/graphql', '/api/graphql-schema', '/api/vms/:vmId/lockdown'])
     assert.throws(() => validateCatalog(withHttp(path), PLUGIN_PACKS), /核心入口/);
+  assert.throws(() => validateCatalog(withHttp('/api/operation-browser', '/status'), PLUGIN_PACKS), /核心入口/);
+  assert.doesNotThrow(() => validateCatalog(withHttp('/api/operation-browser-tools', '/status'), PLUGIN_PACKS));
   assert.throws(() => validateCatalog(withHttp('/api/vms/:vmId/stop'), PLUGIN_PACKS), /核心入口/);
   assert.throws(() => validateCatalog(withHttp('/api/images'), PLUGIN_PACKS), /路由归属冲突/);
   assert.throws(
