@@ -59,6 +59,13 @@ test('rejected mutations record paired safe audit events while ordinary reads ne
   assert.equal(result.records[0].event.traceId, result.records[1].event.traceId);
   assert.doesNotMatch(JSON.stringify(result.records), /BODY_SECRET|QUERY_SECRET|credentials|token/);
   assert.equal(publicApiFailure(rejection, randomUUID()).status, 404);
+  const correlation = randomUUID();
+  const deadline = publicApiFailure(new AppError('private timeout details', 408), correlation);
+  assert.equal(deadline.status, 408);
+  assert.deepEqual(deadline.dto, {
+    code: 'REQUEST_TIMEOUT', error: '请求已超时，请查询执行状态后再决定是否重试', correlationId: correlation,
+  });
+  assert.equal(publicApiFailure(new AppError('private timeout details', 408, 'GUEST_TIMEOUT'), correlation).dto.code, 'GUEST_TIMEOUT');
   for (const method of ['GET', 'HEAD', 'OPTIONS'])
     assert.equal(rejectedRequestAuditEvent({ method, url: '/api/audit' }), undefined);
   assert.equal(rejectedRequestAuditEvent({ method: 'POST', url: '/static/asset' }), undefined);
