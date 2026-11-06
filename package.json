@@ -9,7 +9,7 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "setup:compilers": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-windows-toolchains.ps1",
+    "setup:compilers": "powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/setup-windows-toolchains.ps1",
     "setup:creation": "python native/seventh-creation-sandbox/prepare-runtime.py",
     "build:base": "node scripts/build.mjs --base",
     "dev": "tsx server/index.ts --dev",

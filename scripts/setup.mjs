@@ -3,16 +3,14 @@
 import { networkFor } from './network-client.mjs';
 const setupNetwork = networkFor('tool:setup');
 const { fetch } = setupNetwork;
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { existsSync, createReadStream, createWriteStream } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { downloadAsset } from './download-asset.mjs';
+import { existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { pipeline } from 'node:stream/promises';
-import { Readable } from 'node:stream';
 import { POSIXLOOM_COMMIT, QEMU_URL, QEMU_SHA512, ALPINE_URL, ALPINE_SHA512 } from './versions.mjs';
-import { patchPosixLoomProcess } from './patch-posixloom-process.mjs';
+import { patchPosixLoomRuntime } from './patch-posixloom-process.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 process.chdir(root);
@@ -43,36 +41,16 @@ const npm = (args, cwd) =>
     process.platform === 'win32' ? ['/d', '/s', '/c', `npm ${args.join(' ')}`] : args,
     cwd,
   );
-/** 流式计算文件 SHA-512，避免将大镜像全部读入内存。
- * Stream SHA-512 over files without loading large images into memory. */
-async function hash(path) {
-  const h = createHash('sha512');
-  for await (const chunk of createReadStream(path)) h.update(chunk);
-  return h.digest('hex');
-}
-/** 仅复用匹配摘要的既有文件，下载到 .part 后校验 SHA-512 再 rename，摘要失败删除本次临时文件。
- * Reuse only hash-matching files, download to .part and verify SHA-512 before rename, removing the temporary on mismatch. */
-async function download(url, path, digest) {
-  if (existsSync(path) && (!digest || (await hash(path)) === digest)) return;
-  console.log(`Downloading ${url}`);
-  const response = await fetch(url, { signal: AbortSignal.timeout(900_000) });
-  if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status} ${url}`);
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(`${path}.part`));
-  if (digest && (await hash(`${path}.part`)) !== digest) {
-    await rm(`${path}.part`);
-    throw new Error('SHA-512 mismatch');
-  }
-  await rename(`${path}.part`, path);
-}
+const download = (url, path, digest) => downloadAsset(fetch, url, path, 'sha512', digest);
 await mkdir('.tools/downloads', { recursive: true });
 await mkdir('.data/images', { recursive: true });
 const vendor = join(root, '.vendor/posixloom');
 if (!existsSync(vendor)) await run('git', ['clone', 'https://github.com/lyts825/posixloom.git', vendor]);
 await run('git', ['checkout', '--detach', POSIXLOOM_COMMIT], vendor);
 await npm(['ci'], vendor);
-await patchPosixLoomProcess(vendor, { distribution: false });
+await patchPosixLoomRuntime(vendor, { distribution: false });
 await npm(['run', 'build:all'], vendor);
-await patchPosixLoomProcess(vendor);
+await patchPosixLoomRuntime(vendor);
 if (
   process.platform === 'win32' &&
   !process.env.SAKURA_QEMU_DIR &&

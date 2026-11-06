@@ -29,11 +29,11 @@ jobs:
       - name: Use canonical Windows temporary paths
         if: runner.os == 'Windows'
         run: node -e "const fs=require('node:fs');const p=fs.realpathSync(process.env.RUNNER_TEMP);fs.appendFileSync(process.env.GITHUB_ENV,'TEMP='+p+'\nTMP='+p+'\n');"
+      - run: npm ci
       - name: Install pinned Windows native compilers
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/setup-windows-toolchains.ps1
-      - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils
         if: runner.os == 'Linux'
       - run: npm run setup
@@ -95,7 +95,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # TCG smoke scenarios reboot several guests in sequence on Windows.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 90 || 45 }}
     env:
       SAKURA_QEMU_DIR: ${{ matrix.os == 'ubuntu-latest' && '/usr/bin' || '' }}
       SAKURA_TEST_ACCELERATOR: tcg
@@ -111,11 +112,11 @@ jobs:
       - name: Use canonical Windows temporary paths
         if: runner.os == 'Windows'
         run: node -e "const fs=require('node:fs');const p=fs.realpathSync(process.env.RUNNER_TEMP);fs.appendFileSync(process.env.GITHUB_ENV,'TEMP='+p+'\nTMP='+p+'\n');"
+      - run: npm ci
       - name: Install pinned Windows native compilers
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/setup-windows-toolchains.ps1
-      - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils
         if: runner.os == 'Linux'
       - run: npm run setup
@@ -125,7 +126,12 @@ jobs:
         run: ./.github/scripts/setup-windows-creation.ps1
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run verify:vm
+      - run: npm run test:vm
+      - run: npm run test:plugins:vm
+      - run: npm run test:live-migration-distributed
+      - run: npm run test:sandbox
+      - run: npm run test:engineering
+      - run: npm run test:integration
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -7,11 +7,14 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { POSIXLOOM_COMMIT } from './versions.mjs';
 
-const patch = JSON.parse(
+const nativePatch = JSON.parse(
   await readFile(new URL('./patches/posixloom-process.json', import.meta.url), 'utf8'),
 );
 /** 统一 CRLF 为 LF，使经审核补丁的内容哈希不受检出平台换行影响。
  * Normalize CRLF to LF so verified patch hashes are independent of checkout newline conventions. */
+const environmentPatch = JSON.parse(
+  await readFile(new URL('./patches/posixloom-environment.json', import.meta.url), 'utf8'),
+);
 const normalize = (text) => text.replaceAll('\r\n', '\n');
 /** 对规范化源码计算 SHA-256 十六进制摘要，绑定补丁前后经过审核的精确内容。
  * Hash normalized source as hexadecimal SHA-256 to bind the exact reviewed pre/post-patch content. */
@@ -32,14 +35,14 @@ const withoutMap = (text) => normalize(text).replace(/^\/\/# sourceMappingURL=.*
 /** Exact source/build verification, safe to rerun; never patches an unknown vendor revision. */
 /** 校验版本、提交和原始/已打补丁哈希，反向还原后再次校验，再应用精确行替换；同步分发 JS 并验证结果，未知上游内容拒绝写入。
  * Verify patch version/commit/original-or-patched hashes, reverse to the original and verify again before exact line replacement; synchronize/verify distribution JS and refuse unknown upstream content. */
-export async function patchPosixLoomProcess(directory, { distribution = true } = {}) {
+async function applyPatch(directory, patch, { distribution = true } = {}) {
   if (patch.version !== 1 || patch.commit !== POSIXLOOM_COMMIT)
     throw new Error('PosixLoom process patch does not match scripts/versions.mjs');
   const sourcePath = join(directory, patch.source);
   const source = normalize(await readFile(sourcePath, 'utf8'));
   const currentHash = digest(source);
   if (![patch.original, patch.patched].includes(currentHash))
-    throw new Error('PosixLoom native process source changed; update the verified patch explicitly');
+    throw new Error('PosixLoom source changed: ' + patch.source + '; update the verified patch explicitly');
   const alreadyPatched = currentHash === patch.patched;
   const lines = source.split('\n');
   if (alreadyPatched) {
@@ -58,7 +61,7 @@ export async function patchPosixLoomProcess(directory, { distribution = true } =
     lines.splice(change.start, change.end - change.start, ...change.replacement);
   const patched = lines.join('\n');
   if (digest(patched) !== patch.patched) throw new Error('PosixLoom process patch verification failed');
-  const targetPath = join(directory, 'dist/src/core/process/native.js');
+  const targetPath = join(directory, 'dist', patch.source.replace(/\.ts$/, '.js'));
   let generated;
   if (distribution) {
     // Installed releases omit development dependencies. Setup has already installed
@@ -70,7 +73,7 @@ export async function patchPosixLoomProcess(directory, { distribution = true } =
     generated = compile(patched, ts);
     const actual = withoutMap(await readFile(targetPath, 'utf8'));
     if (actual !== compile(original, ts) && actual !== generated)
-      throw new Error('PosixLoom native process distribution changed; refusing an unverified overwrite');
+      throw new Error('PosixLoom distribution changed: ' + patch.source + '; refusing an unverified overwrite');
   }
   // Validate both inputs before changing either one.
   if (!alreadyPatched) await writeFile(sourcePath, patched);
@@ -78,8 +81,17 @@ export async function patchPosixLoomProcess(directory, { distribution = true } =
   return { sourceSha256: patch.patched, distribution: distribution ? digest(generated) : null };
 }
 
+export function patchPosixLoomProcess(directory, options) {
+  return applyPatch(directory, nativePatch, options);
+}
+
+export async function patchPosixLoomRuntime(directory, options) {
+  await patchPosixLoomProcess(directory, options);
+  await applyPatch(directory, environmentPatch, options);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const directory = resolve(process.argv[2] || '.vendor/posixloom');
-  await patchPosixLoomProcess(directory, { distribution: !process.argv.includes('--source-only') });
-  console.log('PosixLoom process retirement patch verified.');
+  await patchPosixLoomRuntime(directory, { distribution: !process.argv.includes('--source-only') });
+  console.log('PosixLoom process and host environment patches verified.');
 }
