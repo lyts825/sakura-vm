@@ -1,11 +1,42 @@
 /** 启动临时认证控制器供烟雾验收使用，管理独立数据目录、API 请求和关闭清理生命周期。
  * Launch an isolated temporary authenticated controller for smoke checks, managing its data directory/API/guest shutdown and cleanup. */
 import { spawn, type ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+// npm test preloads this module before any application import. Each test file gets its own
+// fallback; a fixture may still select its own directory before loading the service.
+const unitDirectory = fileURLToPath(new URL('../tests', import.meta.url));
+const unitFile = process.argv[1] && resolve(process.argv[1]);
+if (unitFile && dirname(unitFile) === unitDirectory && unitFile.endsWith('.test.ts') &&
+    process.execArgv.some((arg, i, args) => arg === '--import' && args[i + 1] === './scripts/test-controller.ts')) {
+  const base = realpathSync(tmpdir());
+  const workspaceData = resolve(unitDirectory, '..', '.data');
+  const pathFromData = relative(workspaceData, base);
+  if (pathFromData !== '..' && !pathFromData.startsWith('..' + sep) && !isAbsolute(pathFromData))
+    throw new Error('单元测试的临时目录不能位于工作区实例数据内');
+  const directory = mkdtempSync(join(base, 'sakura-unit-'));
+  const owner = randomUUID(), marker = join(directory, '.unit-owner');
+  writeFileSync(marker, owner, { flag: 'wx', mode: 0o600 });
+  process.env.SAKURA_DATA_DIR = directory;
+  process.once('exit', () => {
+    try {
+      if (dirname(directory) !== base || lstatSync(directory).isSymbolicLink() ||
+          realpathSync(directory) !== directory || readFileSync(marker, 'utf8') !== owner)
+        throw new Error('目录身份已变化');
+      rmSync(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch (error) {
+      console.error('保留未确认清理的单元测试目录：', directory, error);
+      if (!process.exitCode) process.exitCode = 1;
+    }
+  });
+}
 
 /** A real compiled controller with test-owned state; never uses the user's VMs. */
 /** 建立独立临时数据目录和回环端口，启动编译后的真实认证控制器；返回请求、日志、重启和关闭句柄，启动与清理双重失败用 AggregateError 保留。
