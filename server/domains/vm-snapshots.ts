@@ -242,20 +242,8 @@ export class VmSnapshots {
     const { key, seed } = await this.identity(id, snapshotId);
     return { key, seed };
   }
-  /**
-   * 入口 / Entry: VmSnapshots.capture.
-   * 功能：在管理磁盘快照及对应身份记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `shot` 供上层消费（`VmSnapshots`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `VmSnapshots`; this entry produces `shot` for its caller. Module context: Owns disk snapshots and identity records, validating ownership and count limits before restore or edit.
-   * 处理：通过 `randomUUID`, `this.identity`, `this.snapshotIdentityFile`, `writeFile` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `randomUUID`, `this.identity`, `this.snapshotIdentityFile`, `writeFile`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `onlinePort === undefined`; `vm.diskEncryption`; `stateFingerprint`.
-   * 输入 / Inputs: vm: VMRecord; name: string; onlinePort: number optional; stateFingerprint: string optional
-   * 输出 / Returns: `shot`.
-   * 副作用 / Effects: `writeFile`; `rm`; `vm.snapshots.push`; `this.ports.save`.
-   * 拒绝 / Refusals: 异常 / errors `error`.
-   * 失败处理：catch 分支执行 `await rm(file, { force: true });`; `await this.ports.trustedBoot()?.remove(vm.id, shot.id);`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `await rm(file, { force: true });`; `await this.ports.trustedBoot()?.remove(vm.id, shot.id);`; these statements determine whether a failure is absorbed or rejected again.
-   */
+  /** 持久记录身份和磁盘标签，清单发布完成后才撤销恢复记录。
+   * Journal the identity and tag before capture. Retire it only after catalogue publication. */
   async capture(vm: VMRecord, name: string, onlinePort?: number,
     stateFingerprint?: string) {
     const recovered = await this.recover(vm, onlinePort !== undefined);

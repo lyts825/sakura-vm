@@ -2736,17 +2736,6 @@ export class Machines extends EventEmitter {
    */
   async update(id: string, input: unknown | ((current: VMRecord) => unknown),
     guard?: (current: VMRecord) => void) {
-    /**
-     * 入口 / Entry: Machines.update.callback@1409.
-     * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.locked）。
-     * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.locked).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `this.view(id)`.
-     * 副作用 / Effects: `createSchema.parse`; `this.save`; `this.emit`; 更新 / updates `config.architecture`, `config.firmware`.
-     * 拒绝 / Refusals: 条件 / conditions `config.name !== vm.name`; `config.diskGiB !== vm.diskGiB`; `config.storagePoolId !== undefined && config.storagePoolId !== (vm.storagePoolId || 'default')`; 异常 / errors `new AppError('实例名称创建后不可修改')`; `new AppError('磁盘大小创建后不可修改')`.
-     * 失败处理：catch 分支执行 `for (const key of Object.keys(config) as Array<keyof typeof config>) if (!Object.hasOwn(before, key)) delete (vm as any)[key]…`; `Object.assign(vm, before);`，是否吞掉错误或重新拒绝由这些语句决定。
-     * Failure handling: Catch paths execute `for (const key of Object.keys(config) as Array<keyof typeof config>) if (!Object.hasOwn(before, key)) delete (vm as any)[key]…`; `Object.assign(vm, before);`; these statements determine whether a failure is absorbed or rejected again.
-     */
     return this.locked(id, async () => {
       const vm = this.get(id);
       this.requireMutableConfig(vm);
