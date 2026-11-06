@@ -101,3 +101,101 @@ test('VM transport retries a dropped SSH greeting but never replays an admitted 
     ssh.close();
   }
 });
+
+test('TCG allows a slow SSH greeting while bounding short calls, cancellation and failed TCP dials', async t => {
+  const id = randomUUID();
+  await mkdir(vmDir(id), { recursive: true });
+  await writeFile(join(vmDir(id), 'id_rsa'), key.privateText);
+  const commands: string[] = [], sockets = new Set<Socket>();
+  const ssh = new ssh2.Server({ hostKeys: [key.privateText] }, peer => {
+    peer.on('error', () => {});
+    peer.on('authentication', auth => auth.accept());
+    peer.on('ready', () => peer.on('session', accept => {
+      accept().on('exec', (open, _reject, info) => {
+        commands.push(info.command);
+        if (info.command === 'disconnect') return peer.end();
+        const channel = open();
+        channel.exit(0);
+        channel.end('ready');
+      });
+    }));
+  });
+  let connections = 0, greetingDelay = 5500, cancel: AbortController | undefined;
+  const cancelled = new Error('cancel SSH greeting');
+  const tcp = createServer(socket => {
+    ++connections;
+    sockets.add(socket);
+    socket.on('error', () => {});
+    const pendingCancel = cancel;
+    if (pendingCancel) socket.once('data', () => pendingCancel.abort(cancelled));
+    const timer = setTimeout(() => { if (!socket.destroyed) ssh.injectSocket(socket); }, greetingDelay);
+    socket.once('close', () => { clearTimeout(timer); sockets.delete(socket); });
+  });
+  await new Promise<void>(done => tcp.listen(0, '127.0.0.1', done));
+  const live = { status: 'running', accelerator: 'tcg', sshPort: (tcp.address() as { port: number }).port,
+    abort: new AbortController(), clients: new Set() } as Live;
+  const connectBudgets: number[] = [], attemptBudgets: number[] = [], dialBudgets: number[] = [];
+  let transport: InstanceType<typeof MachineTransport>;
+  transport = new MachineTransport({ live: new Map([[id, live]]), requireUnlocked: () => {},
+    connect: (...args) => { connectBudgets.push(args[1]!); return transport.connect(...args); } });
+  const connectOnce = transport.connectOnce.bind(transport), dial = networkRuntime.dial.bind(networkRuntime);
+  t.mock.method(transport, 'connectOnce', (...args: Parameters<typeof connectOnce>) => {
+    attemptBudgets.push(args[2]);
+    return connectOnce(...args);
+  });
+  t.mock.method(networkRuntime, 'dial', (...args: Parameters<typeof dial>) => {
+    dialBudgets.push(args[3]!);
+    return dial(...args);
+  });
+  try {
+    const started = performance.now();
+    assert.deepEqual(await transport.exec(id, 'only-once', 60_000), { stdout: 'ready', stderr: '', code: 0 });
+    const slowMs = Math.round(performance.now() - started);
+    assert.deepEqual(commands, ['only-once']);
+    assert.equal(connections, 1);
+    assert.equal(connectBudgets[0], 60_000);
+    assert.equal(attemptBudgets[0], 30_000);
+    assert.equal(dialBudgets[0], 5000);
+
+    const shortStart = performance.now();
+    await assert.rejects(transport.exec(id, 'short-call', 250), /timed out/i);
+    const shortMs = Math.round(performance.now() - shortStart);
+    assert.equal(connectBudgets.at(-1), 250);
+    assert.ok(attemptBudgets.at(-1)! <= 250 && shortMs < 3000);
+
+    const cancelMs: Record<string, number> = {};
+    for (const accelerator of ['tcg', 'whpx'] as const) {
+      live.accelerator = accelerator;
+      cancel = new AbortController();
+      const cancellationStart = performance.now();
+      await assert.rejects(transport.exec(id, 'cancelled-call', 60_000, cancel.signal),
+        error => accelerator === 'tcg' ? error === cancelled : error instanceof Error);
+      cancelMs[accelerator] = Math.round(performance.now() - cancellationStart);
+      assert.ok(cancelMs[accelerator] < 3000);
+      assert.equal(connectBudgets.at(-1), accelerator === 'tcg' ? 60_000 : 10_000);
+      assert.equal(attemptBudgets.at(-1), accelerator === 'tcg' ? 30_000 : 5000);
+    }
+    cancel = undefined;
+    greetingDelay = 0;
+    live.accelerator = 'tcg';
+    const beforeDisconnect = connections;
+    await assert.rejects(transport.exec(id, 'disconnect', 60_000));
+    assert.equal(connections, beforeDisconnect + 1);
+    assert.deepEqual(commands, ['only-once', 'disconnect']);
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>(done => tcp.close(() => done()));
+
+    const refused = performance.now();
+    await assert.rejects(transport.exec(id, 'refused', 60_000), /connect|refused/i);
+    const refusedMs = Math.round(performance.now() - refused);
+    assert.ok(refusedMs < 6000);
+    assert.deepEqual(commands, ['only-once', 'disconnect']);
+    t.diagnostic(JSON.stringify({ slowGreetingMs: slowMs, shortCallMs: shortMs, cancelMs, refusedMs }));
+  } finally {
+    cancel?.abort();
+    for (const client of live.clients) client.destroy();
+    for (const socket of sockets) socket.destroy();
+    if (tcp.listening) await new Promise<void>(done => tcp.close(() => done()));
+    ssh.close();
+  }
+});

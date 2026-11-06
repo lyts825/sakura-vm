@@ -17,6 +17,10 @@ import type { Project } from './project-config.ts';
 import { projectNetworkCommand } from './project-network-isolation.ts';
 import type { Live } from './vm-state.ts';
 
+const SSH_ATTEMPT_TIMEOUT_MS = 5_000;
+const TCG_SSH_ATTEMPT_TIMEOUT_MS = 30_000;
+const TCG_EXEC_CONNECT_TIMEOUT_MS = 60_000;
+
 /** Stateless transport; the facade retains VM identities, locks and client ownership. */
 export class MachineTransport {
   /**
@@ -56,10 +60,12 @@ export class MachineTransport {
       const remaining = deadline - performance.now();
       if (remaining <= 0) throw new Error('SSH connection timed out');
       try {
-        // Leave room for a fresh handshake when a restored guest drops the first
-        // connection. No command has been submitted until connect() returns.
-        return await this.connectOnce(live, key, Math.min(remaining, 5000), signal, agentPath);
+        // Software emulation can take longer to generate the server greeting or finish key exchange.
+        // A reset still retries immediately after backoff, before any command is submitted.
+        const attemptTimeout = live.accelerator === 'tcg' ? TCG_SSH_ATTEMPT_TIMEOUT_MS : SSH_ATTEMPT_TIMEOUT_MS;
+        return await this.connectOnce(live, key, Math.min(remaining, attemptTimeout), signal, agentPath);
       } catch (error) {
+        if (live.accelerator === 'tcg') signal?.throwIfAborted();
         // An interrupted clone rekey may have updated the guest before the host
         // key file. Recover using the pending key without replaying commands.
         if (
@@ -119,7 +125,8 @@ export class MachineTransport {
       ...(live.network ? [live.network.signal] : []), ...(live.abort ? [live.abort.signal] : [])]);
     const socket = await networkRuntime.dial({ owner: 'core:vm-transport', purpose: this.host.closing ? 'vm-shutdown' : 'vm-session',
       ...(live.network ? { vmId: live.network.vmId, generation: live.network.generation } : {}) },
-      { host: '127.0.0.1', port: live.sshPort }, transportSignal, timeout, !!this.host.closing);
+      { host: '127.0.0.1', port: live.sshPort }, transportSignal,
+      live.accelerator === 'tcg' ? Math.min(timeout, SSH_ATTEMPT_TIMEOUT_MS) : timeout, !!this.host.closing);
     timeout = Math.max(1, timeout - (performance.now() - started));
     /**
      * 入口 / Entry: MachineTransport.connectOnce.callback@91.
@@ -274,8 +281,13 @@ export class MachineTransport {
     agentPath?: string | BaseAgent,
     input?: Buffer,
   ) {
-    const client = await this.host.connect(id, Math.min(timeout, 10000), signal, agentPath);
+    const tcg = this.host.live.get(id)?.accelerator === 'tcg';
+    const deadline = tcg ? performance.now() + timeout : undefined;
+    const client = await this.host.connect(id, Math.min(timeout, tcg ? TCG_EXEC_CONNECT_TIMEOUT_MS : 10000), signal, agentPath);
     try {
+      const executionTimeout = deadline === undefined ? timeout : Math.ceil(deadline - performance.now());
+      if (deadline !== undefined && executionTimeout <= 0)
+        throw new AppError('Linux 命令执行超时', 408);
       /**
        * 入口 / Entry: MachineTransport.execChannel.callback@182.
        * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（current continuation）。
@@ -342,7 +354,7 @@ export class MachineTransport {
         const timer = setTimeout(() => {
           finish(new AppError('Linux 命令执行超时', 408));
           client.destroy();
-        }, timeout);
+        }, executionTimeout);
         signal?.addEventListener('abort', abort, { once: true });
         client.once('close', closed);
         if (signal?.aborted) {

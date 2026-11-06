@@ -8,8 +8,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Machines } from '../server/machines.ts';
 import { AppError } from '../server/model.ts';
+import type { Live } from '../server/vm-state.ts';
 
 class Channel extends EventEmitter {
   stderr = new EventEmitter();
@@ -96,6 +98,7 @@ function fixture() {
     destroy: () => { ++destroys; client.emit('close'); },
   });
   const machine = Object.create(Machines.prototype) as Machines;
+  machine.live = new Map();
   machine.connect = /**
    * 中文功能：提供本组用例使用的执行、请求或启动入口，按受控状态生成结果、事件或失败。
    * English: Provide the execution, request or launch entry used by this suite, producing results, events or failures from controlled state.
@@ -137,6 +140,16 @@ function fixture() {
      */
     counts: () => ({ connects, ends, destroys }) };
 }
+
+test('TCG commands are never submitted after connection establishment consumes the deadline', async () => {
+  const f = fixture();
+  f.machine.live.set('owned', { accelerator: 'tcg' } as Live);
+  const connect = f.machine.connect;
+  f.machine.connect = async (...args) => { await delay(50); return connect(...args); };
+  await assert.rejects(f.machine.exec('owned', 'must-not-run', 20), { status: 408 });
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.counts().ends, 1);
+});
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
