@@ -2,9 +2,21 @@
  * 模块职责：将内部错误转换为稳定的公开 API 错误分类，避免暴露内部异常细节。
  * Module purpose: Maps internal failures to stable public API categories without exposing private exception details.
  */
-import { ZodError } from 'zod';
-import { AppError, type ApiErrorDto } from '../shared/errors.ts';
+import { z, ZodError } from 'zod';
+import { AppError, SnapshotRecoveryError, type ApiErrorDto } from '../shared/errors.ts';
 import { auditFailure } from './audit.ts';
+
+const snapshotId = z.uuid();
+const diskBackups = new Set(['disk.qcow2.before-compact', '.disk.before-encrypt.qcow2']);
+
+/** Expose only validated identifiers and known filenames. The internal exception can contain host paths or secrets. */
+function snapshotRecoveryNotice(error: unknown) {
+  const id = error instanceof SnapshotRecoveryError && snapshotId.safeParse(error.snapshotId).success
+    ? '快照 ' + error.snapshotId + ' ' : '快照';
+  if (error instanceof SnapshotRecoveryError && error.backupFile && diskBackups.has(error.backupFile))
+    return id + '保存在原磁盘副本 ' + error.backupFile + '。请保留活动磁盘和副本，将所需快照导出到新文件。';
+  return id + '尚待核对。请先停止实例，再重试原快照或重启服务。';
+}
 
 /**
  * 入口 / Entry: publicApiFailure.
@@ -61,7 +73,7 @@ export function publicApiFailure(error: unknown, correlationId: string, auditFai
         ? '操作响应校验失败，请查询操作结果后再决定是否重试'
         : '服务操作失败');
   const dto: ApiErrorDto = {
-    error: messages[status] || message,
+    error: code === 'SNAPSHOT_RECOVERY_PENDING' ? snapshotRecoveryNotice(error) : messages[status] || message,
     code,
     correlationId,
     ...(auditFailed || auditFailure(error) ? { auditFailure: { code: 'AUDIT_UNAVAILABLE' as const } } : {}),

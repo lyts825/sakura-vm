@@ -1,6 +1,6 @@
 /**
- * 模块职责：写入实例身份文件并验证目录复制，拒绝链接和特殊文件进入存储迁移。
- * Module purpose: Writes VM identity files and verifies copied directories, refusing links/special files in storage migration.
+ * 模块职责：核对实例磁盘快照与替换副本，写入身份文件，校验存储迁移的目录复制。
+ * Module purpose: Checks disk snapshots and replacement backups, writes VM identity files, and verifies storage migration copies.
  */
 import { writeFile, rename, rm, readdir, mkdir, lstat } from 'node:fs/promises';
 import { createReadStream, createWriteStream } from 'node:fs';
@@ -8,9 +8,78 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { z } from 'zod';
 import { AppError } from '../shared/errors.ts';
 import { fileHash } from './local-store.ts';
+import { diskReplacementBackups, snapshotTransactionFile, vmDir } from './paths.ts';
+import type { Engine } from './runtime.ts';
 import { storageGrowth, type StorageLease } from './storage-runtime.ts';
+
+const qcow2Info = z.object({
+  format: z.literal('qcow2'),
+  encrypted: z.boolean().optional(),
+  'backing-filename': z.string().optional(),
+  snapshots: z.array(z.object({
+    name: z.string(), 'date-sec': z.number().optional(), 'vm-state-size': z.number().nonnegative(),
+  })).optional(),
+});
+
+/** Read the snapshot table from the image that owns it, including tags created outside Sakura. */
+export async function readQcow2Info(engine: Pick<Engine, 'run'>, disk: string, signal?: AbortSignal) {
+  const output = await engine.run('sakura-img', ['info', '-f', 'qcow2', '--output=json', disk], { signal });
+  signal?.throwIfAborted();
+  return qcow2Info.parse(JSON.parse(output));
+}
+
+/** Called under the stopped VM's lock. Conversion copies only the active disk state.
+ * Leave a pending capture for its owner to reconcile with the original tag and identity. */
+export async function inspectDiskForReplacement(engine: Pick<Engine, 'run'>, id: string, signal?: AbortSignal) {
+  const pending = await lstat(snapshotTransactionFile(id)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (pending)
+    throw new AppError('快照操作尚待核对，请先重试原快照或重启服务', 409, 'SNAPSHOT_RECOVERY_PENDING');
+  const info = await readQcow2Info(engine, join(vmDir(id), 'disk.qcow2'), signal);
+  if (info.snapshots?.length)
+    throw new AppError('磁盘含内部快照，请先核对并处理这些快照，再转换磁盘', 409);
+  return info;
+}
+
+async function diskBackupStat(file: string) {
+  const stat = await lstat(file, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (stat && !stat.isFile()) throw new AppError('原磁盘副本必须是普通文件', 409);
+  return stat;
+}
+
+/** Old conversions could leave the only physical tag on the pre-conversion disk. */
+export async function findSnapshotBackup(engine: Pick<Engine, 'run'>, id: string, snapshotId: string) {
+  for (const file of Object.values(diskReplacementBackups(id))) {
+    if (await diskBackupStat(file)) {
+      const info = await readQcow2Info(engine, file);
+      if (info.snapshots?.some(tag => tag.name === snapshotId)) return file;
+    }
+  }
+}
+
+/** A failed publication may still have replaced the pathname. During rollback, unlink only an
+ * alias of the current disk. After known publication, also allow an inspected, snapshot-free backup. */
+export async function removeDiskBackup(engine: Pick<Engine, 'run'>, disk: string, backup: string,
+  publication: 'committed' | 'unconfirmed') {
+  const saved = await diskBackupStat(backup);
+  if (!saved) return true;
+  const active = await lstat(disk, { bigint: true });
+  if (saved.ino === 0n || saved.ino !== active.ino || saved.dev !== active.dev) {
+    if (publication === 'unconfirmed') return false;
+    const info = await readQcow2Info(engine, backup);
+    if (info.snapshots?.length) return false;
+  }
+  await rm(backup);
+  return true;
+}
 
 /**
  * 入口 / Entry: writeIdentityFile.

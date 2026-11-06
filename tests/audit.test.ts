@@ -11,7 +11,7 @@ import { mkdtemp, readFile, rm, writeFile, mkdir, readdir } from 'node:fs/promis
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { AuditLog, auditFailure, traceExport, type AuditEvent } from '../server/audit.ts';
-import { AppError } from '../shared/errors.ts';
+import { AppError, SnapshotRecoveryError } from '../shared/errors.ts';
 import { OperationResults, noteOperationBusinessResult, noteOperationBusinessStarted, noteOperationResultActor } from '../server/operation-results.ts';
 import { publicApiFailure } from '../server/api-errors.ts';
 import { randomUUID } from 'node:crypto';
@@ -66,6 +66,15 @@ test('rejected mutations record paired safe audit events while ordinary reads ne
     code: 'REQUEST_TIMEOUT', error: '请求已超时，请查询执行状态后再决定是否重试', correlationId: correlation,
   });
   assert.equal(publicApiFailure(new AppError('private timeout details', 408, 'GUEST_TIMEOUT'), correlation).dto.code, 'GUEST_TIMEOUT');
+  const shot = randomUUID();
+  const pending = publicApiFailure(new SnapshotRecoveryError(shot, 503, '/private/io-failure'), correlation);
+  assert.equal(pending.dto.code, 'SNAPSHOT_RECOVERY_PENDING');
+  assert.ok(pending.dto.error.includes(shot));
+  assert.doesNotMatch(pending.dto.error, /private|io-failure/);
+  const backup = publicApiFailure(new SnapshotRecoveryError(shot, 409, 'internal', '.disk.before-encrypt.qcow2'), correlation);
+  assert.match(backup.dto.error, /\.disk\.before-encrypt\.qcow2/);
+  const invalid = publicApiFailure(new SnapshotRecoveryError('PRIVATE_ID', 409, 'internal', '/private/unsafe'), correlation);
+  assert.doesNotMatch(invalid.dto.error, /PRIVATE_ID|private|unsafe/);
   for (const method of ['GET', 'HEAD', 'OPTIONS'])
     assert.equal(rejectedRequestAuditEvent({ method, url: '/api/audit' }), undefined);
   assert.equal(rejectedRequestAuditEvent({ method: 'POST', url: '/static/asset' }), undefined);

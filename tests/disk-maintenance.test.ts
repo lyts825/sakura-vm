@@ -63,6 +63,7 @@ async function fixture() {
      */
     run: async (_tool: string, args: string[]) => {
       calls.push(args);
+      if (args[0] === 'info') return JSON.stringify({ format: 'qcow2' });
       if (args[0] === 'convert') await writeFile(args.at(-1)!, 'verified replacement');
       return '';
     },
@@ -117,6 +118,7 @@ test('compaction holds the lifecycle lock until publication and cancellation pre
    * 协作入口 / Collaborators: `writeFile`, `args.at`, `entered`, `signal.throwIfAborted`.
    */
   async (_tool: string, args: string[], { signal }: { signal: AbortSignal }) => {
+    if (args[0] === 'info') return JSON.stringify({ format: 'qcow2' });
     if (args[0] === 'convert') {
       await writeFile(args.at(-1)!, 'partial');
       entered();
@@ -178,8 +180,8 @@ test('failed image comparison cannot replace the source and successful compactio
   await runDiskMaintenance(machines, id, 'compact', signal());
   assert.equal(await readFile(source, 'utf8'), 'verified replacement');
   assert.deepEqual(
-    calls.slice(-4).map((args) => args[0]),
-    ['check', 'convert', 'check', 'compare'],
+    calls.slice(-7).map((args) => args[0]),
+    ['info', 'check', 'convert', 'check', 'compare', 'info', 'info'],
   );
   assert.ok(calls.some((args) => args[0] === 'convert' && args.includes('-c')));
   assert.ok((await diskMaintenanceState(id)).successes.compact);

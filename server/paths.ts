@@ -49,3 +49,12 @@ export function vmDir(id: string) {
 export function trustedSnapshotFile(vmId: string, snapshotId: string) {
   return join(vmDir(vmId), `.snapshot-${checkedId(snapshotId)}.trusted-boot.json`);
 }
+
+export function snapshotTransactionFile(vmId: string) {
+  return join(vmDir(vmId), 'snapshot-transaction.json');
+}
+
+export function diskReplacementBackups(vmId: string) {
+  const dir = vmDir(vmId);
+  return { compact: join(dir, 'disk.qcow2.before-compact'), encryption: join(dir, '.disk.before-encrypt.qcow2') };
+}

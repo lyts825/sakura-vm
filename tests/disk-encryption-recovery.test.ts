@@ -9,7 +9,7 @@ import { fakeVmNetwork } from './support/fake-vm-network.ts';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { link, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { Engine } from '../server/runtime.ts';
@@ -48,7 +48,9 @@ test('startup finalizes published encryption and rolls back an uncommitted conve
     await mkdir(vmDir(id), { recursive: true });
     await writeFile(join(vmDir(id), 'disk.qcow2'), 'disk');
     await writeFile(join(vmDir(id), '.disk.encrypting.qcow2'), 'interrupted');
-    await writeFile(join(vmDir(id), '.disk.before-encrypt.qcow2'), 'previous');
+    const backup = join(vmDir(id), '.disk.before-encrypt.qcow2');
+    if (id === plain) await link(join(vmDir(id), 'disk.qcow2'), backup);
+    else await writeFile(backup, 'previous');
     await writeFile(join(vmDir(id), '.disk-encryption.pending.json'),
       JSON.stringify({ format: 'luks', secretName: 'DiskPassphrase' }));
   }

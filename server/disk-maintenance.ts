@@ -8,10 +8,11 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import type { VmAccess as Machines } from './vm-access.ts';
 import { AppError } from '../shared/errors.ts';
-import { vmDir } from './paths.ts';
+import { diskReplacementBackups, vmDir } from './paths.ts';
 import { readStore, regularDirectory, writeStore } from './local-store.ts';
 import { distributions } from './images.ts';
 import { guestTask } from './guest-task.ts';
+import { inspectDiskForReplacement, removeDiskBackup } from './vm-storage.ts';
 
 export const diskMaintenancePolicySchema = z
   .object({
@@ -160,11 +161,12 @@ async function compactDisk(
   await regularDirectory(vmDir(id));
   const source = join(vmDir(id), 'disk.qcow2'),
     temp = join(vmDir(id), '.disk.compact-' + randomUUID() + '.qcow2'),
-    backup = join(vmDir(id), 'disk.qcow2.before-compact');
+    backup = diskReplacementBackups(id).compact;
   if (await exists(backup))
     throw new AppError('发现上次整理保留的原磁盘，请先核验并处理 disk.qcow2.before-compact', 409);
   const before = await lstat(source);
   if (!before.isFile()) throw new AppError('实例磁盘必须是普通文件');
+  await inspectDiskForReplacement(machines.engine, id, signal);
   /**
    * 入口 / Entry: compactDisk.run.
    * 功能：把本层请求转交 `machines.engine.run`，沿用该实现的结果与失败路径。
@@ -212,12 +214,16 @@ async function compactDisk(
     await link(source, backup);
     linked = true;
     signal.throwIfAborted();
+    await inspectDiskForReplacement(machines.engine, id, signal);
     update('发布已核验的磁盘', 90);
     await rename(temp, source);
     published = true;
     let recoveryCopy: string | undefined;
     try {
-      await rm(backup);
+      if (!(await removeDiskBackup(machines.engine, source, backup, 'committed'))) {
+        recoveryCopy = backup;
+        log('原磁盘含内部快照，已保留恢复副本。\n');
+      }
     } catch {
       recoveryCopy = backup;
       log('磁盘已替换，但原磁盘恢复副本未能清理；下次整理前需处理该副本。\n');
@@ -226,7 +232,8 @@ async function compactDisk(
     return { beforeBytes: before.size, afterBytes: after.size, compress, recoveryCopy };
   } finally {
     await rm(temp, { force: true });
-    if (linked && !published) await rm(backup);
+    if (linked && !published && !(await removeDiskBackup(machines.engine, source, backup, 'unconfirmed')))
+      log('磁盘替换结果尚待核对，已保留原磁盘恢复副本。\n');
   }
 }
 

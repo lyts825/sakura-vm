@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import type { VMRecord } from '../../shared/contracts/vm.ts';
 import { AppError } from '../../shared/errors.ts';
 import { diskEncryptionSchema, encryptedImageOptions, plainImageOptions, qemuSecretObject } from '../disk-encryption.ts';
-import { vmDir } from '../paths.ts';
+import { diskReplacementBackups, vmDir } from '../paths.ts';
 import type { Engine } from '../runtime.ts';
+import { inspectDiskForReplacement, readQcow2Info, removeDiskBackup } from '../vm-storage.ts';
 
 /** The disk owner receives only record publication, locking, QEMU and secret capabilities. */
 export type DiskEncryptionPorts = {
@@ -150,25 +151,28 @@ export class VmDiskEncryption {
     return {
       disk: join(dir, 'disk.qcow2'),
       staged: join(dir, '.disk.encrypting.qcow2'),
-      backup: join(dir, '.disk.before-encrypt.qcow2'),
+      backup: diskReplacementBackups(id).encryption,
       pending: join(dir, '.disk-encryption.pending.json'),
     };
   }
-  /**
-   * 入口 / Entry: VmDiskEncryption.info.
-   * 功能：在管理磁盘加密事务与恢复中，执行此领域的具体处理步骤并返回其结果；本入口产生 `JSON.parse(output) as { format?: string; encrypted?: boolean; 'backing-filename'?: string }` 供上层消费（`VmDiskEncryption`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `VmDiskEncryption`; this entry produces `JSON.parse(output) as { format?: string; encrypted?: boolean; 'backing-filename'?: string }` for its caller. Module context: Owns disk encryption transactions and recovery, checking that configured secret references match physical disk format.
-   * 处理：通过 `this.ports.engine().run`, `this.ports.engine`, `this.diskEncryptionPaths` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.ports.engine().run`, `this.ports.engine`, `this.diskEncryptionPaths`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `JSON.parse(output) as { format?: string; encrypted?: boolean; 'backing-filename'?: string }`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+  /** 读取当前磁盘的 QCOW2 元数据，供加密恢复与启动校验使用。
+   * Read current image metadata for encryption recovery and startup checks. */
   async info(id: string) {
-    const output = await this.ports.engine().run('sakura-img',
-      ['info', '-f', 'qcow2', '--output=json', this.diskEncryptionPaths(id).disk]);
-    return JSON.parse(output) as { format?: string; encrypted?: boolean; 'backing-filename'?: string };
+    return readQcow2Info(this.ports.engine(), this.diskEncryptionPaths(id).disk);
+  }
+
+  private async finishCleanup(id: string, publication: 'committed' | 'unconfirmed') {
+    const { disk, backup, pending } = this.diskEncryptionPaths(id);
+    try {
+      if (!(await removeDiskBackup(this.ports.engine(), disk, backup, publication))) {
+        console.warn('加密前原磁盘副本仍待核对，已保留副本和恢复记录', id);
+        return;
+      }
+    } catch (error) {
+      console.warn('加密前原磁盘副本尚待核对，已保留恢复记录', id, (error as Error).message);
+      return;
+    }
+    await rm(pending, { force: true });
   }
   /**
    * 入口 / Entry: VmDiskEncryption.recover.
@@ -200,10 +204,8 @@ export class VmDiskEncryption {
       } else if (vm.diskEncryption) {
         throw new AppError(`实例 ${vm.name} 的加密标记与明文磁盘不一致，请先恢复磁盘`, 409);
       }
-      // After a crash, only an encrypted current disk justifies deleting the plaintext hard link.
       await rm(paths.staged, { force: true });
-      await rm(paths.backup, { force: true });
-      await rm(paths.pending, { force: true });
+      await this.finishCleanup(vm.id, info.encrypted ? 'committed' : 'unconfirmed');
     }
     if (vm.diskEncryption && !info.encrypted)
       throw new AppError(`实例 ${vm.name} 的加密标记与磁盘格式不一致`, 409);
@@ -263,7 +265,8 @@ export class VmDiskEncryption {
       const paths = this.diskEncryptionPaths(id);
       for (const path of [paths.staged, paths.backup, paths.pending])
         if (existsSync(path)) throw new AppError('存在未完成的磁盘加密文件，请先重启服务执行恢复', 409);
-      if ((await this.info(id)).encrypted) throw new AppError('磁盘已加密但缺少加密配置', 409);
+      if ((await inspectDiskForReplacement(this.ports.engine(), id, signal)).encrypted)
+        throw new AppError('磁盘已加密但缺少加密配置', 409);
       const original = await lstat(paths.disk);
       if (!original.isFile()) throw new AppError('实例磁盘必须是普通文件', 409);
       const secret = await this.ports.openSecret(id, config.secretName);
@@ -290,21 +293,20 @@ export class VmDiskEncryption {
         const handle = await open(paths.staged, 'r+');
         try { await handle.sync(); } finally { await handle.close(); }
         signal?.throwIfAborted();
+        await inspectDiskForReplacement(this.ports.engine(), id, signal);
         await link(paths.disk, paths.backup);
         await rename(paths.staged, paths.disk);
         published = true;
         vm.diskEncryption = config;
         await this.ports.save(vm);
-        await rm(paths.backup, { force: true });
-        await rm(paths.pending, { force: true });
+        await this.finishCleanup(id, 'committed');
         this.ports.changed();
         return this.status(id);
       } finally {
         await secret.close();
         if (!published) {
           await rm(paths.staged, { force: true });
-          await rm(paths.backup, { force: true });
-          await rm(paths.pending, { force: true });
+          await this.finishCleanup(id, 'unconfirmed');
         }
       }
     });

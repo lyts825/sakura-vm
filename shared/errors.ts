@@ -22,6 +22,19 @@ export class AppError extends Error {
   }
 }
 
+/** A durable snapshot identifier can be disclosed independently of the underlying I/O failure. */
+export class SnapshotRecoveryError extends AppError {
+  constructor(
+    public readonly snapshotId: string,
+    status: 409 | 503,
+    internalMessage: string,
+    public readonly backupFile?: string,
+  ) {
+    super(internalMessage, status, 'SNAPSHOT_RECOVERY_PENDING');
+  }
+}
+
+
 /** Stable public envelope. Internal exception messages and filesystem paths never belong here. */
 export type ApiErrorDto = {
   error: string;
