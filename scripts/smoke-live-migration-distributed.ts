@@ -1,6 +1,7 @@
 /** 烟雾验收：验证两个独立 Sakura 服务在重启和丢失回复后以原传输继续迁移。
  * Smoke acceptance for migration continuation across two separate service restarts and lost replies using the original transfer. */
 import assert from 'node:assert/strict';
+import { BOOT_TIMEOUT_MS } from '../shared/contracts/vm.ts';
 import { fork, type ChildProcess } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -112,9 +113,11 @@ try {
   await machines.organize(vmId,
     { group: 'migration', tags: ['distributed'], favorite: true });
   await machines.start(vmId);
-  const bootDeadline = Date.now() + 120_000;
+  const bootDeadline = Date.now() + BOOT_TIMEOUT_MS;
   while (machines.state(vmId) !== 'running') {
-    if (Date.now() >= bootDeadline) throw new Error('Source guest did not become ready');
+    const state = machines.state(vmId);
+    if (state !== 'starting' || Date.now() >= bootDeadline)
+      throw new Error('Source guest did not become ready (' + state + '): ' + (machines.get(vmId).lastError || machines.logs.get(vmId)));
     await delay(500);
   }
   assert.equal((await machines.exec(vmId,
@@ -143,7 +146,7 @@ try {
   peers.completeLiveTarget = /** 真实 complete 后限时等待目标运行且 origin ready，再故意丢回应；验证源端在未知切换结果时通过精确目标查询恢复而不盲目双开。
  * After real complete, wait boundedly for running target/ready origin before deliberately losing the reply, testing source recovery via exact-target inspection rather than blindly starting both sides. */ async (peerId, input) => {
     let receipt = await complete(peerId, input);
-    const deadline = Date.now() + 120_000;
+    const deadline = Date.now() + BOOT_TIMEOUT_MS;
     while (receipt.status !== 'running' || receipt.originStatus !== 'ready') {
       if (Date.now() >= deadline) throw new Error('Target did not become ready before injected reply loss');
       await delay(500);

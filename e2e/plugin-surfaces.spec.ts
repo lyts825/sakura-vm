@@ -2134,6 +2134,9 @@ test('single-app window applies desktop clipboard policy to its RFB bridge', asy
  * 设计思路：将结果验证与 `finally` 收尾分离，正常完成和失败都经过相同收尾入口。
  * Design: Separate result verification from finally-based finalization so success and failure share the same finalization entry.
  */
+// Both cases use a test registry and launcher; select the Windows adapter contract explicitly.
+const windowsIntegrationRuntime = { supported: true, node: process.execPath, helper: resolve('scripts/native-open.mjs'), port: 7337 };
+
 test('Windows integration settings save and remove real registration plans without replacing defaults, and fit mobile', async ({
   page,
 }) => {
@@ -2149,6 +2152,8 @@ test('Windows integration settings save and remove real registration plans witho
     async (previous, next) => {
       registrations.push({ previous, next });
     },
+    undefined,
+    windowsIntegrationRuntime,
   );
   await native.init();
   await page.route('**/api/native-integration*', async (route) => {
@@ -2476,6 +2481,7 @@ test('Explorer handoffs preserve explicit project selection, open directories an
     async (file, args) => {
       launches.push({ file, args });
     },
+    windowsIntegrationRuntime,
   );
   await native.init();
   await native.action({

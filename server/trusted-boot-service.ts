@@ -249,7 +249,7 @@ export class TrustedBootService {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   private snapshotFile(id: string, snapshotId: string) {
-    return trustedSnapshotFile(id, snapshotId);
+    return trustedSnapshotFile(id, z.uuid().parse(snapshotId));
   }
 
   /**

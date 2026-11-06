@@ -2,6 +2,7 @@
  * 模块职责：提供在线迁移完成证明端口；来源进程退出无法确认时继续保留来源栅栏。
  * Module purpose: Provides completion proof authority; unconfirmed original source exit retains the source fence.
  */
+import { BOOT_TIMEOUT_MS } from '../shared/contracts/vm.ts';
 import { createHash } from 'node:crypto';
 import type { LiveMigrationFence } from '../shared/contracts/vm.ts';
 import type { LiveMigrationTargetStatus } from '../shared/contracts/live-migration.ts';
@@ -254,7 +255,7 @@ export function createLiveMigrationCompletionPort(owner: ProofOwner,
           stoppedRequests.add(request);
           try { result = await original.completeLiveTarget(expected.peerId, request); }
           finally { stoppedRequests.delete(request); }
-          const deadline = Date.now() + 120_000;
+          const deadline = Date.now() + BOOT_TIMEOUT_MS;
           while (result.status !== 'running' || result.originStatus !== 'ready') {
             await check();
             if (Date.now() >= deadline) throw new AppError('原迁移目标恢复就绪超时；来源栅栏继续保留', 504);

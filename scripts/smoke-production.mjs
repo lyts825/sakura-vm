@@ -84,6 +84,16 @@ async function probe(selected, expected) {
       response.json(),
     );
     assert.equal(specification.openapi, '3.1.1');
+    if (!selected.length) {
+      const browserUrl = origin + '/api/operation-browser?selected=core.monitor';
+      assert.equal((await fetch(browserUrl)).status, 401);
+      const page = await fetch(browserUrl, { headers }).then(response => response.json());
+      assert.equal(page.items.length, 50);
+      assert.ok(page.pages > 1);
+      const { method, path, ...details } = page.selected;
+      assert.deepEqual(details, specification.paths[path][method]);
+      assert.equal(details.operationId, 'core.monitor');
+    }
     assert.equal(
       specification.paths['/api/vms/{vmId}/metrics'].get['x-sakura-enabled'],
       expected.includes('metrics'),

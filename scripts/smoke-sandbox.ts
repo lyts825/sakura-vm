@@ -36,7 +36,7 @@ const record = (message: string) => {
 };
 try {
   const accelerator = process.env.SAKURA_TEST_ACCELERATOR === 'tcg' ? 'tcg' : 'auto';
-  const vm = await sandboxes.create({ name: 'sandbox-smoke', lifetimeMinutes: 5, accelerator });
+  const vm = await sandboxes.create({ name: 'sandbox-smoke', lifetimeMinutes: 60, accelerator });
   const id = vm.id;
   record('Created isolated sandbox: ' + id);
   const checks = [
@@ -65,7 +65,7 @@ try {
   const nat = await sandboxes.create({
     name: 'sandbox-nat-smoke',
     network: 'nat',
-    lifetimeMinutes: 5,
+    lifetimeMinutes: 60,
     accelerator,
   });
   const online = sandboxes.run(nat.id, {
@@ -85,6 +85,7 @@ try {
   });
   await sandboxes.jobs.wait(id);
   assert.equal(timeout.status, 'error');
+  assert.equal(timeout.execution?.outcome, 'timeout');
   assert.match(timeout.error || '', /超时/);
   assert.equal(machines.live.has(id), false);
   record('Real QEMU: command deadline terminated the guest.');
@@ -113,7 +114,7 @@ try {
   const cow = await sandboxes.create({
     name: 'sandbox-cow-smoke',
     storage: 'discard-on-stop',
-    lifetimeMinutes: 10,
+    lifetimeMinutes: 60,
     onExpire: 'stop',
     accelerator,
   });

@@ -2,6 +2,7 @@
  * 模块职责：协调源端、目标端和完成证明执行在线迁移，核验后才推进最终状态。
  * Module purpose: Coordinates source, target and completion proof, advancing final migration state only after verification.
  */
+import { BOOT_TIMEOUT_MS } from '../shared/contracts/vm.ts';
 import type { HostPeersV1 } from './service-contracts/v1.ts';
 import { randomUUID } from 'node:crypto';
 import { readFile, rm } from 'node:fs/promises';
@@ -347,7 +348,7 @@ export class LiveMigrationRunner {
       let receipt = await this.#peers.completeLiveTarget(peer.id, {
         targetVmId: prepared.targetVmId, transferId, sessionId: prepared.sessionId,
       });
-      const deadline = Date.now() + 120_000;
+      const deadline = Date.now() + BOOT_TIMEOUT_MS;
       while (receipt.originStatus !== 'ready' || receipt.status !== 'running') {
         await check();
         if (Date.now() >= deadline)

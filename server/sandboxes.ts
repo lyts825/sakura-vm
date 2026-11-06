@@ -338,6 +338,10 @@ export class Sandboxes {
           advance('commandMs', '执行命令');
           const remaining = Date.parse(vm.sandbox.expiresAt) - Date.now();
           const timeoutMs = Math.max(1, Math.min(config.timeoutSeconds * 1000, remaining));
+          const deadline = performance.now() + timeoutMs;
+          // The job owns the end-to-end deadline. Its SSH attempt must not
+          // expire a millisecond earlier and report a transport error instead.
+          const transportTimeoutMs = Math.max(10_000, timeoutMs);
           const timeout = new AbortController();
           const timer = setTimeout(() => timeout.abort(), timeoutMs);
           const combined = AbortSignal.any([signal, timeout.signal]);
@@ -348,7 +352,7 @@ export class Sandboxes {
             const result = await this.machines.exec(
               id,
               'cd ' + quote(config.cwd) + ' && exec sh -c ' + quote(config.command),
-              timeoutMs,
+              transportTimeoutMs,
               combined,
               log,
             );
@@ -356,7 +360,7 @@ export class Sandboxes {
             advance('artifactsMs', '同步磁盘与保存产物');
             log('\n退出码：' + result.code + '\n');
             // Flush completed file writes before powering off, within the same host deadline.
-            const synced = await this.machines.exec(id, 'sync', Math.min(3000, timeoutMs), combined);
+            const synced = await this.machines.exec(id, 'sync', 3000, combined);
             if (synced.code !== 0) throw new AppError('沙箱磁盘同步失败');
             await this.artifacts.collect(
               id,
@@ -372,7 +376,7 @@ export class Sandboxes {
             if (result.code !== 0) throw new AppError('命令执行失败，退出码 ' + result.code);
             update('关闭沙箱');
           } catch (error) {
-            if (timeout.signal.aborted && !signal.aborted) {
+            if (!signal.aborted && (timeout.signal.aborted || performance.now() >= deadline)) {
               execution.outcome = 'timeout';
               throw new AppError('沙箱命令执行超时，已终止虚拟机', 408);
             }
