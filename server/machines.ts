@@ -2762,7 +2762,14 @@ export class Machines extends EventEmitter {
     this.emit('change');
     if (!force) {
       await qmp(live.qmpPort, 'system_powerdown').catch(() => {});
-      await Promise.race([live.done, delay(15000, undefined, { ref: false })]);
+      // Keep final shutdown alive even after HTTP and IPC no longer hold the event loop.
+      // Cancel the deadline when the guest exits so it cannot delay a successful close.
+      const deadline = new AbortController();
+      try {
+        await Promise.race([live.done, delay(15000, undefined, { signal: deadline.signal })]);
+      } finally {
+        deadline.abort();
+      }
     }
     if (this.live.has(id)) live.abort.abort();
     await live.done;

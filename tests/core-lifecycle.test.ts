@@ -310,11 +310,15 @@ test('a persistence failure after process exit still completes cleanup and emits
   const { machines, id, finish, events } = await fixture(t);
   await machines.start(id);
   const live = machines.live.get(id)!;
+  // Wait for the independent readiness publication before injecting a failure into exit.
+  await live.bootDone;
+  assert.equal(live.status, 'running');
+  const old = await readFile(machineFile, 'utf8');
+  assert.equal(JSON.parse(old).find((record: { id: string }) => record.id === id).bootstrapped, true);
   let changed = false;
   machines.once('change', () => {
     changed = true;
   });
-  const old = await readFile(machineFile, 'utf8');
   const neighbor = join(root, `lifecycle-neighbor-${id}.tmp`), sentinel = 'another owned file';
   await writeFile(neighbor, sentinel);
   const failure = Object.assign(new Error('owned exited machine-list publication failure'), { code: 'EIO' });
