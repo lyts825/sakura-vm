@@ -35,6 +35,7 @@ export function terminalConnectionFailure(error: unknown) {
 }
 
 type SocketContext = {
+  shutdown: AbortSignal;
   /**
    * 签名 / Signature: SocketContext.allowedRequest.
    * 功能：为建立终端等 WebSocket 通道声明 allowedRequest 的输入与结果契约，所属容器为 SocketContext。
@@ -92,6 +93,7 @@ type SocketContext = {
  */
 export function attachApplicationWebSocket(context: SocketContext) {
   const {
+    shutdown,
     allowedRequest,
     dev,
     features,
@@ -130,6 +132,11 @@ export function attachApplicationWebSocket(context: SocketContext) {
       if (!dev) socket.destroy();
       return;
     }
+    const refuse = () => {
+      if (!socket.destroyed)
+        socket.end('HTTP/1.1 ' + socketUpgradeStatuses.refused + ' Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    };
+    if (shutdown.aborted) { refuse(); return; }
     try {
       session.requireUnlocked();
     } catch {
@@ -140,9 +147,10 @@ export function attachApplicationWebSocket(context: SocketContext) {
     try {
       admission = await gateway.prepare(req, url, 'UPGRADE');
     } catch {
-      socket.end('HTTP/1.1 ' + socketUpgradeStatuses.refused + ' Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      refuse();
       return;
     }
+    if (shutdown.aborted) { refuse(); return; }
     const { parameters } = gateway.resolve('UPGRADE', url.pathname);
     const id = parameters.vmId || 'events';
     const mode = admission.declaration.socketChannel as SocketChannel;

@@ -996,6 +996,12 @@ export async function startApplicationHttp(services: ApplicationServices, resour
   const server = createServer(async (req, res) => {
     const correlationId = randomUUID();
     res.setHeader('X-Sakura-Correlation-Id', correlationId);
+    // Closing the listener still permits pipelined requests on an already active connection.
+    if (resources.signal.aborted) {
+      const { status, dto } = publicApiFailure(new AppError('服务正在关闭', 503, 'SERVICE_NOT_READY'), correlationId);
+      res.setHeader('Connection', 'close');
+      return send(res, dto, status);
+    }
     try {
       if (req.url === '/api/guest/interop')
         return await dispatchApi(req, res, new URL(req.url, `http://localhost:${PORT}`));
@@ -1094,6 +1100,7 @@ export async function startApplicationHttp(services: ApplicationServices, resour
     0,
   );
   attachApplicationWebSocket({
+    shutdown: resources.signal,
     allowedRequest,
     dev,
     features,

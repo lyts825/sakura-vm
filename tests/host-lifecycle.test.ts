@@ -7,7 +7,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
+import { connect, Server as TcpServer, type Socket } from 'node:net';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { listenHttpServer } from '../server/http-listener.ts';
@@ -15,6 +16,121 @@ import { ClosePhase, ResourceScope } from '../server/resource-scope.ts';
 import { installControllerShutdown } from '../server/controller-shutdown.ts';
 import { HostRuntime } from '../server/host-runtime/governor.ts';
 import { OperationTracker, requestScope } from '../server/operation-scope.ts';
+
+test('draining rejects new pipelined requests, including guest and extension routes, while admitted reads finish', async t => {
+  const { startApplicationHttp } = await import('../server/application-http.ts');
+  const { PluginManager } = await import('../server/plugin-manager.ts');
+  const { PORT } = await import('../server/paths.ts');
+  // Use a kernel-assigned loopback port; keep the Host header expected by the real request validator.
+  let listener!: TcpServer;
+  const listen = TcpServer.prototype.listen;
+  t.mock.method(TcpServer.prototype, 'listen', function (this: TcpServer) {
+    listener = this;
+    return Reflect.apply(listen, this, [0, '127.0.0.1']);
+  }, { times: 1 });
+  const scope = new ResourceScope({ owner: 'test:http-shutdown' }), plugins = new PluginManager();
+  const events = new EventEmitter(), deadline = AbortSignal.timeout(10_000);
+  const hold = once(events, 'release'), teardown = once(events, 'finish');
+  const active = once(events, 'active', { signal: deadline }), drained = once(events, 'drain', { signal: deadline });
+  const pipelined = once(events, 'pipelined', { signal: deadline });
+  const requests = ['GET /api/vms', 'POST /api/guest/interop', 'OPTIONS /api/extension/connect'];
+  let reads = 0, late = 0;
+  const machines = Object.assign(new EventEmitter(), {
+    live: new Map(), records: new Map(), async list() {
+      if (++reads === requests.length) events.emit('active');
+      await hold;
+      return [];
+    },
+  });
+  const services = { machines, plugins, features: { enabled: new Set() }, engine: {}, token: 'test-token',
+    access: { enabled: false }, session: { requireUnlocked() {} }, connectionHooks: {}, onSessionChange() {}, acceptRequests() {} };
+  scope.defer('running-service', () => { events.emit('drain'); return teardown; }, ClosePhase.services);
+  const sockets: Socket[] = [];
+  try {
+    await startApplicationHttp(services as unknown as Parameters<typeof startApplicationHttp>[0], scope);
+    const address = listener.address();
+    assert.ok(address && typeof address === 'object');
+    listener.on('request', () => {
+      if (scope.signal.aborted && ++late === requests.length) events.emit('pipelined');
+    });
+    const wire = (line: string, connection: string) =>
+      `${line} HTTP/1.1\r\nHost: 127.0.0.1:${PORT}\r\nX-Sakura-Token: test-token\r\nContent-Length: 0\r\nConnection: ${connection}\r\n\r\n`;
+    const responses = requests.map(() => '');
+    for (let i = 0; i < requests.length; i++) {
+      const socket = connect(address.port, '127.0.0.1');
+      sockets.push(socket);
+      socket.on('data', bytes => { responses[i] += bytes.toString(); });
+      await once(socket, 'connect', { signal: deadline });
+      socket.write(wire('GET /api/vms', 'keep-alive'));
+    }
+    await active;
+    const closing = scope.close();
+    await drained;
+    sockets.forEach((socket, i) => socket.write(wire(requests[i], 'close')));
+    await pipelined;
+    const ended = Promise.all(sockets.map(socket => once(socket, 'end', { signal: deadline })));
+    events.emit('release');
+    await ended;
+    assert.equal(reads, requests.length);
+    for (const response of responses) {
+      assert.deepEqual([...response.matchAll(/HTTP\/1\.1 (\d+)/g)].map(match => match[1]), ['200', '503']);
+      assert.match(response, /"code":"SERVICE_NOT_READY"/);
+    }
+    events.emit('finish');
+    await closing;
+  } finally {
+    events.emit('release');
+    events.emit('finish');
+    for (const socket of sockets) socket.destroy();
+    await scope.close();
+    await plugins.system.close();
+  }
+});
+
+test('WebSocket upgrades refuse shutdown before and during admission, preserving live authentication order', async () => {
+  const { attachApplicationWebSocket } = await import('../server/application-websocket.ts');
+  const server = new EventEmitter(), events = new EventEmitter(), closing = new AbortController();
+  const started = once(events, 'preparing'), release = once(events, 'release');
+  let locked = true, authorized = false, sameOrigin = true, hold = false, checks = 0, opened = 0;
+  const context = {
+    server, shutdown: closing.signal, allowedRequest: () => sameOrigin,
+    session: { requireUnlocked() { if (locked) throw Error('locked'); } },
+    gateway: {
+      async prepare() {
+        checks++;
+        if (!authorized) throw Error('forbidden');
+        if (hold) { events.emit('preparing'); await release; }
+        return { declaration: { socketChannel: 'events' } };
+      },
+      resolve: () => ({ parameters: {} }),
+    },
+    socketAuthorization: () => ({ role: 'owner' }),
+    ws: { handleUpgrade(_request: unknown, socket: { end(text: string): void }) { opened++; socket.end('accepted'); } },
+  };
+  attachApplicationWebSocket(context as unknown as Parameters<typeof attachApplicationWebSocket>[0]);
+  const upgrade = () => new Promise<string>(done => {
+    const socket = { destroyed: false, end: done, write: done, destroy() { this.destroyed = true; } };
+    server.emit('upgrade', { url: '/ws/events?token=fixture' }, socket, Buffer.alloc(0));
+  });
+  assert.match(await upgrade(), /423 Locked/);
+  assert.equal(checks, 0);
+  locked = false;
+  assert.match(await upgrade(), /403 Forbidden/);
+  authorized = true; sameOrigin = false;
+  assert.match(await upgrade(), /403 Forbidden/);
+  sameOrigin = true;
+  assert.equal(await upgrade(), 'accepted');
+  hold = true;
+  const pending = upgrade();
+  await started;
+  closing.abort();
+  events.emit('release');
+  assert.match(await pending, /403 Forbidden/);
+  const before = checks;
+  assert.match(await upgrade(), /403 Forbidden/);
+  assert.equal(checks, before);
+  assert.equal(opened, 1);
+});
 
 test('process exit attempts guest shutdown once and retains failed plugin and machine receipts', async () => {
   for (const refuses of [false, true]) {
