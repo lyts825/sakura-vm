@@ -186,7 +186,7 @@ async function launch(installation, version, verifiedVersion) {
   const entry = join(path, '.sakura-server', 'index.js');
   await access(entry);
   const expectsControl = await supportsControllerIpc(path);
-  if (stopSignal) return 0;
+  if (stopSignal) return;
   const child = spawn(process.execPath, [entry], {
     cwd: path, stdio: ['inherit', 'inherit', 'inherit', 'ipc'], windowsHide: true,
     // An unmarked Windows child needs the original parent Job. Marked children own cleanup on IPC EOF.
@@ -208,8 +208,9 @@ async function launch(installation, version, verifiedVersion) {
     const result = await controller.done;
     if (!result.confirmed) throw child.launchError;
     if (result.forced) console.error('控制器退出，清理未确认：code=' + result.code + ', signal=' + result.signal);
-    if (startupError && !stopSignal) throw startupError;
-    return result.forced && result.code === 0 ? 1 : result.code ?? 1;
+    const exitCode = result.forced && result.code === 0 ? 1 : result.code ?? 1;
+    if (startupError && !stopSignal) throw Object.assign(startupError, { exitCode: exitCode || 1 });
+    return exitCode;
   } finally { active = undefined; }
 }
 
@@ -230,8 +231,10 @@ async function main(requestedRoot) {
     await requireFreePort();
     const current = await pointer(installation);
     if (stopSignal) return;
-    try { process.exitCode = await launch(installation, current.active, verifiedVersion); }
+    try { process.exitCode = await launch(installation, current.active, verifiedVersion) ?? process.exitCode; }
     catch (error) {
+      // 取消回滚不能抹掉已观察到的失败。 / Cancelling recovery must preserve the observed failure.
+      process.exitCode = error.exitCode ?? 1;
       if (error.code === 'CONTROLLER_EXIT_UNCONFIRMED') throw error;
       if (stopSignal) return;
       if (!current.previous) throw error;
@@ -243,7 +246,7 @@ async function main(requestedRoot) {
       } catch (error) { if (error === cancelled) return; throw error; }
       if (stopSignal) return;
       console.error('新版本启动失败，自动回滚：' + error.message);
-      process.exitCode = await launch(installation, current.previous);
+      process.exitCode = await launch(installation, current.previous) ?? process.exitCode;
     }
   } finally {
     process.off('SIGINT', interrupt);
@@ -259,4 +262,4 @@ export async function runInstalledLauncher(originalRoot) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  void runInstalledLauncher().catch(error => { console.error(error); process.exitCode = 1; });
+  void runInstalledLauncher().catch(error => { console.error(error); process.exitCode = error.exitCode ?? 1; });

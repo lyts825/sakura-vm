@@ -154,6 +154,8 @@ export async function setPointer(installation, active, previous, check = () => {
     await writeFile(temp, JSON.stringify({ schemaVersion: 1, active, previous,
       switchedAt: new Date().toISOString() }) + '\n', { flag: 'wx' });
     await check(); await validateInstallationPath(installation, join(folder, 'current.json'), true);
+    // 路径校验会让出执行；提交前再次核对取消。 / Path validation yields; recheck cancellation at commit.
+    await check();
     await rename(temp, join(folder, 'current.json'));
   } finally { await validateInstallationPath(installation, temp, true); await rm(temp, { force: true }); }
 }
