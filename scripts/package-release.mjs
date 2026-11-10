@@ -164,8 +164,20 @@ for (const file of [
   'release-2.12.11.md',
   'release-2.12.12.md',
   'release-2.12.13.md',
-])
-  await cp(join(root, 'docs', file), join(output, '.sakura-server', 'docs', file));
+]) {
+  const destination = join(output, '.sakura-server', 'docs', file);
+  if (file === 'release-2.12.12.md') {
+    // 源码说明和运行包 README 位于不同层级，只调整包内的安装入口。
+    // Source notes and the installed README have different roots; adapt only the packaged installation link.
+    const note = await readFile(join(root, 'docs', file), 'utf8');
+    const sourceHint = '按[快速启动](../README.md#快速启动)构建基础工作空间';
+    if (note.split(sourceHint).length !== 2)
+      throw new Error('2.12.12 版本说明的安装入口已改变，请核对运行包链接');
+    await writeFile(destination, note.replace(sourceHint, '按[运行包安装说明](../../README.md)准备运行环境'));
+  } else {
+    await cp(join(root, 'docs', file), destination);
+  }
+}
 const copied = await checkSeventhDistribution(output);
 if (copied.target.platform !== target.platform || copied.target.architecture !== target.architecture)
   throw new Error('打包期间构建目标发生变化，请重新构建');
