@@ -70,7 +70,7 @@ jobs:
           python-version: '3.12'
       - name: Use canonical Windows temporary paths
         if: runner.os == 'Windows'
-        run: node -e "const fs=require('node:fs');const p=fs.realpathSync(process.env.RUNNER_TEMP);fs.appendFileSync(process.env.GITHUB_ENV,'TEMP='+p+'\\nTMP='+p+'\\n');"
+        run: node -e "const fs=require('node:fs');const p=fs.realpathSync(process.env.RUNNER_TEMP);fs.appendFileSync(process.env.GITHUB_ENV,'TEMP='+p+'\nTMP='+p+'\n');"
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils
         if: runner.os == 'Linux'
