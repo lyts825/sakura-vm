@@ -40,12 +40,13 @@ const acceptance = [
   {
     id: 'clipboard-policy',
     scope: '网页和 noVNC、Windows x64/x86 Win32/OLE 及受控普通后代、显式启动的 Linux X11/Wayland 应用；支持方向、格式、大小、敏感文本和规则更新。既有未接入程序、受保护或打包应用与任意底层绕过不属于受管入口。',
-    pending: '本轮 Windows OLE IStream 路径的双架构普通应用验收；新项目 UID 桌面的 X11/Wayland、热更新、子进程和停止清理联测。',
+    verified: '2.12.16 最终 Windows x64/x86 原生资产在私有窗口站各通过 60 项真实 Win32/OLE 检查，包含 IStream 传输。范围与限制见 [版本说明](release-2.12.16.md)。',
+    pending: 'Windows 商业应用和完整桌面集成；新项目 UID 桌面的 X11/Wayland、热更新、子进程和停止清理联测。',
     guide: 'clipboard-policy.md',
   },
 ];
 
-let output = `# 未完成功能清单\n\n根据当前工作区源码生成。最初基线为 \`c669881\`，其目录中有 200 条未完成记录。\n\n目前共 ${all.length} 条目录记录，其中 **${count(all, 'available')} 条已实现，${unfinished.length} 条实现未完成**（${count(all, 'planned')} 条规划、${count(all, 'experimental')} 条部分实现）。按标识去重后为 ${new Set(unfinished.map((item) => item.id)).size} 个未完成标识；不同条目仍有范围重叠。\n\n实现完成表示目录描述范围内已有实际功能流程，不代表所有环境已经验收或安装依赖。本轮按要求先完成功能，测试留待后续；下方待验收项目不会计为测试通过。实际改动见 [本轮实现记录](capability-completion.md)，原失败和历史验证见 [历史清单](feature-completion-history.md)。\n\n| 目录 | 总数 | 已实现 | 部分实现 | 规划 | 实现未完成 |\n| --- | ---: | ---: | ---: | ---: | ---: |\n`;
+let output = `# 未完成功能清单\n\n根据当前工作区源码生成。最初基线为 \`c669881\`，其目录中有 200 条未完成记录。\n\n目前共 ${all.length} 条目录记录，其中 **${count(all, 'available')} 条已实现，${unfinished.length} 条实现未完成**（${count(all, 'planned')} 条规划、${count(all, 'experimental')} 条部分实现）。按标识去重后为 ${new Set(unfinished.map((item) => item.id)).size} 个未完成标识；不同条目仍有范围重叠。\n\n实现完成表示目录描述范围内已有实际功能流程，不代表所有环境已经验收或安装依赖。各专项按实际执行结果记录；下方待验收项目不会计为测试通过。实际改动见 [本轮实现记录](capability-completion.md)，原失败和历史验证见 [历史清单](feature-completion-history.md)。\n\n| 目录 | 总数 | 已实现 | 部分实现 | 规划 | 实现未完成 |\n| --- | ---: | ---: | ---: | ---: | ---: |\n`;
 for (const group of groups)
   output += `| ${group.name} | ${group.rows.length} | ${count(group.rows, 'available')} | ${count(group.rows, 'experimental')} | ${count(group.rows, 'planned')} | ${group.rows.filter((item) => item.state !== 'available').length} |\n`;
 
@@ -61,11 +62,13 @@ for (const group of groups) {
   }
 }
 
-output += '\n## 本轮收尾范围与待验收\n\n以下验收尚未在本轮执行；旧版本的成功记录不能代替当前构建验收。\n';
+output += '\n## 本轮收尾范围与待验收\n\n已执行的专项注明版本与范围；待验收项目保持未勾选。旧版本的成功记录不能代替当前构建验收。\n';
 for (const entry of acceptance) {
   const item = all.find((candidate) => candidate.id === entry.id);
   if (!item) throw new Error(`Acceptance record has no catalog entry: ${entry.id}`);
-  output += `\n### ${item.name}\n\n- 实现状态：${item.state === 'available' ? '已实现' : '仍待完成'}。\n- 范围：${entry.scope}\n- [ ] 待验收：${entry.pending}\n- 使用与部署：[相关文档](${entry.guide})。\n`;
+  output += `\n### ${item.name}\n\n- 实现状态：${item.state === 'available' ? '已实现' : '仍待完成'}。\n- 范围：${entry.scope}\n`;
+  if (entry.verified) output += `- 已验证：${entry.verified}\n`;
+  output += `- [ ] 待验收：${entry.pending}\n- 使用与部署：[相关文档](${entry.guide})。\n`;
 }
 output += '\n重新生成：`npm run features:audit`。该命令只读取目录并生成文档，不运行功能测试。\n';
 await writeFile('docs/unfinished-features.md', output);
