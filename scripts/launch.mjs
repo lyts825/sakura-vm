@@ -242,8 +242,15 @@ async function main(requestedRoot) {
       if (stopSignal) return;
       const cancelled = new Error('启动器已收到关闭请求');
       try {
-        await setPointer(installation, current.previous, null, () => { if (stopSignal) throw cancelled; });
-      } catch (error) { if (error === cancelled) return; throw error; }
+        await setPointer(installation, current.previous, null, () => { if (stopSignal) throw cancelled; }, current);
+      } catch (rollbackError) {
+        if (rollbackError === cancelled) return;
+        if (rollbackError.code === 'UPDATE_POINTER_STALE' || rollbackError.code === 'UPDATE_POINTER_BUSY') {
+          console.error('新版本启动失败，保留当前版本选择：' + rollbackError.message);
+          return;
+        }
+        throw Object.assign(rollbackError, { exitCode: process.exitCode });
+      }
       if (stopSignal) return;
       console.error('新版本启动失败，自动回滚：' + error.message);
       process.exitCode = await launch(installation, current.previous) ?? process.exitCode;

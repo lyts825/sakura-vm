@@ -6,7 +6,7 @@ const updateNetwork = networkFor('tool:self-update');
 const { fetch, createServer } = updateNetwork;
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, mkdtemp, open, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -200,26 +200,74 @@ export async function pointer(installation = root) {
   return value;
 }
 
-/** 以独占临时文件写入新 active/previous，再在同目录 rename 替换，失败清理本轮临时文件。
- * Write active/previous through an exclusive temporary and same-directory rename, cleaning only this temporary on failure. */
-export async function setPointer(installation, active, previous, check = () => {}) {
-  // 指针只接受已限定的版本路径；同目录临时记录经 rename 发布，读取方不会看到半份 JSON。
+/** 对本次独占创建的文件持有清理责任，保留原错误和清理错误。
+ * Clean up only this exclusively created file and retain both work and cleanup failures. */
+async function withOwnedUpdateFile(installation, file, handle, work) {
+  let identity, workError, workFailed = false;
+  try {
+    identity = await handle.stat();
+    return await work(handle);
+  } catch (error) {
+    workFailed = true; workError = error; throw error;
+  } finally {
+    try {
+      await handle.close();
+      await validateInstallationPath(installation, file, true);
+      const current = await lstat(file).catch(error => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      });
+      if (current) {
+        if (!identity || current.dev !== identity.dev || current.ino !== identity.ino)
+          throw new Error('更新临时文件归属已变化，保留原路径供核对');
+        await rm(file);
+      }
+    } catch (cleanupError) {
+      if (workFailed) throw new AggregateError([workError, cleanupError],
+        (workError?.message ?? String(workError)) + '；更新临时文件清理失败：' + cleanupError.message);
+      throw cleanupError;
+    }
+  }
+}
+
+/** 串行发布版本指针；带原指针的请求拒绝覆盖较新的选择。
+ * Serialize pointer publication and reject stale operations before replacing a newer selection. */
+export async function setPointer(installation, active, previous, check = () => {}, expected = undefined) {
   versionPath(installation, active);
   if (previous !== null) versionPath(installation, previous);
   const folder = join(installation, '.sakura-update');
   await validateInstallationPath(installation, folder, true);
   await mkdir(folder, { recursive: true });
-  await validateInstallationPath(installation, join(folder, 'current.json'), true);
-  const temp = join(folder, `current-${randomUUID()}.tmp`);
-  if (!inside(folder, temp)) throw new Error('升级指针越界');
-  try {
-    await writeFile(temp, JSON.stringify({ schemaVersion: 1, active, previous,
-      switchedAt: new Date().toISOString() }) + '\n', { flag: 'wx' });
-    await check(); await validateInstallationPath(installation, join(folder, 'current.json'), true);
-    // 路径校验会让出执行；提交前再次核对取消。 / Path validation yields; recheck cancellation at commit.
+  const lock = join(folder, 'current.lock');
+  await validateInstallationPath(installation, lock, true);
+  let lockHandle;
+  try { lockHandle = await open(lock, 'wx', 0o600); }
+  catch (error) {
+    if (error.code === 'EEXIST')
+      throw Object.assign(new Error('其他版本切换正在运行；若进程已退出，请核对后移除 current.lock'),
+        { code: 'UPDATE_POINTER_BUSY' });
+    throw error;
+  }
+  // Only successful wx creation transfers cleanup ownership to this operation.
+  return withOwnedUpdateFile(installation, lock, lockHandle, async () => {
+    await lockHandle.writeFile(JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }) + '\n');
     await check();
-    await rename(temp, join(folder, 'current.json'));
-  } finally { await validateInstallationPath(installation, temp, true); await rm(temp, { force: true }); }
+    if (expected !== undefined && JSON.stringify(await pointer(installation)) !== JSON.stringify(expected))
+      throw Object.assign(new Error('启动版本已变化，保留当前选择；请刷新后重试'), { code: 'UPDATE_POINTER_STALE' });
+    await validateInstallationPath(installation, join(folder, 'current.json'), true);
+    const temp = join(folder, 'current-' + randomUUID() + '.tmp');
+    if (!inside(folder, temp)) throw new Error('升级指针越界');
+    const handle = await open(temp, 'wx', 0o600);
+    return withOwnedUpdateFile(installation, temp, handle, async () => {
+      await handle.writeFile(JSON.stringify({ schemaVersion: 1, active, previous,
+        switchedAt: new Date().toISOString() }) + '\n');
+      await handle.close();
+      await check(); await validateInstallationPath(installation, join(folder, 'current.json'), true);
+      // Path validation yields; recheck cancellation immediately before publication.
+      await check();
+      await rename(temp, join(folder, 'current.json'));
+    });
+  });
 }
 
 /** 要求版本准备脚本字节一致，复用已核实工具目录并以 npm ci 禁用生命周期脚本安装生产依赖。
@@ -306,7 +354,7 @@ export async function activateUpdate(version, installation = root, check = () =>
   const before = await pointer(installation);
   if (before.active === version) return before;
   await check();
-  await setPointer(installation, version, before.active, check);
+  await setPointer(installation, version, before.active, check, before);
   return await pointer(installation);
 }
 
@@ -320,7 +368,7 @@ export async function rollbackUpdate(installation = root, check = () => {}) {
   await requireReleaseHost(installation);
   await requireReleaseHost(previous);
   await check();
-  await setPointer(installation, before.previous, null, check);
+  await setPointer(installation, before.previous, null, check, before);
   return await pointer(installation);
 }
 

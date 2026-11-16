@@ -1082,7 +1082,8 @@ export class Backups {
                       };
                       await journal.update((entry) => {
                         entry!.record = record;
-                      });
+                      }, { signal });
+                      signal.throwIfAborted();
                       prepared = true;
                       if (state.policy.deduplicate) {
                         update('校验并复用内容块', 95);
