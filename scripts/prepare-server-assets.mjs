@@ -93,6 +93,13 @@ for (const file of [
   'ha-failover-check.md',
   'ha-external-drill.md',
   'ha-witness-maintenance.md',
+  'snapshot-replications.md',
+  'host-peers.md',
+  'cold-migration.md',
+  'maintenance-drain.md',
+  'fleet-policy-rollout.md',
+  'feature-rollouts.md',
+  'self-update.md',
   'ha-witness-config.example.json',
 ])
   await cp(join(root, 'docs', file), join(witnessDocs, file));

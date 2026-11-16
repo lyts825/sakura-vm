@@ -1,6 +1,6 @@
 /** 验证实际发行目录、编译入口、运行依赖和原生资源摘要，确保安装布局无需源码即可运行。
  * Validate actual release layout, compiled entries, runtime dependencies and native-asset hashes so installed packages work without source code. */
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile, stat } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -69,6 +69,17 @@ if (!(await readFile(join(root, 'server', 'browser-pixels-worker.mjs')))
 for (const file of ['browser-lab.md', 'database-evolution.md', 'event-lab.md', 'model-evaluation.md', 'media-studio.md', 'flow-studio.md', 'learning-lab.md', 'suite-execution.md', 'release-2.8.0.md', 'release-2.8.1.md'])
   if (!(await readFile(join(root, 'docs', file))).equals(await readFile(join(root, '.sakura-server', 'docs', file))))
     throw new Error(`Packaged suite guide differs from its source: ${file}`);
+for (const file of [
+  'ha-failover-check.md', 'ha-external-drill.md', 'ha-witness-maintenance.md',
+  'snapshot-replications.md', 'host-peers.md', 'cold-migration.md', 'maintenance-drain.md',
+  'fleet-policy-rollout.md', 'feature-rollouts.md', 'self-update.md', 'ha-witness-config.example.json',
+]) {
+  const path = join(root, '.sakura-witness', 'docs', file);
+  const info = await lstat(path);
+  if (!info.isFile() || info.isSymbolicLink() ||
+      !(await readFile(join(root, 'docs', file))).equals(await readFile(path)))
+    throw new Error(`Packaged witness guide differs from its source: ${file}`);
+}
 if (!(await readFile(join(root, 'server', 'knowledge-worker.mjs')))
     .equals(await readFile(join(root, '.sakura-server', 'assets', 'knowledge-worker.mjs'))))
   throw new Error('Packaged knowledge parser differs from its source');
