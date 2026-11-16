@@ -218,6 +218,7 @@ static BOOL WINAPI empty() {
 }
 /** 中文：只暴露当前允许粘贴且允许格式的原可用性结果，不读取内容。 English: Expose original availability only for currently permitted paste formats without reading contents. 参数声明 / Declared parameters: UINT format. */
 static BOOL WINAPI available(UINT format) {
+  if (oleMetadata(format)) return originalAvailable(format);
   return direction(false) && formatAllowed(format,current()) ? originalAvailable(format) : FALSE;
 }
 /** 中文：沿原格式序列跳过不允许的格式，粘贴禁用或序列结束返回零。 English: Walk the original format sequence while hiding disallowed formats; return zero when paste is disabled or enumeration ends. 参数声明 / Declared parameters: UINT previous. */
@@ -606,7 +607,13 @@ public:
       if(!request.tymed)return DV_E_TYMED;
     }
     STGMEDIUM data{};
-    const HRESULT answer=source->GetData(&request,&data);
+    HRESULT answer;
+    {
+      // OLE may resolve its source lazily through clipboard metadata. Keep
+      // that transport authorized; actual returned content is checked below.
+      OleTransportScope transport;
+      answer=source->GetData(&request,&data);
+    }
     if (FAILED(answer)) return answer;
     rule=current();
     if(rule.active && !(request.tymed&data.tymed)){
@@ -700,7 +707,11 @@ public:
       STGMEDIUM snapshot{};
       const HRESULT captured=clipboardSnapshotStream(format->cfFormat,*value,true,&snapshot);
       if(FAILED(captured)){blocked(true);return E_ACCESSDENIED;}
-      const HRESULT answer=source->SetData(format,&snapshot,release);
+      HRESULT answer;
+      {
+        OleTransportScope transport;
+        answer=source->SetData(format,&snapshot,release);
+      }
       if(FAILED(answer) || !release)ReleaseStgMedium(&snapshot);
       else ReleaseStgMedium(value); // Ownership transfers only on success.
       return answer;
@@ -708,6 +719,7 @@ public:
     if (!direction(true) || (current().active && (value->tymed!=TYMED_HGLOBAL || !contentAllowed(format->cfFormat,value->hGlobal,current())))) {
       blocked(true); return E_ACCESSDENIED;
     }
+    OleTransportScope transport;
     return source->SetData(format,value,release);
   }
   /** 中文：检查方向后包装源枚举器，使返回格式及 medium 继续由 GuardedFormats 过滤。 English: Check direction and wrap the source enumerator so GuardedFormats continues filtering formats/media. 参数声明 / Declared parameters: DWORD mode,IEnumFORMATETC** out. */
