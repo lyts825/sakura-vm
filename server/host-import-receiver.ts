@@ -8,6 +8,11 @@ import type { VmAccess as Machines } from './vm-access.ts';
 import type { HostPeerDependencies } from './host-peers.ts';
 import { AppError } from '../shared/errors.ts';
 import { haWitnessReplicaInventorySchema } from './ha-witness-core.ts';
+import { lstat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileHash, regularDirectory } from './local-store.ts';
+import { vmDir } from './paths.ts';
+import { storageRuntime } from './storage-runtime.ts';
 
 type Receiver = NonNullable<HostPeerDependencies['importReceiver']>;
 type Activation = Parameters<NonNullable<Receiver['activate']>>[0];
@@ -269,20 +274,44 @@ export function createHostImportReceiver(
       });
     },
     /**
-     * 入口 / Entry: createHostImportReceiver.status.
-     * 功能：在建立同伴实例包接收入口中，读取或核对领域状态并构造调用方可消费的结果；本入口产生 `vm && origin ? { id: vm.id, name: origin.targetName, ...(origin.diskSha256 ? { sha256: origin.diskSha256 } : {}), ...(origin.…` 供上层消费（`host-import-receiver.ts`）。
-     * Purpose: Reads/verifies domain state and constructs a caller-facing result in `host-import-receiver.ts`; this entry produces `vm && origin ? { id: vm.id, name: origin.targetName, ...(origin.diskSha256 ? { sha256: origin.diskSha256 } : {}), ...(origin.…` for its caller. Module context: Creates peer bundle reception entry points under plugin readiness, maintenance and import receipt constraints.
-     * 处理：通过 `bundles`, `imported` 协调依赖；下列分支决定是否继续、返回或拒绝。
-     * Processing: Coordinates its dependencies through `bundles`, `imported`; the branches below determine continuation, return or refusal.
-     * 输入 / Inputs: { requesterId, transferId }
-     * 输出 / Returns: `vm && origin ? { id: vm.id, name: origin.targetName, ...(origin.diskSha256 ? { sha256: origin.diskSha256 } : {}), ...(origin.…`.
-     * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
+     * 返回导入回执；显式 verifyDisk 时，在停止实例的锁内重新读取磁盘并核对摘要。
+     * Return the import receipt; explicit verification hashes the stopped VM disk under its lock.
+     * 普通查询保留历史协议。校验可取消，拒绝变化的记录、非普通文件和摘要不符。
+     * Ordinary queries keep the legacy protocol. Verification is cancellable and rejects changed
+     * origins, non-regular files and digest mismatches before returning diskVerified.
      */
-    status: async ({ requesterId, transferId }) => {
+    status: async ({ requesterId, transferId, verifyDisk, signal }) => {
       bundles();
       const vm = imported(requesterId, transferId),
         origin = vm?.migrationOrigin;
+      if (vm && origin && verifyDisk) {
+        await machines.locked(vm.id, async () => {
+          requireAvailable();
+          machines.requireStopped(vm.id);
+          const current = machines.get(vm.id).migrationOrigin;
+          if (!current || !origin.diskSha256 ||
+              (['sourceHostId', 'transferId', 'targetName', 'diskSha256', 'sourceVmId', 'snapshotId'] as const)
+                .some(key => current[key] !== origin[key]))
+            throw new AppError('目标导入记录已变化或缺少磁盘校验值，保留源实例', 409);
+          const directory = vmDir(vm.id), file = join(directory, 'disk.qcow2');
+          await regularDirectory(directory);
+          await storageRuntime.run({ owner: 'core:import-verification', taskId: transferId,
+            label: 'Verify imported disk before source removal', paths: [file], mode: 'read',
+            buffers: 64 * 1024, files: 1, signal }, async () => {
+            const before = await lstat(file);
+            if (!before.isFile() || before.isSymbolicLink())
+              throw new AppError('目标磁盘不是普通文件，保留源实例', 409);
+            const digest = await fileHash(file, signal);
+            const after = await lstat(file);
+            if (!after.isFile() || after.isSymbolicLink() || digest !== origin.diskSha256 ||
+                before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size ||
+                before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs)
+              throw new AppError('目标磁盘已变化或校验失败，保留源实例', 409);
+            signal?.throwIfAborted();
+            requireAvailable();
+          });
+        });
+      }
       return vm && origin
         ? {
             id: vm.id,
@@ -290,6 +319,7 @@ export function createHostImportReceiver(
             ...(origin.diskSha256 ? { sha256: origin.diskSha256 } : {}),
             ...(origin.sourceVmId ? { sourceVmId: origin.sourceVmId } : {}),
             ...(origin.snapshotId ? { snapshotId: origin.snapshotId } : {}),
+            ...(verifyDisk ? { diskVerified: true as const } : {}),
           }
         : null;
     },

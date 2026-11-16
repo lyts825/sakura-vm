@@ -1,5 +1,5 @@
 /** 中文：认证发布者与本地更新包，执行前再次验证并持久化防重放记录。English: Authenticate publishers/local releases and revalidate before execution with durable replay protection. */
-import { createHash, createPublicKey, verify } from 'node:crypto';
+import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto';
 import { lstat, mkdir, open, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,12 +52,37 @@ async function locked(installation, work) {
   try { return await work(); } finally { await handle.close(); await validateInstallationPath(installation, lock); await rm(lock, { force: true }); }
 }
 async function saveTrust(installation, state, check = () => {}) {
-  const { rename, writeFile } = await import('node:fs/promises');
-  const file = trustPath(installation), temp = file + '.tmp';
+  const { rename } = await import('node:fs/promises');
+  const file = trustPath(installation), temp = file + '.' + randomUUID() + '.tmp';
   await validateInstallationPath(installation, file, true);
-  await writeFile(temp, JSON.stringify(state, null, 2) + '\n', { flag: 'wx' });
-  try { await check(); await validateInstallationPath(installation, file, true); await rename(temp, file); }
-  finally { await validateInstallationPath(installation, temp, true); await rm(temp, { force: true }); }
+  // Open outside the cleanup scope: a colliding path was not created by this operation.
+  const handle = await open(temp, 'wx', 0o600);
+  let identity, workError, workFailed = false;
+  try {
+    identity = await handle.stat();
+    await handle.writeFile(JSON.stringify(state, null, 2) + '\n');
+    await handle.close();
+    await check(); await validateInstallationPath(installation, file, true);
+    // Path validation yields; permission must still hold when publishing the new state.
+    await check(); await rename(temp, file);
+  } catch (error) {
+    workFailed = true; workError = error; throw error;
+  } finally {
+    try {
+      await handle.close();
+      await validateInstallationPath(installation, temp, true);
+      const current = await lstat(temp).catch((error) => { if (error.code === 'ENOENT') return null; throw error; });
+      if (current) {
+        if (!identity || current.dev !== identity.dev || current.ino !== identity.ino)
+          throw new Error('信任配置临时文件归属已变化，保留原路径供核对');
+        await rm(temp);
+      }
+    } catch (cleanupError) {
+      if (workFailed) throw new AggregateError([workError, cleanupError],
+        `${workError?.message ?? String(workError)}；信任配置临时文件清理失败：${cleanupError.message}`);
+      throw cleanupError;
+    }
+  }
 }
 function requireRevision(state, revision) {
   if (state.revision !== revision) throw new Error('发布者信任配置已变化，请刷新后重试');

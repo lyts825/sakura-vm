@@ -97,6 +97,7 @@ test('cold migration persists a retry identity and removes only an unchanged sou
   const digest = 'b'.repeat(64);
   let published = false;
   let eligible = true;
+  let diskVerified = false;
   const peers = {
     /**
      * 中文功能：读取或解析本组夹具的可观察状态，供业务调用或后续断言使用。
@@ -150,8 +151,9 @@ test('cold migration persists a retry identity and removes only an unchanged sou
      * Result: Return the branch-computed value (`published ? { id: remoteVmId, name: 'migrated', sha256: digest } : null`) through a Promise.
      * 验证场景 / Scenario: cold migration persists a retry identity and removes only an unchanged source after a remote receipt
      */
-    importStatus: async () => published
-      ? { id: remoteVmId, name: 'migrated', sha256: digest } : null,
+    importStatus: async (_peer: string, _transfer: string, verifyDisk = false) => published
+      ? { id: remoteVmId, name: 'migrated', sha256: digest,
+          ...(verifyDisk && diskVerified ? { diskVerified: true } : {}) } : null,
     /**
      * 中文功能：核对测试输入、权威证据或输出条件；具体判定、断言或拒绝方式由函数体规定。
      * English: Check test inputs, authority evidence or output conditions; the body defines its decision, assertion or rejection behavior.
@@ -200,6 +202,9 @@ test('cold migration persists a retry identity and removes only an unchanged sou
   const restarted = new ColdMigrations(machines, bundles, peers, file);
   await restarted.init();
   assert.equal((await restarted.preview(vmId, options)).ready, true);
+  assert.match((await restarted.preview(vmId, { ...options, confirmSourceRemoval: true })).reason || '',
+    /未确认当前磁盘完整性/);
+  diskVerified = true;
   await assert.rejects(restarted.run(vmId, { ...options,
     confirmSourceRemoval: true, startTarget: true }, new AbortController().signal), /当前不可选/);
   assert.equal(deletions, 0);
@@ -378,7 +383,7 @@ test('maintenance drain copies every stopped VM before allowing a reviewed remov
   let running: string = secondId;
   let failBeta = true;
   let changedBeta = false;
-  const receipts = new Map<string, { id: string; name: string }>();
+  const receipts = new Map<string, { id: string; name: string; sha256: string }>();
   const transfers = new Map<string, string[]>();
   const deleted: string[] = [];
   const machines = {
@@ -478,7 +483,7 @@ test('maintenance drain copies every stopped VM before allowing a reviewed remov
     upload: async (_peer: string, transferId: string, name: string) => {
       transfers.set(name, [...(transfers.get(name) || []), transferId]);
       if (name === 'beta' && failBeta) throw new Error('temporary transfer failure');
-      if (!receipts.has(transferId)) receipts.set(transferId, { id: randomUUID(), name });
+      if (!receipts.has(transferId)) receipts.set(transferId, { id: randomUUID(), name, sha256: 'b'.repeat(64) });
       return receipts.get(transferId)!;
     },
     /**
@@ -490,7 +495,10 @@ test('maintenance drain copies every stopped VM before allowing a reviewed remov
      * 验证场景 / Scenario: maintenance drain copies every stopped VM before allowing a reviewed removal pass
      * 协作入口 / Collaborators: `receipts.get`.
      */
-    importStatus: async (_peer: string, transferId: string) => receipts.get(transferId) || null,
+    importStatus: async (_peer: string, transferId: string, verifyDisk = false) => {
+      const receipt = receipts.get(transferId);
+      return receipt ? { ...receipt, ...(verifyDisk ? { diskVerified: true } : {}) } : null;
+    },
   } as unknown as HostPeers;
   const service = new ColdMigrations(machines, {} as Bundles, peers, join(root, 'queue.json'));
   await service.init();

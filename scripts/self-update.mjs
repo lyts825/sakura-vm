@@ -10,7 +10,7 @@ import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, wri
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { inside, releaseEntriesFor, requireReleaseHost, verifyReleaseManifest } from './release-manifest.mjs';
+import { inside, releaseEntriesFor, requireReleaseHost, supportsControllerIpc, verifyReleaseManifest } from './release-manifest.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -84,27 +84,89 @@ export async function waitForHealth(child, port, timeoutMs = 60000) {
   throw new Error('候选服务未通过 60 秒启动健康检查');
 }
 
-/** 用独立临时数据目录和自有端口启动候选服务，健康后记录验证指纹，finally 停止候选并清理本轮数据。
- * Start the candidate with isolated temporary data/owned port, record its verified fingerprint after health and stop/clean owned data in finally. */
-export async function canary(candidate, installation = root) {
+/** 等待自有进程的退出，截止计时器随结果释放，不留下影响 CLI 退出的延迟。
+ * Wait for the owned process to exit and release the deadline timer when either result settles. */
+async function exitedWithin(completion, timeoutMs) {
+  let timer;
+  try {
+    return await Promise.race([completion, new Promise((done) => { timer = setTimeout(() => done(null), timeoutMs); })]);
+  } finally { clearTimeout(timer); }
+}
+
+/** 隔离健康检查之后分别确认候选退出与清理完成；现代控制器使用私有 IPC，任一未确认都保留本轮数据。
+ * Confirm candidate exit and cleanup separately after isolated health; modern controllers use private IPC and retain data when either remains unconfirmed. */
+export async function canary(candidate, installation = root, options = {}) {
   await validateInstallationPath(installation, join(installation, '.sakura-update'));
+  const expectsControl = await supportsControllerIpc(candidate);
   const temp = await mkdtemp(join(installation, '.sakura-update', 'canary-'));
   if (!inside(join(installation, '.sakura-update'), temp)) throw new Error('临时目录越界');
-  const port = await portAvailable();
-  const child = spawn(process.execPath, [join(candidate, '.sakura-server', 'index.js')], {
-    cwd: candidate, windowsHide: true, stdio: 'ignore',
-    env: { ...process.env, SAKURA_DATA_DIR: join(temp, 'data'), SAKURA_PORT: String(port) },
-  });
-  child.on('error', (error) => { child.launchError = error; });
+  const failures = [];
+  const completion = Promise.withResolvers();
+  let child, processExited = false, cleanupConfirmed = false, ready = false;
+  const finished = (code, signal) => { processExited = true; completion.resolve({ code, signal }); };
   try {
-    await waitForHealth(child, port);
-  } finally {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill();
-      await Promise.race([new Promise((done) => child.once('exit', done)), delay(5000)]);
-    }
-    await validateInstallationPath(installation, temp);
-    await rm(temp, { recursive: true, force: true });
+    const port = await portAvailable();
+    child = spawn(process.execPath, [join(candidate, '.sakura-server', 'index.js')], {
+      cwd: candidate, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      detached: process.platform === 'win32' && expectsControl,
+      env: { ...process.env, SAKURA_DATA_DIR: join(temp, 'data'), SAKURA_PORT: String(port), SAKURA_LAUNCHER_IPC: '1' },
+    });
+    child.on('error', (error) => { child.launchError = error; });
+    child.once('exit', finished);
+    child.once('close', finished);
+    child.on('message', (message) => {
+      if (message?.type === 'sakura:control-ready' && message.version === 1) ready = true;
+    });
+    await waitForHealth(child, port, options.healthTimeoutMs);
+    if (expectsControl && !ready) throw new Error('候选服务未确认声明的关闭协议');
+  } catch (error) { failures.push(error); }
+  if (child) {
+    try {
+      if (!processExited) {
+        if (ready && child.connected) {
+          child.send({ type: 'sakura:shutdown', version: 1 }, (error) => {
+            if (error && child.connected) {
+              try { child.disconnect(); }
+              catch (disconnectError) { failures.push(new Error('候选关闭通道失败：' + disconnectError.message, { cause: disconnectError })); }
+            }
+          });
+        } else if (expectsControl || ready) {
+          // IPC EOF also closes a controller whose startup has not installed its message handler yet.
+          if (child.connected) child.disconnect();
+        } else child.kill('SIGTERM');
+      }
+    } catch (error) { failures.push(new Error('候选停止请求失败：' + error.message, { cause: error })); }
+    let result = await exitedWithin(completion.promise, options.shutdownTimeoutMs ?? 120_000);
+    if (!result) {
+      try { child.kill('SIGKILL'); }
+      catch (error) { failures.push(new Error('候选强制停止失败：' + error.message, { cause: error })); }
+      result = await exitedWithin(completion.promise, options.forceTimeoutMs ?? 5000);
+      if (!result) {
+        failures.push(Object.assign(new Error(`候选退出未确认，保留候选 ${candidate} 和隔离数据 ${temp}`), { code: 'CANARY_EXIT_UNCONFIRMED' }));
+        if (child.connected) {
+          try { child.disconnect(); } catch (error) { failures.push(error); }
+        }
+        child.unref();
+      } else failures.push(Object.assign(new Error(`候选关闭超时并被强制结束，清理未确认（${result.code ?? result.signal}）；保留候选 ${candidate} 和隔离数据 ${temp}`), { code: 'CANARY_CLEANUP_UNCONFIRMED' }));
+    } else if (child.pid && (expectsControl || ready
+      ? result.code !== 0 || result.signal !== null
+      : result.code !== 0 && result.signal !== 'SIGTERM')) {
+      failures.push(Object.assign(new Error(`候选关闭失败（${result.code ?? result.signal}），清理未确认；保留候选 ${candidate} 和隔离数据 ${temp}`), { code: 'CANARY_CLEANUP_UNCONFIRMED' }));
+    } else cleanupConfirmed = true;
+  }
+  // Process exit alone does not prove that the controller released its resources.
+  if (!child || (processExited && cleanupConfirmed)) {
+    try {
+      await validateInstallationPath(installation, temp);
+      await rm(temp, { recursive: true, force: true });
+    } catch (error) { failures.push(error); }
+  }
+  if (failures.length) {
+    const failure = failures.length === 1 ? failures[0]
+      : new AggregateError(failures, failures.map((error) => error.message).join('；'));
+    if (failures.some((error) => error.code === 'CANARY_EXIT_UNCONFIRMED')) failure.code = 'CANARY_EXIT_UNCONFIRMED';
+    else if (failures.some((error) => error.code === 'CANARY_CLEANUP_UNCONFIRMED')) failure.code = 'CANARY_CLEANUP_UNCONFIRMED';
+    throw failure;
   }
 }
 
@@ -207,12 +269,13 @@ export async function stageUpdate(source, installation = root, options = {}) {
           'npm ci --omit=dev --ignore-scripts'], candidate);
       else await run('npm', ['ci', '--omit=dev', '--ignore-scripts'], candidate);
     }
-    if (!options.skipCanary) await canary(candidate, installation);
+    if (!options.skipCanary) await canary(candidate, installation, options);
     await writeFile(join(candidate, '.sakura-verified.json'),
       JSON.stringify({ fingerprint: manifest.fingerprint, checkedAt: new Date().toISOString() }) + '\n');
     return { version: manifest.version, fingerprint: manifest.fingerprint,
       path: relative(installation, candidate).replaceAll('\\', '/') };
   } catch (error) {
+    if (['CANARY_EXIT_UNCONFIRMED', 'CANARY_CLEANUP_UNCONFIRMED'].includes(error.code)) throw error;
     // Only this freshly created, checked path is removed. Existing versions and user data are untouched.
     if (!inside(join(installation, 'versions'), candidate)) throw error;
     await validateInstallationPath(installation, candidate);

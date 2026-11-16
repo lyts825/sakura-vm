@@ -187,6 +187,7 @@ const importReceiptSchema = z
       .optional(),
     sourceVmId: z.uuid().optional(),
     snapshotId: z.uuid().optional(),
+    diskVerified: z.literal(true).optional(),
   })
   .strict();
 type ImportReceipt = z.infer<typeof importReceiptSchema>;
@@ -227,7 +228,7 @@ type ImportReceiver = {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  status: (identity: ImportIdentity) => Promise<ImportReceipt | null>;
+  status: (identity: ImportIdentity & { verifyDisk?: boolean; signal?: AbortSignal }) => Promise<ImportReceipt | null>;
   /**
    * 签名 / Signature: ImportReceiver.receive.
    * 功能：为管理同伴配对、传输、迁移和策略发布声明 receive 的输入与结果契约，所属容器为 ImportReceiver。
@@ -419,6 +420,7 @@ function requestPeer(
   payload?: unknown,
   token?: string,
   timeoutMs = 10_000,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   const url = new URL(path, urlText);
   const body = payload === undefined ? undefined : JSON.stringify(payload);
@@ -447,7 +449,7 @@ function requestPeer(
         method,
         agent: false,
         rejectUnauthorized: false,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
         headers: {
           ...(body ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -1361,18 +1363,37 @@ export class HostPeers {
         const url = new URL(request.url, 'https://peer.invalid');
         if (
           url.pathname !== '/peer/import-status' ||
-          [...url.searchParams.keys()].some((key) => key !== 'id') ||
-          url.searchParams.getAll('id').length !== 1
+          [...url.searchParams.keys()].some((key) => key !== 'id' && key !== 'verifyDisk') ||
+          url.searchParams.getAll('id').length !== 1 ||
+          url.searchParams.getAll('verifyDisk').length > 1 ||
+          (url.searchParams.has('verifyDisk') && url.searchParams.get('verifyDisk') !== '1')
         )
           throw new AppError('无效的迁移状态请求');
         const transferId = z.uuid().parse(url.searchParams.get('id'));
-        return this.send(
-          response,
-          await this.importReceiver.status({
-            transferId,
-            requesterId: peer.requesterId,
-          }),
-        );
+        const verifyDisk = url.searchParams.has('verifyDisk');
+        const abort = new AbortController();
+        const disconnected = () => abort.abort(new Error('迁移状态连接已关闭'));
+        response.once('close', disconnected);
+        const active = this.activeImports.get(peer.id) || new Set<AbortController>();
+        if (verifyDisk) { active.add(abort); this.activeImports.set(peer.id, active); }
+        if (verifyDisk) this.mutation(1);
+        try {
+          const result = await this.importReceiver.status({
+            transferId, requesterId: peer.requesterId, verifyDisk,
+            signal: AbortSignal.any([abort.signal, AbortSignal.timeout(600_000)]),
+          });
+          const current = this.inbound(request);
+          if (current.id !== peer.id || !current.allowImport)
+            throw new AppError('导入权限已撤销', 403);
+          return this.send(response, result);
+        } finally {
+          response.off('close', disconnected);
+          if (verifyDisk) {
+            active.delete(abort);
+            if (!active.size) this.activeImports.delete(peer.id);
+            this.mutation(-1);
+          }
+        }
       }
       if (request.method === 'GET' && request.url?.startsWith('/peer/replicas-status?')) {
         const peer = this.inbound(request);
@@ -1652,7 +1673,7 @@ export class HostPeers {
    * 副作用 / Effects: `requestPeer`.
    * 拒绝 / Refusals: 条件 / conditions `this.closed`; `this.blocked()`; `!peer`; 异常 / errors `new AppError('服务正在关闭', 503)`; `new AppError('数据目录迁移维护中', 409)`.
    */
-  async importStatus(peerId: string, transferId: string) {
+  async importStatus(peerId: string, transferId: string, verifyDisk = false, signal?: AbortSignal) {
     if (this.closed) throw new AppError('服务正在关闭', 503);
     if (this.blocked()) throw new AppError('数据目录迁移维护中', 409);
     z.uuid().parse(transferId);
@@ -1661,11 +1682,18 @@ export class HostPeers {
     const result = await requestPeer(
       peer.url,
       peer.fingerprint,
-      `/peer/import-status?id=${transferId}`,
+      `/peer/import-status?id=${transferId}${verifyDisk ? '&verifyDisk=1' : ''}`,
       'GET',
       undefined,
       peer.token,
+      verifyDisk ? 600_000 : 10_000,
+      signal,
     );
+    signal?.throwIfAborted();
+    if (this.closed || this.blocked()) throw new AppError('迁移状态查询期间服务已关闭或进入维护', 409);
+    const current = this.state.outbound.find((item) => item.id === peerId);
+    if (!current || (['remoteId', 'url', 'fingerprint', 'token'] as const).some(key => current[key] !== peer[key]))
+      throw new AppError('迁移状态查询期间目标配对已变化，保留源实例', 409);
     return result === null ? null : importReceiptSchema.parse(result);
   }
 

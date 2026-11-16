@@ -1188,7 +1188,7 @@ export class NextFeatures {
           reason: '请启用快照与实例包插件，并完成主机配对。' };
       return { ...(action === 'run'
         ? await this.coldMigrations.run(id, merged, signal || new AbortController().signal)
-        : await this.coldMigrations.preview(id, merged)), adapter };
+        : await this.coldMigrations.preview(id, merged, signal)), adapter };
     }
     if (spec.id === 'maintenance-drain') {
       if (!this.coldMigrations)
@@ -1196,7 +1196,7 @@ export class NextFeatures {
           reason: '请启用快照与实例包插件，并完成主机配对。' };
       return { ...(action === 'run'
         ? await this.coldMigrations.runDrain(merged, signal || new AbortController().signal)
-        : await this.coldMigrations.previewDrain(merged)), adapter };
+        : await this.coldMigrations.previewDrain(merged, signal)), adapter };
     }
     if (spec.id === 'cross-host-snapshots') {
       if (!this.snapshotReplications)

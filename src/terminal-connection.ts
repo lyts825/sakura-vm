@@ -76,7 +76,11 @@ export function connectTerminal(options: Options) {
         try {
           // Preserve tolerant reads from older hosts; these types describe current published frames.
           const message = JSON.parse(event.data) as SocketServerMessage<'terminal' | 'logs'>;
-          if (message.type === 'data' && typeof message.data === 'string') options.data(message.data);
+          if (message.type === 'data' && typeof message.data === 'string') {
+            options.data(message.data);
+            // Logs have no ready frame; delivered data confirms the channel is usable.
+            if (options.logs) failures = 0;
+          }
           if (message.type === 'ready') {
             ready = true;
             failures = 0;

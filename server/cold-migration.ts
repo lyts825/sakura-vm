@@ -273,9 +273,9 @@ export class ColdMigrations {
    * 拒绝 / Refusals: 条件 / conditions `receipt && (receipt.name !== targetName || (prior.remoteVmId && receipt.id !== prior.remoteVmId))`; 异常 / errors `new AppError('目标主机回执与迁移队列不一致，保留源实例', 409)`.
    */
   private async existingReceipt(prior: Queue['entries'][number] | undefined,
-    peerId: string, targetName: string) {
+    peerId: string, targetName: string, signal?: AbortSignal) {
     if (!prior) return null;
-    const receipt = await this.peers.importStatus(peerId, prior.transferId);
+    const receipt = await this.peers.importStatus(peerId, prior.transferId, false, signal);
     if (receipt && (receipt.name !== targetName ||
         (prior.remoteVmId && receipt.id !== prior.remoteVmId)))
       throw new AppError('目标主机回执与迁移队列不一致，保留源实例', 409);
@@ -296,7 +296,8 @@ export class ColdMigrations {
    * 失败处理：catch 分支执行 `return { ready: false, executed: false, reason: (error as Error).message, queue: this.queue!.entries.filter((item) => item.vm…`，是否吞掉错误或重新拒绝由这些语句决定。
    * Failure handling: Catch paths execute `return { ready: false, executed: false, reason: (error as Error).message, queue: this.queue!.entries.filter((item) => item.vm…`; these statements determine whether a failure is absorbed or rejected again.
    */
-  async preview(id: string, input: unknown) {
+  async preview(id: string, input: unknown, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const parsed = coldMigrationInput.safeParse(input);
     if (!parsed.success)
       return { ready: false, executed: false,
@@ -311,9 +312,15 @@ export class ColdMigrations {
         entry.peerId === parsed.data.peerId && entry.targetName === parsed.data.targetName &&
         entry.status !== 'moved');
       const receipt = await this.existingReceipt(prior, parsed.data.peerId,
-        parsed.data.targetName);
+        parsed.data.targetName, signal);
       if (parsed.data.startTarget && !receipt)
         throw new AppError('请先完成一次保留源实例的复制并复核目标，再请求启动目标', 409);
+      if (parsed.data.confirmSourceRemoval && receipt) {
+        const verified = await this.peers.importStatus(parsed.data.peerId, prior!.transferId, true, signal);
+        if (!verified?.diskVerified || verified.id !== receipt.id || verified.name !== receipt.name ||
+            !verified.sha256 || verified.sha256 !== receipt.sha256)
+          throw new AppError('目标主机未确认当前磁盘完整性，保留源实例；请升级目标主机并重新核对', 409);
+      }
       if (parsed.data.startTarget) {
         if (!receipt?.sha256) throw new AppError('目标导入回执缺少磁盘校验值', 409);
         await this.peers.checkImportActivation(parsed.data.peerId, {
@@ -325,6 +332,7 @@ export class ColdMigrations {
       const fingerprint = await this.machines.migrationFingerprint(id);
       if (prior && !sameFingerprint(prior.fingerprint, fingerprint))
         throw new AppError('源实例与之前的迁移队列记录不同；请改用新的目标名称重新迁移', 409);
+      signal?.throwIfAborted();
       return { ready: true, executed: false, target: { id: peer.id, name: peer.name,
         hostId: peer.remoteId, score: candidate.score }, fingerprint,
         sourceRemovalRequested: parsed.data.confirmSourceRemoval,
@@ -332,6 +340,7 @@ export class ColdMigrations {
         queue: this.queue!.entries.filter((item) => item.vmId === id).slice(-8),
         message: '先校验并导入完整实例包；只有目标回执有效、源实例未变化且明确确认移除时才删除源实例。' };
     } catch (error) {
+      signal?.throwIfAborted();
       return { ready: false, executed: false, reason: (error as Error).message,
         queue: this.queue!.entries.filter((item) => item.vmId === id).slice(-8) };
     }
@@ -386,7 +395,7 @@ export class ColdMigrations {
       throw new AppError('原冷迁移票据不再是此目标的当前传输', 409, 'RECOVERY_STALE');
     if (prior && !sameFingerprint(prior.fingerprint, fingerprint))
       throw new AppError('源实例与之前的迁移队列记录不同；请改用新的目标名称重新迁移', 409);
-    const existing = await this.existingReceipt(prior, options.peerId, options.targetName);
+    const existing = await this.existingReceipt(prior, options.peerId, options.targetName, signal);
     if (options.startTarget && !existing)
       throw new AppError('请先完成一次保留源实例的复制并复核目标，再请求启动目标', 409);
     const { peer } = await this.target(id, options, !existing || options.startTarget);
@@ -449,9 +458,11 @@ export class ColdMigrations {
           sourceVmId: id, remoteVmId: receipt.id, targetHostId: peer.remoteId,
           sourceRemoved: false,
           message: '目标已导入并校验；源实例仍在。确认目标可用后重试并勾选移除源实例。' };
-      const confirmed = await this.peers.importStatus(options.peerId, transferId);
+      const confirmed = await this.peers.importStatus(options.peerId, transferId, true, signal);
       if (confirmed?.id !== receipt.id || confirmed.name !== options.targetName)
         throw new AppError('目标主机回执与导入结果不一致，保留源实例', 409);
+      if (!confirmed.diskVerified || !confirmed.sha256 || confirmed.sha256 !== receipt.sha256)
+        throw new AppError('目标主机未确认当前磁盘完整性，保留源实例；请升级目标主机并重新核对', 409);
       const activation = options.startTarget ? {
         transferId, remoteVmId: receipt.id, sha256: confirmed.sha256 || '',
       } : null;
@@ -502,7 +513,8 @@ export class ColdMigrations {
    * 失败处理：catch 分支执行 `machines.push({ id, name, targetName, ready: false, reason: (error as Error).message });`; `continue;`，是否吞掉错误或重新拒绝由这些语句决定。
    * Failure handling: Catch paths execute `machines.push({ id, name, targetName, ready: false, reason: (error as Error).message });`; `continue;`; these statements determine whether a failure is absorbed or rejected again.
    */
-  async previewDrain(input: unknown) {
+  async previewDrain(input: unknown, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const parsed = maintenanceDrainInput.safeParse(input);
     if (!parsed.success) return { ready: false, executed: false,
       reason: '请选择已配对目标主机，并填写源实例移除确认。', machines: [] };
@@ -516,6 +528,7 @@ export class ColdMigrations {
         reason: '同一批次不能为多个实例使用相同目标名称', machines: [] };
     const machines = [];
     for (const id of ids) {
+      signal?.throwIfAborted();
       const name = this.machines.get(id).name;
       const targetName = parsed.data.targetNames[id] || name;
       const options = { peerId: parsed.data.peerId,
@@ -530,17 +543,19 @@ export class ColdMigrations {
       }
       if (parsed.data.confirmSourceRemoval) {
         try {
-          if (!await this.existingReceipt(entry, options.peerId, targetName)) {
+          if (!await this.existingReceipt(entry, options.peerId, targetName, signal)) {
             machines.push({ id, name, targetName, ready: false,
               reason: '目标副本回执已失效，保留源实例' });
             continue;
           }
         } catch (error) {
+          signal?.throwIfAborted();
           machines.push({ id, name, targetName, ready: false, reason: (error as Error).message });
           continue;
         }
       }
-      const result = await this.preview(id, options);
+      const result = await this.preview(id, options, signal);
+      signal?.throwIfAborted();
       machines.push({ id, name, targetName, ready: result.ready,
         ...(result.ready ? { remoteVmId: entry?.remoteVmId } : { reason: result.reason }) });
     }
@@ -571,7 +586,7 @@ export class ColdMigrations {
     this.draining = true;
     try {
       signal.throwIfAborted();
-      const preview = await this.previewDrain(options);
+      const preview = await this.previewDrain(options, signal);
       if (!preview.ready) throw new AppError(preview.machines
         .filter((item) => !item.ready).map((item) => `${item.name}：${'reason' in item
           ? item.reason : '检查失败'}`).join('；').slice(0, 500) ||

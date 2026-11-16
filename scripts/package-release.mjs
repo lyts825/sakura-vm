@@ -150,6 +150,8 @@ for (const file of [
   'suite-capacity.md',
   'seventh-tool-images.md',
   'seventh-plugin-packs.md',
+  'cold-migration.md',
+  'self-update.md',
   'release-2.12.0.md',
   'release-2.12.1.md',
   'release-2.12.2.md',
@@ -164,6 +166,7 @@ for (const file of [
   'release-2.12.11.md',
   'release-2.12.12.md',
   'release-2.12.13.md',
+  'release-2.12.14.md',
 ]) {
   const destination = join(output, '.sakura-server', 'docs', file);
   if (file === 'release-2.12.12.md') {

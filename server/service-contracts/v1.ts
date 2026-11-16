@@ -12287,12 +12287,13 @@ export interface HostPeersV1 {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "importStatus": (peerId: string, transferId: string) => Promise<{
+  "importStatus": (peerId: string, transferId: string, verifyDisk?: boolean, signal?: AbortSignal) => Promise<{
     id: string;
     name: string;
     sha256?: string | undefined;
     sourceVmId?: string | undefined;
     snapshotId?: string | undefined;
+    diskVerified?: true | undefined;
 } | null>;
   /**
    * 签名 / Signature: HostPeersV1.activateImport.
@@ -12991,7 +12992,7 @@ export interface ColdMigrationsV1 {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "preview": (id: string, input: unknown) => Promise<{
+  "preview": (id: string, input: unknown, signal?: AbortSignal) => Promise<{
     ready: boolean;
     executed: boolean;
     reason: string;
@@ -13091,7 +13092,7 @@ export interface ColdMigrationsV1 {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "previewDrain": (input: unknown) => Promise<{
+  "previewDrain": (input: unknown, signal?: AbortSignal) => Promise<{
     message: string;
     ready: boolean;
     executed: boolean;
