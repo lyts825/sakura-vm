@@ -7,6 +7,7 @@ import { VmSnapshots } from './domains/vm-snapshots.ts';
 import { VmStoragePlacement } from './domains/vm-storage-placement.ts';
 import { SandboxLifetimes } from './domains/sandbox-lifetimes.ts';
 import { VmHaAuthority } from './domains/vm-ha-authority.ts';
+import { replicaWriteAuthorized, verifyReplicaDisk } from './ha-replica-disk.ts';
 import { networkFor, networkRuntime, type NetworkRuntime } from './network/index.ts';
 import { isUtf8 } from 'node:buffer';
 import { createHash, createPrivateKey, randomUUID } from 'node:crypto';
@@ -33,6 +34,7 @@ import {
   createSchema,
   haPromotionSchema,
   haRetirementSchema,
+  haReplicaActivationSchema,
   haWitnessEnrollmentSchema,
   liveMigrationFenceSchema,
   liveMigrationFenceIdentitySchema,
@@ -196,7 +198,7 @@ export class Machines extends EventEmitter {
    * Processing: Coordinates its dependencies through `inline.some`, `this.records.values`, `values.has`, `this.hostPortReservations.set`; the branches below determine continuation, return or refusal.
    * 分支 / Branches: `next.size`.
    * 输入 / Inputs: owner: string; ports: Iterable<number>
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
+   * 输出 / Returns: 仅核销本次准确预约的幂等回执 / an idempotent receipt that retires only this exact reservation.
    * 副作用 / Effects: `this.hostPortReservations.set`; `this.hostPortReservations.delete`.
    * 拒绝 / Refusals: 条件 / conditions `!Number.isInteger(port) || port < 1024 || port > 65535`; `[...this.records.values()].some((vm) => vm.forwards.some((forward) => forward.host === port))`; `key !== owner && values.has(port)`; 异常 / errors `new AppError('保留的主机端口无效')`; `new AppError(`端口 ${port} 已被实例转发使用`, 409)`.
    */
@@ -212,6 +214,11 @@ export class Machines extends EventEmitter {
     }
     if (next.size) this.hostPortReservations.set(owner, next);
     else this.hostPortReservations.delete(owner);
+    // Replacing or removing this entry retires the old reservation. Its receipt
+    // must never release a later reservation which happens to reuse the owner.
+    return () => {
+      if (this.hostPortReservations.get(owner) === next) this.hostPortReservations.delete(owner);
+    };
   }
   /**
    * 入口 / Entry: Machines.requireUnreservedPorts.
@@ -386,6 +393,10 @@ export class Machines extends EventEmitter {
           r.haPromotion = haPromotionSchema.parse(r.haPromotion);
         if (r.haRetirement !== undefined)
           r.haRetirement = haRetirementSchema.parse(r.haRetirement);
+        if (r.haReplicaActivation !== undefined) {
+          r.haReplicaActivation = haReplicaActivationSchema.parse(r.haReplicaActivation);
+          replicaWriteAuthorized(r);
+        }
         if (r.haWitnessEnrollment !== undefined)
           r.haWitnessEnrollment = haWitnessEnrollmentSchema.parse(r.haWitnessEnrollment);
         if (r.liveMigrationFence !== undefined) {
@@ -1387,8 +1398,8 @@ export class Machines extends EventEmitter {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   async startHaReplica(id: string, identity: { sourceHostId: string;
-    transferId: string; sourceVmId: string; snapshotId: string; sha256: string }) {
-    return this.startInternal(id, undefined, false, identity);
+    transferId: string; sourceVmId: string; snapshotId: string; sha256: string }, signal?: AbortSignal) {
+    return this.startInternal(id, undefined, false, identity, signal);
   }
   private readonly haAuthority = new VmHaAuthority({
     /**
@@ -1901,7 +1912,7 @@ export class Machines extends EventEmitter {
    */
   private async startInternal(id: string, rescueOf?: string, incoming = false,
     haActivation?: { sourceHostId: string; transferId: string;
-      sourceVmId: string; snapshotId: string; sha256: string }) {
+      sourceVmId: string; snapshotId: string; sha256: string }, signal?: AbortSignal) {
     /**
      * 入口 / Entry: Machines.startInternal.callback@854.
      * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.locked）。
@@ -1955,6 +1966,7 @@ export class Machines extends EventEmitter {
         if (this.live.has(id)) return this.view(id);
         await this.snapshots.recover(vm);
         await this.snapshots.recoverLegacy(vm);
+        if (haActivation) await verifyReplicaDisk(vm, this, signal);
         if (vm.haWitnessEnrollment) {
           if (!this.haStartGuards.size)
             throw new AppError('见证启动校验不可用，拒绝启动已登记实例',
@@ -2011,11 +2023,15 @@ export class Machines extends EventEmitter {
           done: Promise.resolve(),
           clients: new Set(),
         };
+        signal?.throwIfAborted();
         const lifetime = new VmLifetime(id, live.abort);
         live.lifetime = lifetime;
         this.live.set(id, live);
         const previousError = vm.lastError;
         const previousUsedAt = vm.lastUsedAt;
+        const previousActivation = vm.haReplicaActivation;
+        if (haActivation && !previousActivation)
+          vm.haReplicaActivation = { ...haActivation, remoteVmId: id, writeAuthorizedAt: live.startedAt };
         vm.lastUsedAt = live.startedAt;
         delete vm.lastError;
         this.logs.set(id, '');
@@ -2025,6 +2041,7 @@ export class Machines extends EventEmitter {
           this.live.delete(id);
           await lifetime.close();
           vm.lastUsedAt = previousUsedAt;
+          vm.haReplicaActivation = previousActivation;
           if (previousError !== undefined) vm.lastError = previousError;
           throw error;
         }
@@ -2038,6 +2055,7 @@ export class Machines extends EventEmitter {
         let diskSecret: Awaited<ReturnType<typeof openDiskSecret>> | undefined;
         const attachments: BootAttachment[] = [];
         try {
+          signal?.throwIfAborted();
           live.network = await this.network.attachVm({
             vmId: id, generation: randomUUID(), isolated: vm.managedNetwork === 'isolated' || vm.sandbox?.network === 'isolated',
             ipv6: vm.hardware?.ipv6, sshPort, forwards: vm.forwards,
@@ -2091,6 +2109,7 @@ export class Machines extends EventEmitter {
               if (provider.allowInitialReset) live.allowInitialReset = true;
             }
           }
+          signal?.throwIfAborted();
           if (attachments.filter(value => value.machine).length > 1)
             throw new AppError('实例机器类型提供者冲突', 409);
         } catch (error) {

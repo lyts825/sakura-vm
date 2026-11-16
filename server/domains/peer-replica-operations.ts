@@ -25,7 +25,7 @@ export type PeerReplicaPorts = {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  request(peerId: string, path: string, input: unknown, timeoutMs?: number): Promise<unknown>;
+  request(peerId: string, path: string, input: unknown, timeoutMs?: number, signal?: AbortSignal): Promise<unknown>;
 };
 
 /** Replica receipts remain domain authority; transport only carries validated requests and replies. */
@@ -50,10 +50,10 @@ export class PeerReplicaOperations {
    * 副作用 / Effects: `this.ports.request`.
    * 拒绝 / Refusals: 条件 / conditions `result.id !== value.remoteVmId`; 异常 / errors `new AppError('远端故障副本身份已变化', 409)`.
    */
-  async check(peerId: string, input: unknown) {
+  async check(peerId: string, input: unknown, signal?: AbortSignal) {
     this.ports.requireAvailable();
     const value = peerReplicaActivationInput.parse(input);
-    const result = peerActivationCheckResult.parse(await this.ports.request(peerId, '/peer/replica-activate-check', value));
+    const result = peerActivationCheckResult.parse(await this.ports.request(peerId, '/peer/replica-activate-check', { ...value, verifyDisk: true }, 600_000, signal));
     if (result.id !== value.remoteVmId) throw new AppError('远端故障副本身份已变化', 409);
     return result;
   }
@@ -68,10 +68,10 @@ export class PeerReplicaOperations {
    * 副作用 / Effects: `this.ports.request`.
    * 拒绝 / Refusals: 条件 / conditions `result.id !== value.remoteVmId`; 异常 / errors `new AppError('远端故障副本身份已变化', 409)`.
    */
-  async activate(peerId: string, input: unknown) {
+  async activate(peerId: string, input: unknown, signal?: AbortSignal) {
     this.ports.requireAvailable();
     const value = peerReplicaActivationInput.parse(input);
-    const result = peerActivationResult.parse(await this.ports.request(peerId, '/peer/replica-activate', value, 30_000));
+    const result = peerActivationResult.parse(await this.ports.request(peerId, '/peer/replica-activate', { ...value, verifyDisk: true }, 600_000, signal));
     if (result.id !== value.remoteVmId) throw new AppError('远端故障副本身份已变化', 409);
     return result;
   }

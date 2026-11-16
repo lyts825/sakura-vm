@@ -19,6 +19,7 @@ export class HaHostFailover {
   private keepaliveTimer?: ReturnType<typeof setInterval>;
   private keepalivePending: Promise<void> | null = null;
   private closed = false;
+  private readonly abort = new AbortController();
   private errors: Record<string, string> = {};
   private armed: Record<string, boolean> = {};
   private phases: Record<string, string> = {};
@@ -470,6 +471,7 @@ export class HaHostFailover {
             id,
             options,
             true,
+            this.abort.signal,
           );
           const replica = checked.replica;
           if (checked.hostPlanReady && replica?.remoteVmId && replica.sha256) {
@@ -638,6 +640,7 @@ export class HaHostFailover {
    */
   async close() {
     this.closed = true;
+    this.abort.abort(new Error('故障接管服务正在关闭'));
     this.unregisterStart?.();
     clearInterval(this.timer);
     clearInterval(this.keepaliveTimer);

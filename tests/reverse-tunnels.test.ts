@@ -63,7 +63,10 @@ class Guest extends EventEmitter {
    * Result: No explicit result value; callers observe completion, state changes or an exception.
    * 协作入口 / Collaborators: `this.reservations.set`.
    */
-  reserveHostPorts(owner: string, ports: number[]) { this.reservations.set(owner, ports); }
+  reserveHostPorts(owner: string, ports: number[]) {
+    this.reservations.set(owner, ports);
+    return () => { if (this.reservations.get(owner) === ports) this.reservations.delete(owner); };
+  }
   /**
    * 中文功能：提供本组用例使用的执行、请求或启动入口，按受控状态生成结果、事件或失败。
    * English: Provide the execution, request or launch entry used by this suite, producing results, events or failures from controlled state.

@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { fileHash, regularDirectory } from './local-store.ts';
 import { vmDir } from './paths.ts';
 import { storageRuntime } from './storage-runtime.ts';
+import { replicaWriteAuthorized, verifyReplicaDisk } from './ha-replica-disk.ts';
 
 type Receiver = NonNullable<HostPeerDependencies['importReceiver']>;
 type Activation = Parameters<NonNullable<Receiver['activate']>>[0];
@@ -171,6 +172,7 @@ export function createHostImportReceiver(
       throw new AppError('故障副本身份或快照校验值与导入记录不一致', 409);
     machines.requireUnlocked(remoteVmId);
     if (vm.haRetirement) throw new AppError('故障副本已退出接管', 409);
+    replicaWriteAuthorized(vm);
     const status = machines.state(remoteVmId);
     if (status !== 'stopped' && status !== 'starting' && status !== 'running')
       throw new AppError(`故障副本当前为 ${status}，需要人工复核`, 409);
@@ -380,7 +382,14 @@ export function createHostImportReceiver(
      * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
      * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
      */
-    inspectReplicaActivation: async (input) => inspectReplica(input),
+    inspectReplicaActivation: async (input) => machines.locked(input.remoteVmId, async () => {
+      input.signal?.throwIfAborted();
+      const current = inspectReplica(input);
+      if (current.status === 'stopped')
+        await verifyReplicaDisk(machines.get(input.remoteVmId), machines, input.signal);
+      input.signal?.throwIfAborted();
+      return inspectReplica(input);
+    }),
     /**
      * 入口 / Entry: createHostImportReceiver.retireReplica.
      * 功能：在建立同伴实例包接收入口中，结束、撤销或清理本次拥有的领域资源；本入口产生 `{ id: input.remoteVmId, retired: true }` 供上层消费（`host-import-receiver.ts`）。
@@ -413,7 +422,7 @@ export function createHostImportReceiver(
     activateReplica: async (input) => {
       const current = inspectReplica(input);
       if (current.status === 'stopped')
-        await machines.startHaReplica(input.remoteVmId, replicaIdentity(input));
+        await machines.startHaReplica(input.remoteVmId, replicaIdentity(input), input.signal);
       const status = machines.state(input.remoteVmId);
       if (status !== 'starting' && status !== 'running')
         throw new AppError(`故障副本启动未保持运行状态：${status}`, 502);

@@ -25,6 +25,7 @@ type Bridge = {
   abort: AbortController;
   sockets: Set<Socket>;
   opening: Promise<void>;
+  releasePorts?: () => void;
   disposing?: Promise<void>;
 };
 
@@ -105,7 +106,7 @@ export class ProjectNetworkBridges {
    */
   private readonly changed = () => {
     for (const [key, bridge] of this.bridges)
-      if (!this.isRunning(bridge.vmId)) void this.stopKey(key);
+      if (!this.isRunning(bridge.vmId)) void this.stopKey(key).catch(() => {});
   };
   /**
    * 入口 / Entry: ProjectNetworkBridges.locked.
@@ -121,7 +122,7 @@ export class ProjectNetworkBridges {
    */
   private readonly locked = (id: string) => {
     for (const [key, bridge] of this.bridges)
-      if (bridge.vmId === id) void this.stopKey(key);
+      if (bridge.vmId === id) void this.stopKey(key).catch(() => {});
   };
 
   /**
@@ -166,6 +167,8 @@ export class ProjectNetworkBridges {
     if (this.closed || !this.isRunning(id)) throw new AppError('实例或项目桥接已关闭', 409);
     const prior = this.bridges.get(key);
     if (prior) {
+      if (prior.abort.signal.aborted)
+        throw new AppError('原项目桥接清理尚未确认，请先重试停止', 503);
       if (prior.guestPort !== guestPort || prior.hostPort !== hostPort)
         throw new AppError('请先关闭已有项目桥接，再修改端口', 409);
       await prior.opening;
@@ -196,21 +199,19 @@ export class ProjectNetworkBridges {
      * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (inline).
      * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
      * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-     * 副作用 / Effects: `this.machines.exec`; `bridge.abort.signal.throwIfAborted`; `this.bridges.delete`; `bridge.abort.abort`; 更新 / updates `reserved`.
+     * 副作用 / Effects: `this.machines.exec`; `bridge.abort.signal.throwIfAborted`; `this.dispose`; 更新 / updates `bridge.releasePorts`.
      * 拒绝 / Refusals: 条件 / conditions `result.code !== 0`; `this.closed || !this.isRunning(id) || this.bridges.get(key) !== bridge`; 异常 / errors `new AppError(result.stderr || '项目命名空间或 Python 桥接未就绪', 409)`; `new AppError('实例或项目桥接已关闭', 409)`.
      * 收尾：退出 try 区域时始终执行 `signal?.removeEventListener('abort', abort);`；这些步骤也适用于异常退出。
      * Finalization: Leaving the try region always executes `signal?.removeEventListener('abort', abort);`; these steps also apply to exceptional exits.
-     * 失败处理：catch 分支执行 `if (this.bridges.get(key) === bridge) this.bridges.delete(key);`; `if (reserved) await this.dispose(key, bridge); else bridge.abort.abort();`，是否吞掉错误或重新拒绝由这些语句决定。
-     * Failure handling: Catch paths execute `if (this.bridges.get(key) === bridge) this.bridges.delete(key);`; `if (reserved) await this.dispose(key, bridge); else bridge.abort.abort();`; these statements determine whether a failure is absorbed or rejected again.
+     * 失败处理：等待原桥接清理；未确认时保留桥接及端口回执供停止重试。
+     * Failure handling: Await original bridge cleanup; retain the bridge and reservation receipt when cleanup remains unconfirmed.
      */
     bridge.opening = (async () => {
-      let reserved = false;
       try {
         signal?.throwIfAborted();
         this.machines.requireUnlocked(id);
         await this.validate?.(id, project, bridge.abort.signal);
-        this.machines.reserveHostPorts(this.owner + ':' + key, [hostPort]);
-        reserved = true;
+        bridge.releasePorts = this.machines.reserveHostPorts(this.owner + ':' + key, [hostPort]);
         const result = await this.machines.exec(id,
           projectNetworkCommand(project, 'python3 -I -S -c "import socket,threading"'),
           10000, bridge.abort.signal);
@@ -247,12 +248,10 @@ export class ProjectNetworkBridges {
           // An aborted listen can emit close without emitting error.
           server.once('close', () => reject(new AppError('项目桥接已关闭', 409)));
         });
-        server.on('error', () => void this.stopKey(key));
+        server.on('error', () => void this.stopKey(key).catch(() => {}));
         bridge.abort.signal.throwIfAborted();
       } catch (error) {
-        if (this.bridges.get(key) === bridge) this.bridges.delete(key);
-        if (reserved) await this.dispose(key, bridge);
-        else bridge.abort.abort();
+        await this.dispose(key, bridge);
         throw error;
       } finally { signal?.removeEventListener('abort', abort); }
     })();
@@ -385,8 +384,8 @@ export class ProjectNetworkBridges {
    * 入口 / Entry: ProjectNetworkBridges.dispose.
    * 功能：在为私有项目网络建立本机桥接中，结束、撤销或清理本次拥有的领域资源；本入口产生 `bridge.disposing` 供上层消费（`ProjectNetworkBridges`）。
    * Purpose: Ends, revokes or cleans resources owned by this domain action in `ProjectNetworkBridges`; this entry produces `bridge.disposing` for its caller. Module context: Creates local bridges for private project networks, owning their ports, connections and original shutdown.
-   * 处理：通过 `socket.destroy`, `Promise.finally` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `socket.destroy`, `Promise.finally`; the branches below determine continuation, return or refusal.
+   * 处理：关闭监听和连接后核销准确端口预约；只有全部成功才移除桥接，失败允许重试。
+   * Processing: Closes the listener/connections before retiring the exact reservation; removes the bridge only after all cleanup succeeds and permits retries on failure.
    * 分支 / Branches: `bridge.disposing`.
    * 输入 / Inputs: key: string; bridge: Bridge
    * 输出 / Returns: `bridge.disposing`.
@@ -396,10 +395,21 @@ export class ProjectNetworkBridges {
   private dispose(key: string, bridge: Bridge) {
     if (bridge.disposing) return bridge.disposing;
     for (const socket of bridge.sockets) socket.destroy();
-    bridge.disposing = new Promise<void>((resolve) => {
-      bridge.server.close(() => resolve());
+    bridge.disposing = new Promise<void>((resolve, reject) => {
+      bridge.server.close((error?: NodeJS.ErrnoException) => {
+        if (error && error.code !== 'ERR_SERVER_NOT_RUNNING') reject(error);
+        else resolve();
+      });
       bridge.abort.abort();
-    }).finally(() => this.machines.reserveHostPorts(this.owner + ':' + key, []));
+    }).then(() => {
+      // The captured receipt only retires this reservation, even after plugin revocation.
+      bridge.releasePorts?.();
+      if (this.bridges.get(key) === bridge) this.bridges.delete(key);
+    }).catch(error => {
+      // Keep the bridge and receipt until every owned resource is confirmed closed.
+      bridge.disposing = undefined;
+      throw error;
+    });
     return bridge.disposing;
   }
 
@@ -407,12 +417,12 @@ export class ProjectNetworkBridges {
    * 入口 / Entry: ProjectNetworkBridges.stopKey.
    * 功能：在为私有项目网络建立本机桥接中，结束、撤销或清理本次拥有的领域资源；本入口产生 `pending` / `Promise.resolve()` 供上层消费（`ProjectNetworkBridges`）。
    * Purpose: Ends, revokes or cleans resources owned by this domain action in `ProjectNetworkBridges`; this entry produces `pending` / `Promise.resolve()` for its caller. Module context: Creates local bridges for private project networks, owning their ports, connections and original shutdown.
-   * 处理：通过 `this.stopping.get`, `this.bridges.get`, `Promise.resolve`, `this.bridges.delete` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.stopping.get`, `this.bridges.get`, `Promise.resolve`, `this.bridges.delete`; the branches below determine continuation, return or refusal.
+   * 处理：合并同一桥接的在途停止，保留原桥接直到 dispose 确认清理。
+   * Processing: Shares the in-flight stop for the same bridge and retains its record until dispose confirms cleanup.
    * 分支 / Branches: `pending`; `!bridge`.
    * 输入 / Inputs: key: string
    * 输出 / Returns: Promise<void>；结果来自 / values from `pending`; `Promise.resolve()`; `stopping`.
-   * 副作用 / Effects: `this.stopping.get`; `this.bridges.delete`; `bridge.abort.abort`; `socket.destroy`; `this.stopping.set`.
+   * 副作用 / Effects: `this.stopping.get`; `bridge.abort.abort`; `socket.destroy`; `this.stopping.set`.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   private stopKey(key: string): Promise<void> {
@@ -420,7 +430,6 @@ export class ProjectNetworkBridges {
     if (pending) return pending;
     const bridge = this.bridges.get(key);
     if (!bridge) return Promise.resolve();
-    this.bridges.delete(key);
     bridge.abort.abort();
     for (const socket of bridge.sockets) socket.destroy();
     const stopping = bridge.opening.catch(() => {}).then(() => this.dispose(key, bridge))

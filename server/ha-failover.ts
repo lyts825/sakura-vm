@@ -82,7 +82,7 @@ export async function checkHaFailover(machines: Machines, peers: HostPeersV1,
   if (latest && peer) {
     try {
       signal?.throwIfAborted();
-      const receipt = await peers.importStatus(peer.id, latest.transferId);
+      const receipt = await peers.importStatus(peer.id, latest.transferId, false, signal);
       signal?.throwIfAborted();
       receiptVerified = !!receipt && !!latest.remoteVmId && !!latest.sha256 &&
         receipt.id === latest.remoteVmId &&
@@ -107,7 +107,7 @@ export async function checkHaFailover(machines: Machines, peers: HostPeersV1,
       const inspected = await peers.checkReplicaActivation(peer.id, {
         transferId: latest.transferId, remoteVmId: latest.remoteVmId,
         sha256: latest.sha256, sourceVmId: id, snapshotId: latest.snapshotId,
-      });
+      }, signal);
       signal?.throwIfAborted();
       standbyStatus = inspected.status;
       if (standbyStatus !== 'stopped')

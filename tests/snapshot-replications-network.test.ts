@@ -23,6 +23,7 @@ const { Machines } = await import('../server/machines.ts');
 const { Bundles } = await import('../server/bundles.ts');
 const { HostPeers } = await import('../server/host-peers.ts');
 const { SnapshotReplications } = await import('../server/snapshot-replications.ts');
+const { createHostImportReceiver } = await import('../server/host-import-receiver.ts');
 const { createSchema, vmDir } = await import('../server/model.ts');
 const { createSshKey, seedIso } = await import('../server/seed.ts');
 after(() => rm(root, { recursive: true, force: true }));
@@ -129,43 +130,9 @@ test('pinned TLS replicates selected historical snapshot with verified receipt a
   const local = new HostPeers(status, join(root, 'local-peers.json'), 'Local', undefined, undefined, undefined, peer => peerHandlers.get(peer) || {});
   await local.init(false);
   const targetBundles = new Bundles(destination);
-  peerHandlers.set(target, { ...peerHandlers.get(target), importReceiver: {
-    /**
-     * 中文功能：读取或解析本组夹具的可观察状态，供业务调用或后续断言使用。
-     * English: Read or resolve observable fixture state for business calls or subsequent assertions.
-     * 输入 / Inputs: { requesterId, transferId }。
-     * 结果：返回分支计算值（`found ? { id: found.id, name: found.migrationOrigin!.targetName, sha256: found.m…`），以 Promise 交付。
-     * Result: Return the branch-computed value (`found ? { id: found.id, name: found.migrationOrigin!.targetName, sha256: found.m…`) through a Promise.
-     * 验证场景 / Scenario: pinned TLS replicates selected historical snapshot with verified receipt and idempotent retry
-     * 协作入口 / Collaborators: `[...destination.records.values()].find`, `destination.records.values`.
-     */
-    status: async ({ requesterId, transferId }) => {
-      const found = [...destination.records.values()].find((vm) =>
-        vm.migrationOrigin?.sourceHostId === requesterId &&
-        vm.migrationOrigin.transferId === transferId);
-      return found ? { id: found.id, name: found.migrationOrigin!.targetName,
-        sha256: found.migrationOrigin!.diskSha256,
-        sourceVmId: found.migrationOrigin!.sourceVmId,
-        snapshotId: found.migrationOrigin!.snapshotId } : null;
-    },
-    /**
-     * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。
-     * English: Compute or supply the controlled result required by this suite for subsequent execution or assertions.
-     * 输入 / Inputs: { requesterId, transferId, name, so…。
-     * 结果：返回受控对象，公开字段包括 `id, name, sha256, sourceVmId, snapshotId`；各分支以实际返回对象为准。
-     * Result: Return a controlled object exposing fields such as `id, name, sha256, sourceVmId, snapshotId`; the actual branch determines its shape.
-     * 验证场景 / Scenario: pinned TLS replicates selected historical snapshot with verified receipt and idempotent retry
-     * 协作入口 / Collaborators: `targetBundles.import`.
-     */
-    receive: async ({ requesterId, transferId, name, sourceVmId, snapshotId,
-      source: body, signal }) => {
-      const imported = await targetBundles.import(name, body, signal, undefined,
-        { sourceHostId: requesterId, transferId, targetName: name,
-          sourceVmId, snapshotId });
-      return { id: imported.id, name, sha256: imported.migrationOrigin?.diskSha256,
-        sourceVmId, snapshotId };
-    },
-  } });
+  peerHandlers.set(target, { ...peerHandlers.get(target), importReceiver:
+    createHostImportReceiver(destination, { bundles: () => targetBundles,
+      requireSessionUnlocked() {}, migrationBlocked: () => false }) });
   try {
     const issue = await target.configure({ operation: 'create-code' });
     assert.ok('pairing' in issue && issue.pairing);
@@ -272,6 +239,9 @@ test('a mismatched remote checksum remains under review across retries', async (
      */
     snapshotIdentity: async () => ({ key: 'identity', seed: Buffer.from('seed') }),
   } as unknown as InstanceType<typeof Machines>;
+  const remoteFile = join(root, 'mismatch-disk-' + randomUUID());
+  await writeFile(remoteFile, Buffer.from('different target content'));
+  const remoteSha = createHash('sha256').update(await readFile(remoteFile)).digest('hex');
   let receipt: { id: string; name: string; sha256: string;
     sourceVmId: string; snapshotId: string } | null = null;
   const peers = {
@@ -311,7 +281,11 @@ test('a mismatched remote checksum remains under review across retries', async (
      * Result: Return the branch-computed value (`receipt`) through a Promise.
      * 验证场景 / Scenario: a mismatched remote checksum remains under review across retries
      */
-    importStatus: async () => receipt,
+    importStatus: async (_peer: string, _transfer: string, verifyDisk = false) => {
+      if (!receipt || !verifyDisk) return receipt;
+      assert.equal(createHash('sha256').update(await readFile(remoteFile)).digest('hex'), receipt.sha256);
+      return { ...receipt, diskVerified: true as const };
+    },
     /**
      * 中文功能：读取或解析本组夹具的可观察状态，供业务调用或后续断言使用。
      * English: Read or resolve observable fixture state for business calls or subsequent assertions.
@@ -342,7 +316,7 @@ test('a mismatched remote checksum remains under review across retries', async (
        * 协作入口 / Collaborators: `done`.
        */
       write(_chunk, _encoding, done) { done(); } }), signal);
-      receipt = { id: remoteVmId, name, sha256: 'b'.repeat(64),
+      receipt = { id: remoteVmId, name, sha256: remoteSha,
         sourceVmId: id, snapshotId };
       return receipt;
     },

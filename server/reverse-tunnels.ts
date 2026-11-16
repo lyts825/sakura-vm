@@ -142,7 +142,7 @@ export type ReverseTunnelOptions = {
 type Capture = { vmId: string; projectId: string; project: Project; version: string;
   live: NonNullable<ReturnType<Machines['live']['get']>>; preparation: Preparation; lease: Lease; signal: AbortSignal };
 type Tunnel = { session: Session; instance: unknown; capture: Capture; server: Server;
-  sockets: Set<Socket>; channels: Set<Duplex>; timer?: ReturnType<typeof setTimeout>; revoked: boolean };
+  sockets: Set<Socket>; channels: Set<Duplex>; timer?: ReturnType<typeof setTimeout>; revoked: boolean; releasePorts?: () => void };
 type Opening = { vmId: string; instance: unknown; abort: AbortController; pending: Promise<unknown> };
 const probeCommand = '/usr/bin/python3 -I -S -c "import sys; sys.exit(0 if sys.version_info >= (3,9) else 1)"';
 /**
@@ -623,6 +623,7 @@ export class ReverseTunnels {
         if (row.phase !== 'running' || Date.now() >= Date.parse(row.expiresAt)) {
           await this.stopKey(key); return { ready: true, executed: false, reason: '原临时隧道已确认停止。', ...this.status(id) };
         }
+        if (this.tunnels.get(key)?.revoked) throw cleanup([changed()]);
         if (!this.tunnels.has(key)) await this.restore(row, live, active);
         else await this.prove(row, live, active);
         return { ready: true, executed: false, reason: '原项目 UID broker 与回环入口已核对。', ...this.status(id) };
@@ -835,27 +836,32 @@ export class ReverseTunnels {
    * 输出 / Returns: `tunnel`.
    * 副作用 / Effects: `createServer`; `server.address`; `this.update`; `this.tunnels.set`; `this.pendingCaptures.delete`; 更新 / updates `reserved`, `row`.
    * 拒绝 / Refusals: 条件 / conditions `!address || typeof address === 'string'`; 异常 / errors `changed()`; `error`.
-   * 失败处理：catch 分支执行 `await new Promise<void>(resolve => server.close(() => resolve()));`; `if (reserved) this.machines.reserveHostPorts(this.owner(row), []);`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `await new Promise<void>(resolve => server.close(() => resolve()));`; `if (reserved) this.machines.reserveHostPorts(this.owner(row), []);`; these statements determine whether a failure is absorbed or rejected again.
+   * 失败处理：关闭原监听并释放原预约回执；若清理失败，保留 Tunnel 和 capture 供停止重试。
+   * Failure handling: Close the original listener and release its reservation receipt; retain the Tunnel and capture for stop retries when cleanup fails.
    */
   private async listen(row: Session, capture: Capture, signal: AbortSignal, restore: boolean) {
-    const key = keyOf(row), server = createServer({ allowHalfOpen: true }, socket => void this.bridge(key, server, socket)); let reserved = false;
+    const key = keyOf(row), server = createServer({ allowHalfOpen: true }, socket => void this.bridge(key, server, socket));
+    const tunnel: Tunnel = { session: row, instance: capture.live, capture, server,
+      sockets: new Set(), channels: new Set(), revoked: true };
     try {
       signal.throwIfAborted(); this.machines.requireUnlocked(row.vmId);
-      if (restore) { this.machines.reserveHostPorts(this.owner(row), [row.localPort]); reserved = true; }
+      if (restore) tunnel.releasePorts = this.machines.reserveHostPorts(this.owner(row), [row.localPort]);
       await new Promise<void>((resolve, reject) => { server.once('error', reject);
         server.once('close', () => reject(new AppError('临时隧道监听已取消', 409)));
         server.listen({ port: restore ? row.localPort : 0, host: '127.0.0.1' }, resolve); });
       signal.throwIfAborted(); await this.assertCapture(capture);
       const address = server.address(); if (!address || typeof address === 'string') throw changed();
-      if (!restore) { this.machines.reserveHostPorts(this.owner(row), [address.port]); reserved = true;
+      if (!restore) { tunnel.releasePorts = this.machines.reserveHostPorts(this.owner(row), [address.port]);
         row = await this.update(row, value => { value.localPort = address.port; }); }
-      const tunnel: Tunnel = { session: row, instance: capture.live, capture, server, sockets: new Set(), channels: new Set(), revoked: false };
+      tunnel.session = row; tunnel.revoked = false;
       this.tunnels.set(key, tunnel);
       if (this.pendingCaptures.get(key) === capture) this.pendingCaptures.delete(key);
       server.on('error', () => this.automatic(key)); return tunnel;
-    } catch (error) { await new Promise<void>(resolve => server.close(() => resolve()));
-      if (reserved) this.machines.reserveHostPorts(this.owner(row), []); throw error; }
+    } catch (error) {
+      try { await this.revoke(tunnel); }
+      catch (failed) { this.tunnels.set(key, tunnel); throw cleanup([error, failed]); }
+      throw error;
+    }
   }
   /**
    * 入口 / Entry: ReverseTunnels.restore.
@@ -893,7 +899,7 @@ export class ReverseTunnels {
       try { if (capture.version !== row.configSha256) throw changed(); await this.prove(row, live, capture.signal);
         await this.listen(row, capture, capture.signal, true); retained = true; this.schedule(row); }
       catch (error) { failure = error; throw error; }
-      finally { if (!retained) await this.release(capture, failure); }
+      finally { if (!retained && this.tunnels.get(key)?.capture !== capture) await this.release(capture, failure); }
     })(); opening.pending = pending;
     try { await pending; } finally { if (this.opening.get(key) === opening) this.opening.delete(key); }
   }
@@ -948,8 +954,8 @@ export class ReverseTunnels {
    * 入口 / Entry: ReverseTunnels.revoke.
    * 功能：在管理临时隧道会话与停止中，执行此领域的具体处理步骤并返回其结果；处理结果记录到 `tunnel.revoked`（`ReverseTunnels`）。
    * Purpose: Executes the domain-specific processing steps and returns their outcome in `ReverseTunnels`; the outcome is recorded in `tunnel.revoked`. Module context: Owns temporary tunnel sessions/stops, retaining legacy tickets instead of adopting unknown processes with incomplete ownership.
-   * 处理：通过 `clearTimeout`, `socket.destroy`, `channel.destroy`, `this.machines.reserveHostPorts` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `clearTimeout`, `socket.destroy`, `channel.destroy`, `this.machines.reserveHostPorts`; the branches below determine continuation, return or refusal.
+   * 处理：关闭原监听与连接后释放其端口预约回执；失败时保留回执以便重试。
+   * Processing: Close the original listener and connections before releasing their port reservation receipt; retain the receipt on failure for retry.
    * 分支 / Branches: `tunnel.timer`.
    * 输入 / Inputs: tunnel: Tunnel
    * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
@@ -959,7 +965,11 @@ export class ReverseTunnels {
   private async revoke(tunnel: Tunnel) {
     tunnel.revoked = true; if (tunnel.timer) clearTimeout(tunnel.timer);
     for (const socket of tunnel.sockets) socket.destroy(); for (const channel of tunnel.channels) channel.destroy();
-    await new Promise<void>(resolve => tunnel.server.close(() => resolve())); this.machines.reserveHostPorts(this.owner(tunnel.session), []);
+    await new Promise<void>((resolve, reject) => tunnel.server.close((error?: NodeJS.ErrnoException) => {
+      if (error && error.code !== 'ERR_SERVER_NOT_RUNNING') reject(error);
+      else resolve();
+    }));
+    tunnel.releasePorts?.(); tunnel.releasePorts = undefined;
   }
   /**
    * 入口 / Entry: ReverseTunnels.stopRecord.

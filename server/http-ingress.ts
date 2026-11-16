@@ -221,6 +221,7 @@ function allowedClient(req: IncomingMessage, policy: IngressClientAuth | null) {
 export class HttpIngress {
   private entries: IngressEntry[] = [];
   private listeners = new Map<number, Server>();
+  private releasePorts?: () => void;
   private sockets = new Map<number, Set<Duplex>>();
   private probes = new Set<ClientRequest>();
   private listenerErrors: Record<string, string> = {};
@@ -286,7 +287,7 @@ export class HttpIngress {
           this.entries.filter((entry) => entry.listenPort === port).map((entry) => entry.protocol),
         );
         if (protocols.size !== 1) throw new AppError('同一端口不能混用 HTTP 与 HTTPS', 409);
-        this.machines.reserveHostPorts(OWNER, [...this.listeners.keys(), port]);
+        this.releasePorts = this.machines.reserveHostPorts(OWNER, [...this.listeners.keys(), port]);
         if (protocols.has('https')) {
           if (!this.certificates) throw new AppError('HTTPS 证书服务未启用', 503);
           await this.certificates.ensure(
@@ -295,7 +296,7 @@ export class HttpIngress {
         }
         this.listeners.set(port, await this.listen(port, [...protocols][0], this.entries));
       } catch (error) {
-        this.machines.reserveHostPorts(OWNER, this.listeners.keys());
+        this.releasePorts = this.machines.reserveHostPorts(OWNER, this.listeners.keys());
         this.listenerErrors[String(port)] = (error as Error).message;
       }
     }
@@ -439,7 +440,7 @@ export class HttpIngress {
     const oldPorts = [...this.listeners.keys()];
     const nextPorts = [...new Set(next.map((entry) => entry.listenPort))];
     const added = new Map<number, Server>();
-    this.machines.reserveHostPorts(OWNER, nextPorts);
+    this.releasePorts = this.machines.reserveHostPorts(OWNER, nextPorts);
     try {
       if (next.some((entry) => entry.protocol === 'https' && entry.domainAlias))
         await this.certificates!.ensure(true);
@@ -458,7 +459,7 @@ export class HttpIngress {
         if (this.entries.some((entry) => entry.listenPort === port && entry.protocol === 'https'))
           (server as HttpsServer).setSecureContext(this.secureOptions(port, this.entries));
       for (const [port, server] of added) await this.closeListener(port, server);
-      this.machines.reserveHostPorts(OWNER, oldPorts);
+      this.releasePorts = this.machines.reserveHostPorts(OWNER, oldPorts);
       throw error;
     }
     this.entries = next;
@@ -924,10 +925,10 @@ export class HttpIngress {
     this.closed = true;
     for (const probe of this.probes) probe.destroy();
     await this.timer?.close();
-    const hadListeners = this.listeners.size > 0;
     await Promise.all([...this.listeners].map(([port, server]) => this.closeListener(port, server)));
     this.listeners.clear();
-    if (hadListeners) this.machines.reserveHostPorts(OWNER, []);
+    this.releasePorts?.();
+    this.releasePorts = undefined;
     this.unsubscribe?.();
     await this.networking.close();
   }

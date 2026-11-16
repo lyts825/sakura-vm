@@ -123,6 +123,7 @@ export type VMRecord = VMConfig & {
     diskSha256?: string;
   };
   haPromotion?: HaPromotion;
+  haReplicaActivation?: z.infer<typeof haReplicaActivationSchema>;
   haRetirement?: HaRetirement;
   haWitnessEnrollment?: HaWitnessEnrollment;
   liveMigrationFence?: LiveMigrationFence;
@@ -172,6 +173,9 @@ export const haRetirementSchema = z
   })
   .strict();
 export type HaRetirement = z.infer<typeof haRetirementSchema>;
+export const haReplicaActivationSchema = haRetirementSchema.omit({ retiredAt: true }).extend({
+  remoteVmId: z.uuid(), writeAuthorizedAt: z.iso.datetime(),
+}).strict();
 export const liveMigrationCompletionSchema = z.object({
   version: z.literal(1),
   sourceVmId: z.uuid(), sourceHostId: z.uuid(), sourceProcessId: z.uuid(),

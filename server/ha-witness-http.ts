@@ -12,7 +12,7 @@ const { httpsRequest } = networkFor('core:ha-witness-http');
 
 type HttpsOptions = {
   bearer?: string; basic?: { username: string; password: string };
-  fingerprint?: string; ca?: Buffer; timeoutMs?: number; maxResponseBytes?: number;
+  fingerprint?: string; ca?: Buffer; timeoutMs?: number; maxResponseBytes?: number; signal?: AbortSignal;
 };
 
 /** Keep the authenticated HTTP status available without forwarding upstream bodies. */
@@ -68,7 +68,9 @@ export function haHttpsRequest(urlText: string, method: 'GET' | 'POST',
      * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
      */
     const request = httpsRequest(url, {
-      method, agent: false, signal: AbortSignal.timeout(options.timeoutMs || 10_000),
+      method, agent: false, signal: options.signal
+        ? AbortSignal.any([options.signal, AbortSignal.timeout(options.timeoutMs || 10_000)])
+        : AbortSignal.timeout(options.timeoutMs || 10_000),
       rejectUnauthorized: !options.fingerprint,
       ...(options.ca ? { ca: options.ca } : {}),
       headers: {

@@ -12331,7 +12331,7 @@ export interface HostPeersV1 {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "checkReplicaActivation": (peerId: string, input: unknown) => Promise<{
+  "checkReplicaActivation": (peerId: string, input: unknown, signal?: AbortSignal) => Promise<{
     ready: true;
     id: string;
     status: "error" | "running" | "stopped" | "starting" | "paused" | "stopping";
@@ -12345,7 +12345,7 @@ export interface HostPeersV1 {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "activateReplica": (peerId: string, input: unknown) => Promise<{
+  "activateReplica": (peerId: string, input: unknown, signal?: AbortSignal) => Promise<{
     id: string;
     status: "error" | "running" | "stopped" | "starting" | "paused" | "stopping";
 }>;
@@ -13189,7 +13189,7 @@ export interface SnapshotReplicationsV1 {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "preview": (id: string, input: unknown) => Promise<{
+  "preview": (id: string, input: unknown, signal?: AbortSignal) => Promise<{
     ready: boolean;
     executed: boolean;
     reason: string;

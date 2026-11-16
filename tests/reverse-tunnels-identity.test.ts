@@ -98,7 +98,10 @@ async function fixture(t: Parameters<typeof reverseTunnelIdentityOptions>[0], mo
      * Result: No explicit result value; callers observe completion, state changes or an exception.
      * 协作入口 / Collaborators: `reservations.set`.
      */
-    reserveHostPorts(owner: string, ports: number[]) { reservations.set(owner, ports); },
+    reserveHostPorts(owner: string, ports: number[]) {
+      reservations.set(owner, ports);
+      return () => { if (reservations.get(owner) === ports) reservations.delete(owner); };
+    },
     /**
      * 中文功能：完成本组用例中的受控步骤；效果通过调用记录、状态或断言观察。
      * English: Perform a controlled step in this suite; its effects are observed through call records, state or assertions.

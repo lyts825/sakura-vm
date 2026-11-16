@@ -32,7 +32,7 @@ type Observation = { sourceVmId: string; phase: StateEntry['phase'];
   activeVmId: string; targetStatus?: string; retiredVmId?: string };
 export type HaWitnessMaintenanceOptions = {
   mode: 'migrate' | 'reconfigure' | 'recover'; backupFile: string; output: string;
-  recoveryStateFile?: string;
+  recoveryStateFile?: string; signal?: AbortSignal;
 };
 
 /**
@@ -86,7 +86,7 @@ function configurationIdentity(vm: ConfigVm) {
  * 拒绝 / Refusals: 条件 / conditions `(entry.phase === 'fenced' || entry.phase === 'promoted') && powerState !== 'Off'`; `peer?.version !== 1 || peer.id !== vm.targetHostId`; `typeof traffic?.activeVmId !== 'string' || !allowedTraffic.includes(traffic.activeVmId)`; 异常 / errors `new AppError('来源宿主不再确认关闭，不能迁移隔离或接管记录', 409)`; `new AppError('目标主机身份不一致，不能迁移见证状态', 409)`.
  */
 async function inspect(vm: ConfigVm, entry: StateEntry,
-  configurationChanged: boolean): Promise<Observation> {
+  configurationChanged: boolean, signal?: AbortSignal): Promise<Observation> {
   const ca = vm.redfish.caFile ? await readFile(vm.redfish.caFile) : undefined;
   const powerState = redfishPowerState(await haHttpsRequest(
     new URL(vm.redfish.systemPath, vm.redfish.baseUrl).toString(), 'GET', undefined,
@@ -117,8 +117,8 @@ async function inspect(vm: ConfigVm, entry: StateEntry,
     const replica = await haHttpsRequest(new URL('/peer/replica-activate-check',
       vm.target.baseUrl).toString(), 'POST', { transferId: plan.transferId,
       remoteVmId: plan.remoteVmId, sha256: plan.sha256,
-      sourceVmId: plan.sourceVmId, snapshotId: plan.snapshotId },
-    { bearer: vm.target.token, fingerprint: vm.target.fingerprint }) as {
+      sourceVmId: plan.sourceVmId, snapshotId: plan.snapshotId, verifyDisk: true },
+    { bearer: vm.target.token, fingerprint: vm.target.fingerprint, timeoutMs: 600_000, signal }) as {
       ready?: unknown; id?: unknown; status?: unknown };
     if (replica?.ready !== true || replica.id !== plan.remoteVmId ||
         !['stopped', 'starting', 'running'].includes(String(replica.status)) ||
@@ -253,14 +253,14 @@ export async function maintainHaWitnessState(currentRaw: unknown, nextRaw: unkno
             error: '状态已从备份恢复；须核对全部历史副本并确认数据后退出恢复封锁' };
           continue;
         }
-        observations.push(await inspect(vm, entry, changed));
+        observations.push(await inspect(vm, entry, changed, options.signal));
         if (!replacement) continue;
         if (changed) {
           // Keep the old retirement acknowledgement for lost-response retries.
           // Its full plan remains in the immutable backup and maintenance receipt.
           entries[vm.sourceVmId] = { phase: 'source', plan: null, lastHeartbeatAt: 0,
             ...(entry.retiredRemoteVmId ? { retiredRemoteVmId: entry.retiredRemoteVmId } : {}) };
-          observations.push(await inspect(replacement, entries[vm.sourceVmId], true));
+          observations.push(await inspect(replacement, entries[vm.sourceVmId], true, options.signal));
         } else entries[vm.sourceVmId] = { ...entry };
       }
       for (const vm of next.vms) {
@@ -268,7 +268,7 @@ export async function maintainHaWitnessState(currentRaw: unknown, nextRaw: unkno
         if (options.mode !== 'reconfigure')
           throw new AppError('版本迁移不能增加实例登记', 409);
         entries[vm.sourceVmId] = { phase: 'source', plan: null, lastHeartbeatAt: 0 };
-        observations.push(await inspect(vm, entries[vm.sourceVmId], true));
+        observations.push(await inspect(vm, entries[vm.sourceVmId], true, options.signal));
       }
       const [cert, key] = await Promise.all([
         readFile(next.listen.certFile), readFile(next.listen.keyFile),

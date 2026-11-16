@@ -355,6 +355,8 @@ export function vmAccess(
        */
       value: (...args: any[]) => {
         const id = typeof args[0] === 'string' ? args[0] : undefined;
+        // Host port cleanup uses the exact release receipt returned at admission.
+        // A caller-supplied owner must not become a general cleanup capability.
         if (cleaning() && !queries.has(name) && name !== 'locked') {
           if (!native.has(name) || !id || !tickets.has(id) || tickets.get(id) !== machines.live.get(id))
             throw new AppError('清理调用不属于原客户机资源回执', 403, 'PLUGIN_CLEANUP_RECEIPT');

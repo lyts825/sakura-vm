@@ -55,6 +55,7 @@ class Guest extends EventEmitter {
    */
   reserveHostPorts(owner: string, ports: number[]) {
     if (ports.length) this.reservations.set(owner, ports); else this.reservations.delete(owner);
+    return () => { if (this.reservations.get(owner) === ports) this.reservations.delete(owner); };
   }
   /**
    * 中文功能：提供本组用例使用的执行、请求或启动入口，按受控状态生成结果、事件或失败。

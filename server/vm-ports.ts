@@ -839,14 +839,14 @@ export interface VmHardwarePort {
   setMemoryTarget(id: string, memoryMiB: number): Promise<VMView>;
   /**
    * 签名 / Signature: VmHardwarePort.reserveHostPorts.
-   * 功能：为声明虚拟机目录、锁、执行和文件等领域端口声明 reserveHostPorts 的输入与结果契约，所属容器为 VmHardwarePort。
-   * Purpose: Declares the input/result contract for reserveHostPorts in VmHardwarePort. Module responsibility: Declares VM catalogue, lock, execution and file ports, limiting domain dependence on manager internals.
+   * 功能：保留指定主机端口并返回只释放本次预约的回执；同名预约被替换后，旧回执幂等完成而不删除新预约。
+   * Purpose: Reserves host ports and returns a receipt for only this reservation; replacing it retires the old receipt without releasing the new reservation.
    * 输入 / Inputs: owner: string; ports: Iterable<number>
-   * 输出 / Returns: void.
+   * 输出 / Returns: () => void.
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  reserveHostPorts(owner: string, ports: Iterable<number>): void;
+  reserveHostPorts(owner: string, ports: Iterable<number>): () => void;
 }
 export interface VmMigrationPort {
   /**
@@ -1013,7 +1013,7 @@ export interface VmHaPort {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  startHaReplica(id: string, identity: { sourceHostId: string; transferId: string; sourceVmId: string; snapshotId: string; sha256: string }): Promise<VMView>;
+  startHaReplica(id: string, identity: { sourceHostId: string; transferId: string; sourceVmId: string; snapshotId: string; sha256: string }, signal?: AbortSignal): Promise<VMView>;
 }
 export interface VmEnginePort {
   readonly engine: Pick<Engine, 'run' | 'runStatus' | 'version' | 'aarch64Available' | 'whpxAvailable'>;

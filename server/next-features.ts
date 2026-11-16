@@ -1204,7 +1204,7 @@ export class NextFeatures {
           reason: '请启用快照与实例包插件，并完成主机配对。' };
       return { ...(action === 'run'
         ? await this.snapshotReplications.run(id, merged, signal || new AbortController().signal)
-        : await this.snapshotReplications.preview(id, merged)), adapter };
+        : await this.snapshotReplications.preview(id, merged, signal)), adapter };
     }
     if (spec.id === 'notebook-environment') {
       if (!this.notebookEnvironments)

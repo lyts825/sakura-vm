@@ -139,7 +139,7 @@ function targetInput(plan: HaWitnessReplicaIdentity) {
  * 副作用 / Effects: `ca.set`.
  * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
  */
-export async function createHaWitnessActions(config: HaWitnessServerConfig): Promise<HaWitnessActions> {
+export async function createHaWitnessActions(config: HaWitnessServerConfig, signal?: AbortSignal): Promise<HaWitnessActions> {
   const entries = new Map(config.vms.map((vm) => [vm.sourceVmId, vm]));
   const ca = new Map<string, Buffer>();
   for (const vm of config.vms)
@@ -197,7 +197,8 @@ export async function createHaWitnessActions(config: HaWitnessServerConfig): Pro
     if (identity?.version !== 1 || identity.id !== vm.targetHostId)
       throw new AppError('目标主机身份与见证配置不一致', 409);
     return haHttpsRequest(new URL(path, vm.target.baseUrl).toString(), 'POST', body,
-      { bearer: vm.target.token, fingerprint: vm.target.fingerprint, timeoutMs: 30_000 });
+      { bearer: vm.target.token, fingerprint: vm.target.fingerprint,
+        timeoutMs: path.startsWith('/peer/replica-activate') ? 600_000 : 30_000, signal });
   };
   /**
    * 入口 / Entry: createHaWitnessActions.applicationReady.
@@ -299,7 +300,7 @@ export async function createHaWitnessActions(config: HaWitnessServerConfig): Pro
      */
     targetStatus: async (identity, plan) => {
       const result = await target(entry(identity), '/peer/replica-activate-check',
-        targetInput(plan)) as { ready?: boolean; id?: string; status?: string };
+        { ...targetInput(plan), verifyDisk: true }) as { ready?: boolean; id?: string; status?: string };
       if (result?.ready !== true || result.id !== plan.remoteVmId ||
           !['stopped', 'starting', 'running'].includes(result.status || ''))
         throw new AppError('目标副本预检结果不一致', 409);
@@ -318,7 +319,7 @@ export async function createHaWitnessActions(config: HaWitnessServerConfig): Pro
      */
     activate: async (identity, plan) => {
       const result = await target(entry(identity), '/peer/replica-activate',
-        targetInput(plan)) as { id?: string; status?: string };
+        { ...targetInput(plan), verifyDisk: true }) as { id?: string; status?: string };
       if (result?.id !== plan.remoteVmId ||
           !['starting', 'running'].includes(result.status || ''))
         throw new AppError('目标副本启动结果不一致', 409);
@@ -500,8 +501,9 @@ async function startHaWitnessServerUnlocked(raw: unknown,
   const sourceTokens = new Map<string, string>(config.sourceTokens
     ? Object.entries(config.sourceTokens)
     : [[config.vms[0].sourceHostId, config.sourceToken!]]);
+  const abort = new AbortController();
   const witness = new HaWitness(config.stateFile, witnessVms(config),
-    await createHaWitnessActions(config), now);
+    await createHaWitnessActions(config, abort.signal), now);
   await witness.init();
   /**
    * 入口 / Entry: startHaWitnessServerUnlocked.callback@269.
@@ -575,6 +577,7 @@ async function startHaWitnessServerUnlocked(raw: unknown,
    */
   close: async () => {
     clearInterval(timer);
+    abort.abort(new Error('见证服务正在关闭'));
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await witness.drain();
   } };

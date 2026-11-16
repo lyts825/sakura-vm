@@ -5,11 +5,21 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: HA activation works while the web session is locked and passes the complete replica identity; wrong origins, checksums, retired replicas and non-runnable states never launch.
  */
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { createHostImportReceiver } from '../server/host-import-receiver.ts';
-import { createSchema, type VMRecord, type VMStatus } from '../server/model.ts';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import type { VMRecord, VMStatus } from '../server/model.ts';
+const root = await mkdtemp(join(tmpdir(), 'sakura-host-receiver-'));
+process.env.SAKURA_DATA_DIR = root;
+const { createHostImportReceiver } = await import('../server/host-import-receiver.ts');
+const { createSchema, vmDir } = await import('../server/model.ts');
+after(async () => {
+  assert.equal(dirname(root), tmpdir());
+  await rm(root, { recursive: true, force: true });
+});
 import type { Machines } from '../server/machines.ts';
 import type { Bundles } from '../server/bundles.ts';
 
@@ -21,9 +31,13 @@ import type { Bundles } from '../server/bundles.ts';
  * Result: Return a controlled object exposing fields such as `input, receiver, vm, starts, retirements, setStatus, lockSession, lockIncident, block`; the actual branch determines its shape.
  * 协作入口 / Collaborators: `randomUUID`, `'a'.repeat`, `createSchema.parse`, `new Date().toISOString`.
  */
-function fixture() {
+async function fixture() {
+  const disk = Buffer.alloc(104);
+  disk.writeUInt32BE(0x514649fb); disk.writeUInt32BE(3, 4);
+  disk.writeBigUInt64BE(8n * 1024n ** 3n, 24);
   const input = { requesterId: randomUUID(), transferId: randomUUID(), remoteVmId: randomUUID(),
-    sourceVmId: randomUUID(), snapshotId: randomUUID(), sha256: 'a'.repeat(64) };
+    sourceVmId: randomUUID(), snapshotId: randomUUID(),
+    sha256: createHash('sha256').update(disk).digest('hex') };
   const vm: VMRecord = { ...createSchema.parse({ name: 'standby' }), id: input.remoteVmId,
     createdAt: new Date().toISOString(), snapshots: [], migrationOrigin: {
       sourceHostId: input.requesterId, transferId: input.transferId, targetName: 'standby',
@@ -31,7 +45,12 @@ function fixture() {
   let status: VMStatus = 'stopped', sessionLocked = false, incidentLocked = false,
     blocked = false, enabled = true;
   const starts: unknown[] = [], retirements: unknown[] = [];
-  const machines = { records: new Map([[vm.id, vm]]), /**
+  await mkdir(vmDir(vm.id), { recursive: true });
+  await writeFile(join(vmDir(vm.id), 'disk.qcow2'), disk);
+  const machines = { records: new Map([[vm.id, vm]]),
+    locked: async (_id: string, work: () => Promise<unknown>) => work(),
+    engine: { run: async (_tool: string, args: string[]) => args[0] === 'info'
+      ? JSON.stringify({ format: 'qcow2', 'virtual-size': 8 * 1024 ** 3 }) : '{}' }, /**
    * 中文功能：读取或解析本组夹具的可观察状态，供业务调用或后续断言使用。
    * English: Read or resolve observable fixture state for business calls or subsequent assertions.
    * 输入 / Inputs: 无 / none。
@@ -172,7 +191,7 @@ function fixture() {
  * Design: Advance controlled steps in the source await order, allowing responses, cancellation or state changes to be arranged at asynchronous boundaries.
  */
 test('HA activation works while the web session is locked and passes the complete replica identity', async () => {
-  const f = fixture(); f.lockSession();
+  const f = await fixture(); f.lockSession();
   assert.equal((await f.receiver.inspectReplicaActivation!(f.input)).status, 'stopped');
   assert.equal((await f.receiver.activateReplica!(f.input)).status, 'starting');
   assert.deepEqual(f.starts, [{ id: f.input.remoteVmId, identity: {
@@ -198,17 +217,17 @@ test('HA activation works while the web session is locked and passes the complet
  */
 test('wrong origins, checksums, retired replicas and non-runnable states never launch', async () => {
   for (const key of ['requesterId', 'transferId', 'sourceVmId', 'snapshotId', 'sha256'] as const) {
-    const f = fixture();
+    const f = await fixture();
     await assert.rejects(f.receiver.activateReplica!({ ...f.input,
       [key]: key === 'sha256' ? 'b'.repeat(64) : randomUUID() }), /身份或快照校验值/);
     assert.equal(f.starts.length, 0);
   }
   for (const status of ['paused', 'stopping', 'error'] as const) {
-    const f = fixture(); f.setStatus(status);
+    const f = await fixture(); f.setStatus(status);
     await assert.rejects(f.receiver.activateReplica!(f.input), /需要人工复核/);
     assert.equal(f.starts.length, 0);
   }
-  const retired = fixture();
+  const retired = await fixture();
   retired.vm.haRetirement = { sourceHostId: retired.input.requesterId,
     transferId: retired.input.transferId, sourceVmId: retired.input.sourceVmId,
     snapshotId: retired.input.snapshotId, sha256: retired.input.sha256,
@@ -229,7 +248,7 @@ test('wrong origins, checksums, retired replicas and non-runnable states never l
  */
 test('maintenance, incident locks and missing plugins reject HA starts and retirement', async () => {
   for (const guard of ['block', 'lockIncident', 'disable'] as const) {
-    const f = fixture(); f[guard]();
+    const f = await fixture(); f[guard]();
     await assert.rejects(f.receiver.activateReplica!(f.input));
     await assert.rejects(f.receiver.retireReplica!(f.input));
     assert.equal(f.starts.length, 0); assert.equal(f.retirements.length, 0);
@@ -249,7 +268,7 @@ test('maintenance, incident locks and missing plugins reject HA starts and retir
  * Design: Advance controlled steps in the source await order, allowing responses, cancellation or state changes to be arranged at asynchronous boundaries.
  */
 test('snapshot receipts cannot use ordinary migration activation and retirement preserves identity', async () => {
-  const f = fixture();
+  const f = await fixture();
   const receipt = await f.receiver.status(f.input);
   assert.deepEqual(receipt, { id: f.vm.id, name: 'standby', sha256: f.input.sha256,
     sourceVmId: f.input.sourceVmId, snapshotId: f.input.snapshotId });

@@ -59,7 +59,7 @@ function targetInput(plan: HaWitnessPlan) {
  * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
  * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
  */
-export async function checkHaWitnessDeployment(raw: unknown) {
+export async function checkHaWitnessDeployment(raw: unknown, signal?: AbortSignal) {
   const config: HaWitnessServerConfig = haWitnessServerConfigSchema.parse(raw);
   /**
    * 入口 / Entry: checkHaWitnessDeployment.denyControl.
@@ -165,8 +165,8 @@ export async function checkHaWitnessDeployment(raw: unknown) {
      */
     const replica = plan ? check(async () => {
       const result = await haHttpsRequest(new URL('/peer/replica-activate-check',
-        vm.target.baseUrl).toString(), 'POST', targetInput(plan),
-        { bearer: vm.target.token, fingerprint: vm.target.fingerprint }) as {
+        vm.target.baseUrl).toString(), 'POST', { ...targetInput(plan), verifyDisk: true },
+        { bearer: vm.target.token, fingerprint: vm.target.fingerprint, timeoutMs: 600_000, signal }) as {
         ready?: unknown; id?: unknown; status?: unknown };
       if (result?.ready !== true || result.id !== plan.remoteVmId ||
           !['stopped', 'starting', 'running'].includes(String(result.status)))

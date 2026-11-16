@@ -141,7 +141,8 @@ async function fixture() {
     assert.ok(replica);
     const expected = replica.identity;
     assert.deepEqual(body, { transferId: expected.transferId, remoteVmId: expected.remoteVmId,
-      sourceVmId, snapshotId: expected.snapshotId, sha256: expected.sha256 });
+      sourceVmId, snapshotId: expected.snapshotId, sha256: expected.sha256,
+        ...(url.pathname === '/peer/replica-retire' ? {} : { verifyDisk: true }) });
     if (url.pathname === '/peer/replica-activate-check') {
       res.end(JSON.stringify({ ready: true, id: expected.remoteVmId, status: replica.status })); return;
     }

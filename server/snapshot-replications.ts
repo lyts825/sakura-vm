@@ -184,6 +184,8 @@ export class SnapshotReplications {
    */
   private checkReceipt(receipt: Receipt | null, id: string, input: Input,
     prior?: Entry) {
+    if (receipt && !receipt.diskVerified)
+      throw new AppError('目标未确认当前副本磁盘核验；请升级目标后重试', 409);
     if (receipt && (receipt.name !== input.targetName || receipt.sourceVmId !== id ||
         receipt.snapshotId !== input.snapshotId || !receipt.sha256 ||
         (prior?.remoteVmId && receipt.id !== prior.remoteVmId) ||
@@ -237,7 +239,8 @@ export class SnapshotReplications {
    * 失败处理：catch 分支执行 `return { ready: false, executed: false, reason: (error as Error).message };`，是否吞掉错误或重新拒绝由这些语句决定。
    * Failure handling: Catch paths execute `return { ready: false, executed: false, reason: (error as Error).message };`; these statements determine whether a failure is absorbed or rejected again.
    */
-  async preview(id: string, input: unknown) {
+  async preview(id: string, input: unknown, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const parsed = snapshotReplicationInput.safeParse(input);
     if (!parsed.success) return { ready: false, executed: false,
       reason: '请选择快照、已配对目标主机并填写目标副本名称。' };
@@ -247,15 +250,17 @@ export class SnapshotReplications {
       if (prior && prior.sourceFingerprint !== source.fingerprint)
         throw new AppError('快照来源配置已变化；请使用新的目标名称重新复制', 409);
       const receipt = prior ? this.checkReceipt(await this.peers.importStatus(
-        parsed.data.peerId, prior.transferId), id, parsed.data, prior) : null;
+        parsed.data.peerId, prior.transferId, true, signal), id, parsed.data, prior) : null;
       const peer = await this.target(id, parsed.data.peerId, !receipt);
+      signal?.throwIfAborted();
       return { ready: true, executed: false, snapshot: {
         id: source.snapshot.id, name: source.snapshot.name,
         createdAt: source.snapshot.createdAt },
         target: { id: peer.id, hostId: peer.remoteId, name: peer.name },
         existingRemoteVmId: receipt?.id, existingSha256: receipt?.sha256,
-        message: '选定历史快照将作为目标主机上的独立可启动实例导入；来源快照和实例保持不变。' };
+        message: '选定历史快照将导入为目标主机上的备用副本，仅能经故障接管流程启动；来源快照和实例保持不变。' };
     } catch (error) {
+      signal?.throwIfAborted();
       return { ready: false, executed: false, reason: (error as Error).message };
     }
   }
@@ -302,8 +307,18 @@ export class SnapshotReplications {
     const prior = this.prior(id, options);
     if (prior && prior.sourceFingerprint !== source.fingerprint)
       throw new AppError('快照来源配置已变化；请使用新的目标名称重新复制', 409);
-    const existing = prior ? this.checkReceipt(await this.peers.importStatus(
-      options.peerId, prior.transferId), id, options, prior) : null;
+    let existing: Receipt | null = null;
+    try {
+      existing = prior ? this.checkReceipt(await this.peers.importStatus(
+        options.peerId, prior.transferId, true, signal), id, options, prior) : null;
+    } catch (error) {
+      if (prior) await this.change(state => {
+        const entry = state.entries.find(item => item.transferId === prior.transferId)!;
+        entry.status = 'review'; entry.error = (error as Error).message.slice(0, 500);
+        entry.updatedAt = new Date().toISOString();
+      }).catch(() => {});
+      throw error;
+    }
     const peer = await this.target(id, options.peerId, !existing);
     const transferId = prior?.transferId || randomUUID();
     if (!prior) await this.change((state) => {
@@ -355,7 +370,11 @@ export class SnapshotReplications {
             0, options.snapshotId);
           await update('transferring', undefined, undefined, localSha);
         }, signal, { sourceVmId: id, snapshotId: options.snapshotId });
-      this.checkReceipt(receipt, id, options, prior);
+      const verified = this.checkReceipt(await this.peers.importStatus(
+        options.peerId, transferId, true, signal), id, options, prior);
+      if (!verified || verified.id !== receipt.id || verified.sha256 !== receipt.sha256)
+        throw new AppError('目标副本磁盘核验回执缺失或与传输回执不一致', 409);
+      receipt = verified;
       if (localSha && receipt.sha256 !== localSha)
         throw new AppError('目标副本校验值与来源快照导出结果不一致', 409);
       signal.throwIfAborted();

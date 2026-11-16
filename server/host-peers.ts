@@ -281,7 +281,7 @@ type ImportReceiver = {
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
   activateReplica?: (
-    input: ImportIdentity & z.infer<typeof replicaActivateInput>,
+    input: ImportIdentity & z.infer<typeof replicaActivateInput> & { signal?: AbortSignal },
   ) => Promise<z.infer<typeof activateResult>>;
   /**
    * 签名 / Signature: ImportReceiver.inspectReplicaActivation.
@@ -293,7 +293,7 @@ type ImportReceiver = {
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
   inspectReplicaActivation?: (
-    input: ImportIdentity & z.infer<typeof replicaActivateInput>,
+    input: ImportIdentity & z.infer<typeof replicaActivateInput> & { signal?: AbortSignal },
   ) => Promise<z.infer<typeof activateResult>>;
   /**
    * 签名 / Signature: ImportReceiver.retireReplica.
@@ -725,6 +725,7 @@ export class HostPeers {
     return this.handlers(this).mobileHandler;
   }
   private activeImports = new Map<string, Set<AbortController>>();
+  private activeReplicaRequests = new Map<string, Set<AbortController>>();
   private transferIds = new Set<string>();
   private readonly migration = new PeerMigrationSessions({
     /**
@@ -1492,19 +1493,30 @@ export class HostPeers {
             this.mutation(-1);
           }
         }
-        if (request.url === '/peer/replica-activate-check') {
-          const inspected = activateResult.parse(
-            await this.importReceiver.inspectReplicaActivation(activationInput),
-          );
-          if (inspected.id !== input.remoteVmId) throw new AppError('故障副本预检返回了其他实例', 409);
-          return this.send(response, { ready: true, id: input.remoteVmId, status: inspected.status });
-        }
+        const controller = new AbortController();
+        const disconnected = () => controller.abort(new Error('副本核验连接已关闭'));
+        const active = this.activeImports.get(peer.id) || new Set<AbortController>();
+        active.add(controller); this.activeImports.set(peer.id, active);
+        response.once('close', disconnected);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(600_000)]);
         this.mutation(1);
         try {
-          const result = activateResult.parse(await this.importReceiver.activateReplica(activationInput));
+          if (request.url === '/peer/replica-activate-check') {
+            const inspected = activateResult.parse(
+              await this.importReceiver.inspectReplicaActivation({ ...activationInput, signal }),
+            );
+            signal.throwIfAborted();
+            if (inspected.id !== input.remoteVmId) throw new AppError('故障副本预检返回了其他实例', 409);
+            return this.send(response, { ready: true, id: input.remoteVmId, status: inspected.status });
+          }
+          const result = activateResult.parse(await this.importReceiver.activateReplica({ ...activationInput, signal }));
+          signal.throwIfAborted();
           if (result.id !== input.remoteVmId) throw new AppError('故障副本启动返回了其他实例', 409);
           return this.send(response, result);
         } finally {
+          response.off('close', disconnected);
+          active.delete(controller);
+          if (!active.size) this.activeImports.delete(peer.id);
           this.mutation(-1);
         }
       }
@@ -1679,22 +1691,27 @@ export class HostPeers {
     z.uuid().parse(transferId);
     const peer = this.state.outbound.find((item) => item.id === peerId);
     if (!peer) throw new AppError('远端主机不存在', 404);
-    const result = await requestPeer(
-      peer.url,
-      peer.fingerprint,
-      `/peer/import-status?id=${transferId}${verifyDisk ? '&verifyDisk=1' : ''}`,
-      'GET',
-      undefined,
-      peer.token,
-      verifyDisk ? 600_000 : 10_000,
-      signal,
-    );
-    signal?.throwIfAborted();
-    if (this.closed || this.blocked()) throw new AppError('迁移状态查询期间服务已关闭或进入维护', 409);
-    const current = this.state.outbound.find((item) => item.id === peerId);
-    if (!current || (['remoteId', 'url', 'fingerprint', 'token'] as const).some(key => current[key] !== peer[key]))
-      throw new AppError('迁移状态查询期间目标配对已变化，保留源实例', 409);
-    return result === null ? null : importReceiptSchema.parse(result);
+    const controller = new AbortController();
+    const active = this.activeReplicaRequests.get(peerId) || new Set<AbortController>();
+    active.add(controller); this.activeReplicaRequests.set(peerId, active);
+    const operationSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+    try {
+      const result = await requestPeer(
+        peer.url,
+        peer.fingerprint,
+        `/peer/import-status?id=${transferId}${verifyDisk ? '&verifyDisk=1' : ''}`,
+        'GET', undefined, peer.token, verifyDisk ? 600_000 : 10_000, operationSignal,
+      );
+      operationSignal.throwIfAborted();
+      if (this.closed || this.blocked()) throw new AppError('迁移状态查询期间服务已关闭或进入维护', 409);
+      const current = this.state.outbound.find((item) => item.id === peerId);
+      if (!current || (['remoteId', 'url', 'fingerprint', 'token'] as const).some(key => current[key] !== peer[key]))
+        throw new AppError('迁移状态查询期间目标配对已变化，保留源实例', 409);
+      return result === null ? null : importReceiptSchema.parse(result);
+    } finally {
+      active.delete(controller);
+      if (!active.size) this.activeReplicaRequests.delete(peerId);
+    }
   }
 
   /**
@@ -1772,10 +1789,26 @@ export class HostPeers {
      * 副作用 / Effects: `requestPeer`.
      * 拒绝 / Refusals: 条件 / conditions `!peer`; 异常 / errors `new AppError('远端主机不存在', 404)`.
      */
-    request: (peerId, path, input, timeoutMs) => {
+    request: async (peerId, path, input, timeoutMs, signal) => {
       const peer = this.state.outbound.find(item => item.id === peerId);
       if (!peer) throw new AppError('远端主机不存在', 404);
-      return requestPeer(peer.url, peer.fingerprint, path, 'POST', input, peer.token, timeoutMs);
+      const controller = new AbortController();
+      const active = this.activeReplicaRequests.get(peerId) || new Set<AbortController>();
+      active.add(controller); this.activeReplicaRequests.set(peerId, active);
+      const operationSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+      try {
+        const result = await requestPeer(peer.url, peer.fingerprint, path, 'POST', input, peer.token, timeoutMs,
+          operationSignal);
+        operationSignal.throwIfAborted();
+        if (this.closed || this.blocked()) throw new AppError('副本核验期间服务已关闭或进入维护', 409);
+        const current = this.state.outbound.find(item => item.id === peerId);
+        if (!current || (['remoteId', 'url', 'fingerprint', 'token'] as const).some(key => current[key] !== peer[key]))
+          throw new AppError('副本核验期间目标配对已变化', 409);
+        return result;
+      } finally {
+        active.delete(controller);
+        if (!active.size) this.activeReplicaRequests.delete(peerId);
+      }
     },
   });
   /**
@@ -1787,7 +1820,7 @@ export class HostPeers {
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  async checkReplicaActivation(peerId: string, input: unknown) { return this.replicas.check(peerId, input); }
+  async checkReplicaActivation(peerId: string, input: unknown, signal?: AbortSignal) { return this.replicas.check(peerId, input, signal); }
   /**
    * 入口 / Entry: HostPeers.activateReplica.
    * 功能：把本层请求转交 `this.replicas.activate`，沿用该实现的结果与失败路径。
@@ -1797,7 +1830,7 @@ export class HostPeers {
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  async activateReplica(peerId: string, input: unknown) { return this.replicas.activate(peerId, input); }
+  async activateReplica(peerId: string, input: unknown, signal?: AbortSignal) { return this.replicas.activate(peerId, input, signal); }
   /**
    * 入口 / Entry: HostPeers.retireReplica.
    * 功能：把本层请求转交 `this.replicas.retire`，沿用该实现的结果与失败路径。
@@ -2337,9 +2370,14 @@ export class HostPeers {
           peer.allowFailover = value.enabled;
         }
       });
-      if (value.operation === 'remove-outbound') this.observations.delete(value.id);
+      if (value.operation === 'remove-outbound') {
+        this.observations.delete(value.id);
+        for (const controller of this.activeReplicaRequests.get(value.id) || [])
+          controller.abort(new AppError('目标配对已移除', 403));
+      }
       if (value.operation === 'remove-outbound') this.migration.closeMigrationForwards(value.id);
-      if (value.operation === 'revoke-inbound' || (value.operation === 'allow-import' && !value.enabled))
+      if (value.operation === 'revoke-inbound' ||
+          ((value.operation === 'allow-import' || value.operation === 'allow-failover') && !value.enabled))
         for (const controller of this.activeImports.get(value.id) || [])
           controller.abort(new AppError('导入权限已撤销', 403));
       if (
@@ -2426,6 +2464,8 @@ export class HostPeers {
     this.closed = true;
     this.code = undefined;
     this.migration.close();
+    for (const active of this.activeReplicaRequests.values())
+      for (const controller of active) controller.abort(new AppError('服务正在关闭', 503));
     for (const active of this.activeImports.values())
       for (const controller of active) controller.abort(new AppError('服务正在关闭', 503));
     await this.timer?.close();

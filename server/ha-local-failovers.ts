@@ -16,6 +16,7 @@ export class HaLocalFailovers {
   private timer?: ReturnType<typeof setInterval>;
   private work = Promise.resolve();
   private closed = false;
+  private readonly abort = new AbortController();
   private errors: Record<string, string> = {};
   private observedLive = new Set<string>();
   /**
@@ -303,7 +304,7 @@ export class HaLocalFailovers {
         id,
         policy.options,
         policy.enabled,
-        undefined,
+        this.abort.signal,
         true,
         true,
       );
@@ -346,12 +347,12 @@ export class HaLocalFailovers {
         if (this.machines.get(id).haPromotion?.transferId !== promotion.transferId)
           throw new AppError('来源实例接管栅栏已变化，取消接管', 409);
       }
-      const target = await this.peers.checkReplicaActivation(promotion.peerId, input);
+      const target = await this.peers.checkReplicaActivation(promotion.peerId, input, this.abort.signal);
       await this.requireAttemptAuthority(id, promotion.targetHostId);
       if (this.machines.get(id).haPromotion?.transferId !== promotion.transferId)
         throw new AppError('来源实例接管栅栏已变化，取消接管', 409);
       const result =
-        target.status === 'stopped' ? await this.peers.activateReplica(promotion.peerId, input) : target;
+        target.status === 'stopped' ? await this.peers.activateReplica(promotion.peerId, input, this.abort.signal) : target;
       if (result.status === 'starting') {
         if (promotion.error)
           await this.machines.updateHaPromotion(id, promotion.transferId, {
@@ -387,6 +388,7 @@ export class HaLocalFailovers {
    */
   async close() {
     this.closed = true;
+    this.abort.abort(new Error('故障接管服务正在关闭'));
     clearInterval(this.timer);
     this.machines.off('change', this.observeLive);
     await this.work.catch(() => {});

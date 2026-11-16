@@ -169,7 +169,8 @@ test('independent HTTPS witness powers off source before promoting a paired targ
     }
     const payload = await input(req);
     assert.deepEqual(payload, { transferId, remoteVmId,
-      sha256: plan.sha256, sourceVmId, snapshotId });
+      sha256: plan.sha256, sourceVmId, snapshotId,
+        ...(req.url === '/peer/replica-retire' ? {} : { verifyDisk: true }) });
     const status = targetRunning ? 'running' : 'stopped';
     let result: unknown;
     if (req.url === '/peer/replica-activate-check')

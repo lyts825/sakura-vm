@@ -10,7 +10,9 @@ import { z } from 'zod';
 export const peerActivationInput = z.object({
   transferId: z.uuid(), remoteVmId: z.uuid(), sha256: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
-export const peerReplicaActivationInput = peerActivationInput.safeExtend({ sourceVmId: z.uuid(), snapshotId: z.uuid() });
+export const peerReplicaActivationInput = peerActivationInput.safeExtend({
+  sourceVmId: z.uuid(), snapshotId: z.uuid(), verifyDisk: z.literal(true).optional(),
+});
 export const peerActivationResult = z.object({
   id: z.uuid(), status: z.enum(['stopped', 'starting', 'running', 'paused', 'stopping', 'error']),
 }).strict();
