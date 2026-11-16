@@ -15,14 +15,14 @@ import { pluginAuthority, pluginCleanup } from './plugin-authority.ts';
  * 入口 / Entry: atomicMetadataWrite.
  * 功能：创建并落盘独占临时文件，在最终授权和取消检查通过后以 rename 发布。
  * Purpose: Creates and flushes an exclusive temporary file, publishing it with rename after final authority and cancellation checks.
- * 设计：调用者必须持有同文件队列；Windows 短暂句柄冲突在一秒期限内重试同一临时文件，finally 删除残留并记录清理失败。
- * Design: Caller must hold the same-file queue; transient Windows handle conflicts retry the same temporary file within a one-second deadline, and finally removes leftovers while tracking cleanup failure.
+ * 设计：调用者必须持有同文件队列；Windows 短暂句柄冲突在一秒期限内重试同一临时文件，仅发布前失败时清理残留。
+ * Design: Caller must hold the same-file queue; transient Windows handle conflicts retry the same temporary file within a one-second deadline, and only pre-publication failure cleans leftovers.
  * 输入 / Inputs: file: string; contents: string; beforeCommit: () => void | Promise<void> optional; markPublication: () => void default=() => {}; signal: AbortSignal optional
  * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
  * 副作用 / Effects: `mkdir`; `writeFile`; `rename`; `rm`.
  * 拒绝 / Refusals: 条件 / conditions `process.platform !== 'win32' || !['EPERM', 'EACCES', 'EBUSY'].includes((error as NodeJS.ErrnoException)?.code || '') || remai…`; 异常 / errors `error`.
- * 收尾：退出 try 区域时始终执行 `try { await rm(temp, { force: true }); } catch (error) { markPublication(); throw error; }`；这些步骤也适用于异常退出。
- * Finalization: Leaving the try region always executes `try { await rm(temp, { force: true }); } catch (error) { markPublication(); throw error; }`; these steps also apply to exceptional exits.
+ * 收尾：成功 rename 已消耗临时文件，不再删除旧路径，避免收尾错误使调用方误判发布失败并回滚已提交的数据。
+ * Finalization: A successful rename consumes the temporary file; do not remove its old path and let a cleanup error trigger rollback of committed data.
  * 失败处理：catch 分支执行 `markPublication();`; `throw error;`，是否吞掉错误或重新拒绝由这些语句决定。
  * Failure handling: Catch paths execute `markPublication();`; `throw error;`; these statements determine whether a failure is absorbed or rejected again.
  */
@@ -46,6 +46,7 @@ export async function atomicMetadataWrite(
     throw error;
   }
   const temp = `${file}.${randomUUID()}.tmp`;
+  let published = false;
   try {
     signal?.throwIfAborted();
     try {
@@ -63,6 +64,7 @@ export async function atomicMetadataWrite(
       signal?.throwIfAborted();
       try {
         await rename(temp, file);
+        published = true;
         markPublication();
         break;
       } catch (error) {
@@ -80,11 +82,13 @@ export async function atomicMetadataWrite(
       }
     }
   } finally {
-    try {
-      await rm(temp, { force: true });
-    } catch (error) {
-      markPublication();
-      throw error;
+    if (!published) {
+      try {
+        await rm(temp, { force: true });
+      } catch (error) {
+        markPublication();
+        throw error;
+      }
     }
   }
 }

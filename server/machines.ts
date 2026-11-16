@@ -52,7 +52,7 @@ import {
 import { AppError } from '../shared/errors.ts';
 import { liveMigrationPrepareReceiptSchema, liveMigrationTargetStatusSchema, type LiveMigrationTargetStatus } from '../shared/contracts/live-migration.ts';
 import { captureRecoveryOrigin } from './recovery-origin.ts';
-import { captureOperationCheck } from './operation-context.ts';
+import { captureOperationCheck, withoutOperationContext } from './operation-context.ts';
 import { pluginAuthority } from './plugin-authority.ts';
 import { migrationDigest, migrationFenceIdentity } from './live-migration-proof.ts';
 import {
@@ -581,7 +581,12 @@ export class Machines extends EventEmitter {
      */
     pools: () => this.storagePools,
     // Publish only the instance owned by this domain operation.
-    save: (vm) => this.save(vm.id, vm),
+    save: (vm, signal) => {
+      const candidate = structuredClone(vm);
+      return this.publishRecords(next => { next.set(candidate.id, candidate); },
+        { signal, check: () => signal?.throwIfAborted() });
+    },
+    rollback: (work) => withoutOperationContext(work),
     /**
      * 入口 / Entry: Machines.view.
      * 功能：把本层请求转交 `this.view`，沿用该实现的结果与失败路径。

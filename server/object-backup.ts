@@ -29,8 +29,8 @@ import { AppError } from '../shared/errors.ts';
 import { DATA, vmDir } from './paths.ts';
 import { createSchema } from '../shared/contracts/vm.ts';
 import { withoutOperationContext } from './operation-context.ts';
-import { metadataFile } from './metadata-store.ts';
-import { fileHash, readStore, writeStore } from './local-store.ts';
+import { metadataFile, replaceMetadata } from './metadata-store.ts';
+import { fileHash, readStore } from './local-store.ts';
 import { secretName } from './secrets.ts';
 import { storageRuntime, type StorageLease } from './storage-runtime.ts';
 import { uploadObjectFile, OBJECT_UPLOAD_BUFFERS } from './object-upload.ts';
@@ -284,8 +284,9 @@ export class ObjectBackup {
     if (!backups || !bundles || !secrets) return;
     for (const vmId of this.machines.records.keys()) {
       if (this.closed || active.aborted) return;
+      let target: z.infer<typeof objectTargetSchema> | null = null;
       try {
-        const target = await this.target(vmId);
+        target = await this.target(vmId);
         if (!target?.autoUpload || backups.jobs.view(vmId)?.status === 'running') continue;
         const state = await this.syncState(vmId);
         if (state.lastError && state.lastAttemptAt && now - Date.parse(state.lastAttemptAt) < 300_000)
@@ -305,9 +306,16 @@ export class ObjectBackup {
         }
       } catch (error) {
         if (this.closed || active.aborted) return;
-        await this.updateSync(vmId, (state) => {
-          state.lastAttemptAt = new Date(now).toISOString();
-          state.lastError = String((error as Error).message || error).slice(0, 500);
+        if (!target) continue;
+        // A destination changed while the transfer was awaiting credentials must
+        // not inherit its predecessor's error or five-minute retry deadline.
+        await this.machines.locked(`object-backup:${vmId}`, async () => {
+          if (JSON.stringify(target) !== JSON.stringify(await this.target(vmId))) return;
+          if (this.closed || active.aborted) return;
+          await this.updateSync(vmId, (state) => {
+            state.lastAttemptAt = new Date(now).toISOString();
+            state.lastError = String((error as Error).message || error).slice(0, 500);
+          });
         });
       }
     }
@@ -558,11 +566,13 @@ export class ObjectBackup {
         if (action === 'run')
           await this.machines.locked(`object-backup:${vmId}`, async () => {
             const previous = await this.target(vmId);
-            await writeStore(this.file(vmId), options.target!);
+            // Clear receipts before publishing a different destination. A failed
+            // reset must never make the new destination inherit the old mirror.
             if (JSON.stringify(previous) !== JSON.stringify(options.target))
               await this.machines.locked(`object-backup-sync:${vmId}`, () =>
-                writeStore(this.syncFile(vmId), { mirrored: {} }),
+                replaceMetadata(this.syncFile(vmId), { mirrored: {} }, { signal }),
               );
+            await replaceMetadata(this.file(vmId), options.target!, { signal });
           });
         return { ready: true, executed: action === 'run', target: options.target };
       } finally {
@@ -632,6 +642,9 @@ export class ObjectBackup {
          * Failure handling: Catch paths execute `if ( error instanceof AppError || !['NotFound', 'NoSuchKey', '404'].includes((error as Error).name) ) throw error;`; these statements determine whether a failure is absorbed or rejected again.
          */
         return await this.machines.locked(`object-backup:${vmId}`, async () => {
+          if (JSON.stringify(target) !== JSON.stringify(await this.target(vmId)))
+            throw new AppError('对象存储目标已变更，请重新发起上传', 409);
+          signal.throwIfAborted();
           const item = (await backups.view(vmId)).items.find((entry) => entry.id === options.backupId);
           if (!item) throw new AppError('本机备份不存在', 404);
           const passwordName = options.passwordSecret || item.passwordSecret;

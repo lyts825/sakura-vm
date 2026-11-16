@@ -172,8 +172,13 @@ export class ProjectNetworkBridges {
       if (prior.guestPort !== guestPort || prior.hostPort !== hostPort)
         throw new AppError('请先关闭已有项目桥接，再修改端口', 409);
       await prior.opening;
-      signal?.throwIfAborted();
-      await this.validate?.(id, project, signal);
+      const active = AbortSignal.any([prior.abort.signal, ...(signal ? [signal] : [])]);
+      active.throwIfAborted();
+      await this.validate?.(id, project, active);
+      active.throwIfAborted();
+      if (this.closed || !this.isRunning(id) || this.bridges.get(key) !== prior)
+        throw new AppError('实例或项目桥接已关闭', 409);
+      this.machines.requireUnlocked(id);
       return;
     }
     const server = createServer({ allowHalfOpen: true },
@@ -211,6 +216,7 @@ export class ProjectNetworkBridges {
         signal?.throwIfAborted();
         this.machines.requireUnlocked(id);
         await this.validate?.(id, project, bridge.abort.signal);
+        bridge.abort.signal.throwIfAborted();
         bridge.releasePorts = this.machines.reserveHostPorts(this.owner + ':' + key, [hostPort]);
         const result = await this.machines.exec(id,
           projectNetworkCommand(project, 'python3 -I -S -c "import socket,threading"'),
@@ -264,11 +270,11 @@ export class ProjectNetworkBridges {
    * Purpose: Executes the domain-specific processing steps and returns their outcome in `ProjectNetworkBridges`; this entry produces `void` for its caller. Module context: Creates local bridges for private project networks, owning their ports, connections and original shutdown.
    * 处理：通过 `this.bridges.get`, `this.isRunning`, `socket.destroy`, `bridge.sockets.add` 协调依赖；下列分支决定是否继续、返回或拒绝。
    * Processing: Coordinates its dependencies through `this.bridges.get`, `this.isRunning`, `socket.destroy`, `bridge.sockets.add`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `!bridge || bridge.server !== server || bridge.abort.signal.aborted || bridge.sockets.size >= 32 || !…`; `abort.signal.aborted || this.bridges.get(key) !== bridge`; `socket.destroyed || this.bridges.get(key) !== bridge`.
+   * 分支 / Branches: `!bridge || bridge.server !== server || bridge.abort.signal.aborted || bridge.sockets.size >= 32 || !…`; `signal.aborted || this.bridges.get(key) !== bridge`; `socket.destroyed || this.bridges.get(key) !== bridge`.
    * 输入 / Inputs: key: string; server: Server; socket: Socket
    * 输出 / Returns: `void`.
-   * 副作用 / Effects: `socket.destroy`; `bridge.sockets.add`; `this.machines.connect`; `abort.signal.addEventListener`; `client.destroy`.
-   * 拒绝 / Refusals: 条件 / conditions `!this.isRunning(bridge.vmId) || this.bridges.get(key) !== bridge || abort.signal.aborted`; 异常 / errors `new AppError('原项目桥接归属已改变', 409)`.
+   * 副作用 / Effects: `socket.destroy`; `bridge.sockets.add`; `this.machines.connect`; `signal.addEventListener`; `client.destroy`.
+   * 拒绝 / Refusals: 条件 / conditions `!this.isRunning(bridge.vmId) || this.bridges.get(key) !== bridge || signal.aborted`; 异常 / errors `new AppError('原项目桥接归属已改变', 409)`.
    * 失败处理：catch 分支执行 `socket.destroy();`，是否吞掉错误或重新拒绝由这些语句决定。
    * Failure handling: Catch paths execute `socket.destroy();`; these statements determine whether a failure is absorbed or rejected again.
    */
@@ -277,6 +283,10 @@ export class ProjectNetworkBridges {
     if (!bridge || bridge.server !== server || bridge.abort.signal.aborted || bridge.sockets.size >= 32 ||
         !this.isRunning(bridge.vmId)) { socket.destroy(); return; }
     const abort = new AbortController();
+    // 桥接撤销先于 socket close 事件，立即取消验证中的后续 SSH 操作。
+    // Revocation precedes the socket's asynchronous close event. Stop new SSH
+    // work immediately, including continuations already inside validation.
+    const signal = AbortSignal.any([abort.signal, bridge.abort.signal]);
     bridge.sockets.add(socket);
     socket.on('error', () => socket.destroy());
     socket.once('close', () => {
@@ -285,8 +295,9 @@ export class ProjectNetworkBridges {
     });
     try {
       this.machines.requireUnlocked(bridge.vmId);
-      await this.validate?.(bridge.vmId, bridge.project, abort.signal);
-      const client = await this.machines.connect(bridge.vmId, 10000, abort.signal);
+      await this.validate?.(bridge.vmId, bridge.project, signal);
+      signal.throwIfAborted();
+      const client = await this.machines.connect(bridge.vmId, 10000, signal);
       /**
        * 入口 / Entry: ProjectNetworkBridges.connect.destroy.
        * 功能：把本层请求转交 `client.destroy`，沿用该实现的结果与失败路径。
@@ -297,16 +308,16 @@ export class ProjectNetworkBridges {
        * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
        */
       const destroy = () => client.destroy();
-      abort.signal.addEventListener('abort', destroy, { once: true });
+      signal.addEventListener('abort', destroy, { once: true });
       client.once('close', () => socket.destroy());
       client.on('error', () => socket.destroy());
-      if (abort.signal.aborted || this.bridges.get(key) !== bridge) {
+      if (signal.aborted || this.bridges.get(key) !== bridge) {
         client.destroy(); socket.destroy(); return;
       }
       try {
         // Connection establishment may outlive the original live/boot proof.
-        await this.validate?.(bridge.vmId, bridge.project, abort.signal);
-        if (!this.isRunning(bridge.vmId) || this.bridges.get(key) !== bridge || abort.signal.aborted)
+        await this.validate?.(bridge.vmId, bridge.project, signal);
+        if (!this.isRunning(bridge.vmId) || this.bridges.get(key) !== bridge || signal.aborted)
           throw new AppError('原项目桥接归属已改变', 409);
         /**
          * 入口 / Entry: ProjectNetworkBridges.connect.callback@180.
@@ -314,7 +325,7 @@ export class ProjectNetworkBridges {
          * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (current continuation).
          * 输入 / Inputs: resolve; reject
          * 输出 / Returns: `cancelled()`.
-         * 副作用 / Effects: `setTimeout`; `abort.signal.addEventListener`; `client.exec`.
+         * 副作用 / Effects: `setTimeout`; `signal.addEventListener`; `client.exec`.
          * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
          */
         const channel = await new Promise<ClientChannel>((resolve, reject) => {
@@ -323,12 +334,12 @@ export class ProjectNetworkBridges {
            * 入口 / Entry: ProjectNetworkBridges.connect.finish.
            * 功能：在为私有项目网络建立本机桥接中，执行此领域的具体处理步骤并返回其结果；本入口产生 `void` 供上层消费（`ProjectNetworkBridges`）。
            * Purpose: Executes the domain-specific processing steps and returns their outcome in `ProjectNetworkBridges`; this entry produces `void` for its caller. Module context: Creates local bridges for private project networks, owning their ports, connections and original shutdown.
-           * 处理：通过 `stream.destroy`, `clearTimeout`, `client.off`, `abort.signal.removeEventListener` 协调依赖；下列分支决定是否继续、返回或拒绝。
-           * Processing: Coordinates its dependencies through `stream.destroy`, `clearTimeout`, `client.off`, `abort.signal.removeEventListener`; the branches below determine continuation, return or refusal.
+           * 处理：通过 `stream.destroy`, `clearTimeout`, `client.off`, `signal.removeEventListener` 协调依赖；下列分支决定是否继续、返回或拒绝。
+           * Processing: Coordinates its dependencies through `stream.destroy`, `clearTimeout`, `client.off`, `signal.removeEventListener`; the branches below determine continuation, return or refusal.
            * 分支 / Branches: `settled`.
            * 输入 / Inputs: error: Error optional; stream: ClientChannel optional
            * 输出 / Returns: `void`.
-           * 副作用 / Effects: `stream.destroy`; `clearTimeout`; `abort.signal.removeEventListener`; 更新 / updates `settled`.
+           * 副作用 / Effects: `stream.destroy`; `clearTimeout`; `signal.removeEventListener`; 更新 / updates `settled`.
            * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
            */
           const finish = (error?: Error, stream?: ClientChannel) => {
@@ -336,7 +347,7 @@ export class ProjectNetworkBridges {
             settled = true;
             clearTimeout(timer);
             client.off('close', closed);
-            abort.signal.removeEventListener('abort', cancelled);
+            signal.removeEventListener('abort', cancelled);
             error ? reject(error) : resolve(stream!);
           };
           /**
@@ -362,8 +373,8 @@ export class ProjectNetworkBridges {
           const timer = setTimeout(() => finish(new AppError('项目桥接连接超时', 504)), 10000);
           timer.unref();
           client.once('close', closed);
-          abort.signal.addEventListener('abort', cancelled, { once: true });
-          if (abort.signal.aborted) return cancelled();
+          signal.addEventListener('abort', cancelled, { once: true });
+          if (signal.aborted) return cancelled();
           client.exec(bridge.command, (error, stream) => finish(error || undefined, stream));
         });
         if (socket.destroyed || this.bridges.get(key) !== bridge) { channel.destroy(); return; }

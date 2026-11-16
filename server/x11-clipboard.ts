@@ -747,8 +747,8 @@ export class X11Clipboard {
      * 输出 / Returns: `z .object({ image, sha256: digest }) .strict() .parse(await this.command(id, bundle, { ...request, owner: state.owner }, sign…`; `result`; `launched`；另有分支返回 / additional branch-specific returns.
      * 副作用 / Effects: `pending.release`; `this.retained.delete`; `writeStore`; `this.retained.set`; `context.release`; 更新 / updates `sessionId`, `issued`, `retain`, `state`.
      * 拒绝 / Refusals: 条件 / conditions `request.action === 'stop' || request.action === 'forget'`; `error instanceof AppError && error.status === 503`; `'version' in request && request.version !== state.version`; 异常 / errors `error`; `new AppError('Linux 应用原完整域清理未确认；原会话与准备租约保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED')`.
-     * 收尾：退出 try 区域时始终执行 `if (!retain) await context.release?.();`；这些步骤也适用于异常退出。
-     * Finalization: Leaving the try region always executes `if (!retain) await context.release?.();`; these steps also apply to exceptional exits.
+     * 收尾：成功启动在释放准备租约前后核对有效性；失败时回收准确会话，未确认的回收或释放保留重试入口。
+     * Finalization: Recheck validity around successful preparation release; failures retire the exact session and retain retries for unconfirmed retirement or release.
      * 失败处理：catch 分支执行 `if (error instanceof AppError && error.status === 503) throw error;`; `throw new AppError('Linux 应用原完整域清理未确认；原会话与准备租约保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');`，是否吞掉错误或重新拒绝由这些语句决定。
      * Failure handling: Catch paths execute `if (error instanceof AppError && error.status === 503) throw error;`; `throw new AppError('Linux 应用原完整域清理未确认；原会话与准备租约保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');`; these statements determine whether a failure is absorbed or rejected again.
      */
@@ -784,6 +784,12 @@ export class X11Clipboard {
         let sessionId: string | undefined;
         let issued = false;
         let retain = false;
+        let released = false;
+        const release = async () => {
+          if (released) return;
+          await context.release?.();
+          released = true;
+        };
         try {
         if (!desktop?.run) {
           throw new AppError('Linux 应用需要原项目 Desktop 完整 UID 票据；旧 Root launcher 摘要不能授权', 409, 'DESKTOP_LEGACY_REVIEW_REQUIRED');
@@ -795,6 +801,7 @@ export class X11Clipboard {
         await writeStore(this.file(id), state);
         this.require(id, signal);
           await context.validate?.();
+          this.require(id, signal);
           const environment = Object.fromEntries(
             Object.entries(project.environment || {})
               .filter(
@@ -829,7 +836,13 @@ export class X11Clipboard {
               project,
             ),
           );
+          this.require(id, signal);
           await context.validate?.();
+          this.require(id, signal);
+          // Releasing preparation is still part of launch: failures or a
+          // concurrent revocation must roll back the exact allocated session.
+          await release();
+          this.require(id, signal);
           return launched;
         } catch (error) {
           // The guest owner lock serializes cleanup after a request with an
@@ -839,12 +852,21 @@ export class X11Clipboard {
               await this.command(id, bundle, { action: 'stop', owner: state.owner, id: sessionId })); }
             catch {
               if (context.release) { retain = true; this.retained.set(this.retainedKey(id, state.owner, sessionId),
-                { runId: desktop!.run.runId, release: context.release }); }
-              throw new AppError('Linux 剪贴板应用原运行域清理未确认；原会话记录与准备租约已保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');
+                { runId: desktop!.run.runId, release }); }
+              throw new AppError('Linux 剪贴板应用原运行域清理未确认；原会话记录与尚未释放的准备租约已保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');
             }
           }
           throw error;
-        } finally { if (!retain) await context.release?.(); }
+        } finally {
+          if (!retain) {
+            try { await release(); }
+            catch (error) {
+              if (!sessionId || !desktop?.run || !context.release) throw error;
+              this.retained.set(this.retainedKey(id, state.owner, sessionId), { runId: desktop.run.runId, release });
+              throw new AppError('Linux 剪贴板应用准备租约释放未确认；原会话记录已保留，可重试停止', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');
+            }
+          }
+        }
       }
       if (request.action === 'save' || request.action === 'remove') {
         if (request.action === 'save') {

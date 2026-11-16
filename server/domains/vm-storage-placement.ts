@@ -121,12 +121,15 @@ export type VmStoragePlacementPorts = Pick<VmLockPort, 'locked' | 'requireStoppe
    * 签名 / Signature: VmStoragePlacementPorts.save.
    * 功能：为迁移实例存储池并校验受控路径声明 save 的输入与结果契约，所属容器为 VmStoragePlacementPorts。
    * Purpose: Declares the input/result contract for save in VmStoragePlacementPorts. Module responsibility: Moves VM storage across pools after path validation; pending old-copy cleanup prevents another move.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
+   * 输入 / Inputs: vm: VMRecord; signal: AbortSignal optional.
    * 输出 / Returns: Promise<void>.
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  save(vm: VMRecord): Promise<void>;
+  save(vm: VMRecord, signal?: AbortSignal): Promise<void>;
+  /** 已准入迁移失败后，由资源所有者提供独立的回滚执行上下文。
+   * The resource owner supplies rollback context after an admitted move fails. */
+  rollback(work: () => Promise<void>): Promise<void>;
   /**
    * 签名 / Signature: VmStoragePlacementPorts.view.
    * 功能：为迁移实例存储池并校验受控路径声明 view 的输入与结果契约，所属容器为 VmStoragePlacementPorts。
@@ -245,19 +248,26 @@ export class VmStoragePlacement {
         catch (cleanup) { lease.cleanupPending(cleanup); throw cleanup; }
         throw error;
       }
-      vm.storagePoolId = targetPoolId === 'default' ? undefined : targetPoolId;
-      this.ports.pools().bind(id, targetPoolId);
+      const candidate = { ...vm, storagePoolId: targetPoolId === 'default' ? undefined : targetPoolId };
       try {
-        await this.ports.save(vm);
+        signal?.throwIfAborted();
+        await this.ports.save(candidate, signal);
       } catch (error) {
-        vm.storagePoolId = sourcePoolId === 'default' ? undefined : sourcePoolId;
-        this.ports.pools().bind(id, sourcePoolId);
-        await regularDirectory(target);
-        try { await rm(target, { recursive: true, force: true }); }
-        catch (cleanup) { lease.cleanupPending(cleanup); throw cleanup; }
-        await this.ports.pools().clearCleanup(id, sourcePoolId, targetPoolId);
+        await this.ports.rollback(async () => {
+          try {
+            await regularDirectory(target);
+            await rm(target, { recursive: true, force: true });
+            await this.ports.pools().clearCleanup(id, sourcePoolId, targetPoolId);
+          } catch (cleanup) {
+            this.ports.pools().retainCleanup(id, sourcePoolId, targetPoolId, lease, cleanup);
+            throw cleanup;
+          }
+        });
         throw error;
       }
+      // Keep readers on the source until its replacement is durably published.
+      vm.storagePoolId = candidate.storagePoolId;
+      this.ports.pools().bind(id, targetPoolId);
       let cleanupPending = false;
       try {
         await regularDirectory(source);
