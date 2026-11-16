@@ -167,6 +167,7 @@ for (const file of [
   'release-2.12.12.md',
   'release-2.12.13.md',
   'release-2.12.14.md',
+  'release-2.12.15.md',
 ]) {
   const destination = join(output, '.sakura-server', 'docs', file);
   if (file === 'release-2.12.12.md') {
