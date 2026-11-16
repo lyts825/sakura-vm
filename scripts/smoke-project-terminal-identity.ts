@@ -1,6 +1,5 @@
 /** 烟雾验收：验证新自有 VM 的项目 PTY/tmux、只读连接、作用域清理和陈旧 ID 拒绝。
  * Smoke acceptance for fresh owned-VM PTY/tmux/read-only connections/scope cleanup and stale-ID refusal. */
-import { projectMetadataFile } from '../server/project-catalog.ts';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -81,6 +80,7 @@ async function run(ownedDirectory?: string) {
   proof.base = { original: image, originalSha256: imageSha256, privateCopy: base, copiedSha256: imageSha256 };
   process.env.SAKURA_DATA_DIR = root; process.env.SAKURA_IMAGE_DIR = ownImages; process.env.SAKURA_IMAGE_PATH = base;
   process.env.TEMP = process.env.TMP = root;
+  const { projectMetadataFile } = await import('../server/project-catalog.ts');
   const { Machines } = await import('../server/machines.ts');
   const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
   const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');

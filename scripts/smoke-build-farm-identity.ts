@@ -1,6 +1,5 @@
 /** 烟雾验收：验证经单独 farm 授权的既有停机夹具中构建任务的项目身份。
  * Smoke acceptance for build-task identity in stopped fixtures with separate farm authorization. */
-import { projectMetadataFile } from '../server/project-catalog.ts';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -533,6 +532,7 @@ async function runSmoke(setup: Setup) {
   process.env.SAKURA_DATA_DIR = root; process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
   process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images',
     { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro]);
+  const { projectMetadataFile } = await import('../server/project-catalog.ts');
   const { Machines } = await import('../server/machines.ts');
   const { createRuntime } = await import('../server/runtime.ts');
   const { BuildFarm } = await import('../server/build-farm.ts');

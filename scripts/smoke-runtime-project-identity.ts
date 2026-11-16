@@ -1,6 +1,5 @@
 /** 烟雾验收：验证固定源码与已审阅夹具中的运行时项目身份及配置边界。
  * Smoke acceptance for runtime project identity/configuration in pinned-source reviewed fixtures. */
-import { projectMetadataFile } from '../server/project-catalog.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -96,6 +95,7 @@ process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
 process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images',
   { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro]!);
+const { projectMetadataFile } = await import('../server/project-catalog.ts');
 const { Machines } = await import('../server/machines.ts');
 const { createRuntime } = await import('../server/runtime.ts');
 const { Workspaces, projectVersion } = await import('../server/workspaces.ts');

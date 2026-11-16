@@ -4,7 +4,6 @@
  * 设计思路：先固定源码/二进制与自有夹具边界，再按完整 VM、boot、项目和运行身份记录生产回执及内核观察；不同层的完成/关闭证据分别核对，诊断输出不扩大实际验收范围。
  * Design: Pin sources/binaries and fixture ownership first, then record production receipts/kernel observations against complete VM/boot/project/run identity. Check completion/closure at each layer separately; diagnostics do not broaden actual acceptance.
  */
-import { projectMetadataFile } from '../server/project-catalog.ts';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -219,6 +218,7 @@ async function run(diagnosticDirectory?: string) {
   process.env.SAKURA_IMAGE_DIR = ownImages;
   process.env.SAKURA_IMAGE_PATH = base;
   process.env.TEMP = process.env.TMP = root;
+  const { projectMetadataFile } = await import('../server/project-catalog.ts');
   const { Machines } = await import('../server/machines.ts');
   const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
   const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');

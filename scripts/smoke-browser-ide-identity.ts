@@ -1,6 +1,5 @@
 /** 烟雾验收：验证已固定源码与明确释放夹具中的 Browser IDE 项目 UID 身份。
  * Smoke acceptance for Browser IDE project UID in source-pinned, explicitly released fixtures. */
-import { projectMetadataFile } from '../server/project-catalog.ts';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -284,6 +283,7 @@ async function runSmoke(setup: Setup, frozen: any) {
   await writeFile(proofFile, JSON.stringify(proof, null, 2) + '\n', { flag: 'wx' });
   process.env.SAKURA_DATA_DIR = setup.root; process.env.SAKURA_IMAGE_DIR = join(setup.workspace, '.data/images');
   process.env.TEMP = process.env.TMP = ownHost;
+  const { projectMetadataFile } = await import('../server/project-catalog.ts');
   const { Machines } = await import('../server/machines.ts');
   const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
   const { ProjectIdentities } = await import('../server/project-identity.ts');

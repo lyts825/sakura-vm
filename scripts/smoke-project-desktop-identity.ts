@@ -4,7 +4,6 @@
  * 设计思路：先固定源码/二进制与自有夹具边界，再按完整 VM、boot、项目和运行身份记录生产回执及内核观察；不同层的完成/关闭证据分别核对，诊断输出不扩大实际验收范围。
  * Design: Pin sources/binaries and fixture ownership first, then record production receipts/kernel observations against complete VM/boot/project/run identity. Check completion/closure at each layer separately; diagnostics do not broaden actual acceptance.
  */
-import { projectMetadataFile } from '../server/project-catalog.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -1824,6 +1823,7 @@ print(json.dumps({'groupsEmpty':all(not os.path.exists(path) or not open(path+'/
     proof.historicalEntrypoint = { path: 'scripts/smoke-single-app-windows.ts', sha256: proof.sourceBefore['scripts/smoke-single-app-windows.ts'], executed: false };
     proof.chains = await fixture.prepare(); proof.sourceGuardBefore = fixture.before;
     process.env.SAKURA_DATA_DIR = fixture.root; process.env.TEMP = process.env.TMP = fixture.root;
+    const { projectMetadataFile } = await import('../server/project-catalog.ts');
     const { Machines } = await import('../server/machines.ts');
     const { createSshKey } = await import('../server/seed.ts');
     const { Workspaces, projectSchema } = await import('../server/workspaces.ts');

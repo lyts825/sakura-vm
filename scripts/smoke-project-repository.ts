@@ -1,6 +1,5 @@
 /** 烟雾验收：验证项目 Git 仓库认证、网络、操作与身份边界。
  * Smoke acceptance for project Git authentication/network/operations and identity boundaries. */
-import { projectMetadataFile } from '../server/project-catalog.ts';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -67,6 +66,7 @@ async function run() {
   proof.base = { original: image, originalSha256: imageSha256, privateCopy: base, copiedSha256: imageSha256 };
   process.env.SAKURA_DATA_DIR = root; process.env.SAKURA_IMAGE_DIR = ownImages; process.env.SAKURA_IMAGE_PATH = base;
   process.env.TEMP = process.env.TMP = root;
+  const { projectMetadataFile } = await import('../server/project-catalog.ts');
   const { Machines } = await import('../server/machines.ts');
   const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
   const { Secrets } = await import('../server/secrets.ts');

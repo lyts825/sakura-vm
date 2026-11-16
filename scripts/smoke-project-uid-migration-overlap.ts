@@ -1,6 +1,5 @@
 /** 烟雾验收：验证迁移前后的项目 UID 与挂载目录重叠拒绝。
  * Smoke acceptance for UID/mount-directory overlap refusal across project migration. */
-import { projectMetadataFile } from '../server/project-catalog.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -68,6 +67,7 @@ process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
 process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images', { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro]!);
+const { projectMetadataFile } = await import('../server/project-catalog.ts');
 const { Machines } = await import('../server/machines.ts');
 const { createRuntime } = await import('../server/runtime.ts');
 const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
