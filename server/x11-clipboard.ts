@@ -773,18 +773,10 @@ export class X11Clipboard {
       check();
       let state = await this.state(id);
       const bundle = await this.bundle();
-      await this.controller(id, bundle, boot, signal);
-      check();
-      if (request.action === 'identify') {
-        const identity = z
-          .object({ image, sha256: digest })
-          .strict()
-          .parse(await this.command(id, bundle, { ...request, owner: state.owner }, signal));
-        check();
-        return identity;
-      }
       if (request.action === 'stop' || request.action === 'forget') {
         try {
+          await this.controller(id, bundle, boot, signal, true);
+          check();
           const raw = await this.command(id, bundle, { ...request, owner: state.owner }, signal);
           boot.check();
           const result = (request.action === 'stop' ? z.object({ stopped: z.literal(true) }).strict()
@@ -800,6 +792,16 @@ export class X11Clipboard {
           if (error instanceof AppError && error.status === 503) throw error;
           throw new AppError('Linux 应用原完整域清理未确认；原会话与准备租约保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');
         }
+      }
+      await this.controller(id, bundle, boot, signal);
+      check();
+      if (request.action === 'identify') {
+        const identity = z
+          .object({ image, sha256: digest })
+          .strict()
+          .parse(await this.command(id, bundle, { ...request, owner: state.owner }, signal));
+        check();
+        return identity;
       }
       if ('version' in request && request.version !== state.version)
         throw new AppError('Linux 剪贴板配置已变化，请刷新', 409);
