@@ -45,8 +45,19 @@ export type DesktopAuthority = z.output<typeof desktopAuthoritySchema> & { run: 
 const fixedEnvironment = 'env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C';
 const adapterStages = ['REQUEST', 'GUARD_IDENTITY', 'GUARD_RECORD', 'GUARD_NETWORK', 'GUARD_RUNTIME',
   'GUARD_FIREWALL', 'AUTHORITY', 'RUNTIME_CLEANUP', 'STREAM_NETWORK', 'STREAM_RELAY'] as const;
+// Never include a native refusal's free-form detail, project path or process arguments.
+const identityReasons = [
+  'REGISTRY_BUSY', 'IDENTITY_ABSENT', 'IDENTITY_INCOMPLETE', 'IDENTITY_STALE', 'UID_MAPPING_REPLACED',
+  'ACCOUNT_ABSENT', 'ACCOUNT_REPLACED', 'GROUP_REPLACED', 'SUPPLEMENTARY_GROUP_CHANGED', 'HOME_REPLACED',
+  'DIRECTORY_REPLACED', 'DIRECTORY_MIGRATION_REQUIRED', 'DIRECTORY_PROBE_TIMEOUT',
+  'EGRESS_BOOT_CHANGED', 'EGRESS_NAMESPACE_CHANGED', 'EGRESS_OWNER_ABSENT', 'EGRESS_OWNER_CHANGED',
+  'EGRESS_PENDING', 'EGRESS_STATE_INVALID', 'EGRESS_TABLE_CHANGED', 'EGRESS_TOOL_CHANGED', 'EGRESS_TOOL_FAILED',
+  'EGRESS_NNP_PENDING', 'EGRESS_NNP_PROCESS_CHANGED', 'EGRESS_NNP_PROCESS_LIMIT', 'EGRESS_NNP_RESTART_REQUIRED',
+  'EGRESS_NNP_SERVICE_UNSUPPORTED', 'EGRESS_NNP_SERVICE_UNVERIFIED', 'EGRESS_NNP_UNSUPPORTED', 'SYSTEM_TOOL_FAILED',
+] as const;
 const adapterReasons = ['CHECK_REJECTED', 'NOT_READY_CREDENTIAL', 'NOT_READY_PROCESS', 'NOT_READY_NESTED_X11',
-  'OBJECT_ABSENT', 'PERMISSION_DENIED', 'SYMLINK_REFUSED', 'OBJECT_BUSY', 'IO_FAILED', 'DATA_INVALID', 'VALIDATION_REJECTED'] as const;
+  'OBJECT_ABSENT', 'PERMISSION_DENIED', 'SYMLINK_REFUSED', 'OBJECT_BUSY', 'IO_FAILED', 'DATA_INVALID', 'VALIDATION_REJECTED',
+  ...identityReasons] as const;
 const adapterRefusalSchema = z.object({ ok: z.literal(false), code: z.enum(['DESKTOP_NOT_READY', 'DESKTOP_SCOPE_CHANGED']),
   stage: z.enum(adapterStages), reason: z.enum(adapterReasons), checkLine: z.number().int().min(0).max(8192) }).strict();
 
@@ -70,6 +81,9 @@ def desktop_adapter_refusal(error,stage):
    trace=trace.tb_next; frames+=1
   if trace is not None: line=0
   reason={errno.ENOENT:'OBJECT_ABSENT',errno.ESRCH:'OBJECT_ABSENT',errno.EACCES:'PERMISSION_DENIED',errno.EPERM:'PERMISSION_DENIED',errno.ELOOP:'SYMLINK_REFUSED',errno.EBUSY:'OBJECT_BUSY',errno.EAGAIN:'OBJECT_BUSY'}.get(error.errno,'IO_FAILED')
+ elif stage=='GUARD_IDENTITY' and type(error).__module__=='sakura_desktop_native' and type(error).__name__=='Refusal':
+  native=getattr(error,'code',None)
+  if type(native) is str and native in ${JSON.stringify(identityReasons)}: reason=native
  else:
   reason=waiting.get(str(error),reason)
   if isinstance(error,(ValueError,KeyError,IndexError,TypeError)): reason='DATA_INVALID'
