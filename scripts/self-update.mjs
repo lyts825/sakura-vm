@@ -10,7 +10,7 @@ import { cp, lstat, mkdir, mkdtemp, open, readFile, realpath, rename, rm, symlin
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { copyReleaseEntry, inside, releaseEntriesFor, requireReleaseHost, supportsControllerIpc, verifyReleaseManifest } from './release-manifest.mjs';
+import { copyReleaseEntry, inside, releaseEntriesFor, requireReleaseHost, supportsControllerIpc, verifyCandidateGpgAssets, verifyReleaseManifest } from './release-manifest.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -333,7 +333,7 @@ export async function stageUpdate(source, installation = root, options = {}) {
 }
 
 /** 执行前重验暂存目录、发行指纹、目标主机和健康回执。 / Revalidate a staged release's location, fingerprint, host and health receipt before execution. */
-export async function verifyStagedRelease(installation, version, hostOptions) {
+async function stagedRelease(installation, version, hostOptions) {
   const candidate = versionPath(installation, version);
   await validateInstallationPath(installation, candidate);
   if (version === '.') throw new Error('请选择已预检的新版本');
@@ -345,14 +345,19 @@ export async function verifyStagedRelease(installation, version, hostOptions) {
   await validateInstallationPath(installation, join(candidate, '.sakura-verified.json'));
   const verified = JSON.parse(await readFile(join(candidate, '.sakura-verified.json'), 'utf8'));
   if (verified.fingerprint !== manifest.fingerprint) throw new Error('候选版本的验证记录不匹配');
-  return candidate;
+  return { candidate, manifest };
+}
+
+export async function verifyStagedRelease(installation, version, hostOptions) {
+  return (await stagedRelease(installation, version, hostOptions)).candidate;
 }
 
 /** 仅在主机和候选核验通过后切换指针。 / Switch the pointer only after verifying the candidate and host. */
 export async function activateUpdate(version, installation = root, check = () => {}) {
-  await verifyStagedRelease(installation, version);
+  const { candidate, manifest } = await stagedRelease(installation, version);
   const before = await pointer(installation);
   if (before.active === version) return before;
+  await verifyCandidateGpgAssets(candidate, manifest);
   await check();
   await setPointer(installation, version, before.active, check, before);
   return await pointer(installation);

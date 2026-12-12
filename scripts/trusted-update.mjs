@@ -4,7 +4,7 @@ import { lstat, mkdir, open, readFile, readdir, realpath, rm } from 'node:fs/pro
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pointer, versionPath, stageUpdate, activateUpdate, rollbackUpdate, validateInstallationPath } from './self-update.mjs';
-import { requireReleaseHost, verifyReleaseManifest } from './release-manifest.mjs';
+import { requireReleaseHost, verifyCandidateGpgAssets, verifyReleaseManifest } from './release-manifest.mjs';
 
 const signatureName = 'sakura-release-signature.json';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -151,6 +151,7 @@ async function describe(installation, path, state) {
     await validateInstallationPath(installation, join(directory, '.sakura-verified.json'));
     const marker = JSON.parse(await readFile(join(directory, '.sakura-verified.json'), 'utf8'));
     if (marker.fingerprint !== result.manifest.fingerprint) throw new Error('候选健康记录无效');
+    if (path !== '.') await verifyCandidateGpgAssets(directory, result.manifest);
     return { ...entry, verified: true, version: result.manifest.version, fingerprint: result.manifest.fingerprint,
       publisher: result.publisher.label, source: result.publisher.source };
   } catch (error) { return { ...entry, error: '未认证或不可用：' + error.message }; }
@@ -163,8 +164,9 @@ export async function trustedUpdateView(installation) {
   });
   const candidates = [];
   for (const entry of entries) if (/^[a-f0-9]{32}$/.test(entry.name)) candidates.push(await describe(installation, 'versions/' + entry.name, state));
+  const status = path => candidates.find(candidate => candidate.path === path) ?? describe(installation, path, state);
   return { trustRevision: state.revision, publishers: state.publishers, candidates,
-    active: await describe(installation, current.active, state), previous: current.previous ? await describe(installation, current.previous, state) : null };
+    active: await status(current.active), previous: current.previous ? await status(current.previous) : null };
 }
 export async function stageTrustedUpdate(installation, input, options = {}) {
   return locked(installation, async () => {
@@ -200,7 +202,7 @@ export async function activateTrustedUpdate(installation, input, check = () => {
     await requireReleaseHost(installation);
     await requireReleaseHost(path);
     const health = await describe(installation, input.path, state);
-    if (!health.verified) throw new Error('候选健康记录无效');
+    if (!health.verified) throw new Error(health.error || '候选健康记录无效');
     await rememberAccepted(installation, state, candidate, check);
     await check(); return activateUpdate(input.path, installation, check);
   });

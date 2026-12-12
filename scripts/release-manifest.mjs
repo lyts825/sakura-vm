@@ -48,6 +48,24 @@ export async function copyReleaseEntry(root, output, entry, filter) {
   await gpgAssetDirectory(output, folder, false);
 }
 
+/** 权限不在文件指纹内。仅在副本可复用或即将启用时检查，不改变旧包验签和当前版本启动。
+ * ACLs are outside the release fingerprint. Recheck copies before reuse and activation. */
+export async function verifyCandidateGpgAssets(root, manifest) {
+  if (process.platform !== 'win32' ||
+      !manifest.files.some(file => /^\.sakura-server\/assets\/gpg-agent-host\//i.test(file.path))) return;
+  try {
+    const { gpgAssetDirectory } = await import('./gpg-asset-directory.mjs');
+    const folder = join(root, '.sakura-server', 'assets', 'gpg-agent-host');
+    for (const name of ['manifest.json', 'relay.exe']) {
+      const info = await lstat(join(folder, name));
+      if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1) throw new Error('GPG_ASSET_FILE_TYPE');
+    }
+    await gpgAssetDirectory(root, folder, false);
+  } catch (cause) {
+    throw new Error('候选版本的 Windows GPG 中继文件或权限校验失败，请核对安装环境并重新暂存', { cause });
+  }
+}
+
 /** 仅在组装新包时跳过已识别的 GPG 备份和暂存目录。旧版清单仍按实际文件逐项核对。
  * Exclude known GPG work directories only when assembling a new package. Never filter historical verification. */
 export async function copyReleaseBuild(root, output) {
