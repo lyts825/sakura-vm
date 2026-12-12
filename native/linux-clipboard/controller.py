@@ -490,11 +490,13 @@ def desktop_authority(proof):
         fields = (pane / 'stat').read_text().rsplit(') ', 1)[1].split()
         require(fields[0] not in ('Z', 'X') and fields[19] == record['paneStartTicks']
                 and (pane / 'cgroup').read_text() == '0::/' + run['cgroupName'] + '\n', 'Desktop 原 pane PID 已退出或复用')
-        tmux = subprocess.run([core['tool']('tmux'), 'list-panes', '-t', record['session'], '-F',
-                               '#{session_id}\t#{pane_id}\t#{pane_pid}\t#{pane_dead}'],
+        # tmux can escape literal tabs in -F. Use printable separators and inspect every window of the exact session.
+        tmux = subprocess.run([core['tool']('tmux'), 'list-panes', '-s', '-t', '=' + record['session'] + ':', '-F',
+                               '#{session_id} #{pane_id} #{pane_pid} #{pane_dead}'],
                               env=core['CLEAN_ENV'], capture_output=True, timeout=5)
+        expected_pane = [record['sessionId'], record['paneId'], str(record['panePid']), '0']
         require(tmux.returncode == 0 and len(tmux.stdout) <= 4096 and len(tmux.stderr) <= 4096
-                and tmux.stdout.decode().splitlines() == ['\t'.join([record['sessionId'], record['paneId'], str(record['panePid']), '0'])],
+                and any(tmux.stdout == (sep.join(expected_pane) + '\n').encode('ascii') for sep in (' ', '\t')),
                 'Desktop 原 tmux session/pane 已改变')
     except BaseException:
         if directory_fd >= 0: os.close(directory_fd)
