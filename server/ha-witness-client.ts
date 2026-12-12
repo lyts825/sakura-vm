@@ -122,7 +122,8 @@ export class HaWitnessClient {
   async status(input: unknown) {
     const value = haWitnessIdentitySchema.parse(input);
     const result = await this.call('/v1/status', value).catch((error: unknown) => {
-      if (error instanceof HaWitnessHttpError && error.upstreamStatus === 404)
+      if (error instanceof HaWitnessHttpError && error.upstreamStatus === 404 &&
+          error.code === 'HA_WITNESS_NOT_REGISTERED')
         throw new AppError('见证节点未登记此来源实例', 404, 'HA_WITNESS_NOT_REGISTERED');
       throw error;
     }) as {

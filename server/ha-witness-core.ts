@@ -534,7 +534,7 @@ export class HaWitness {
     const identity = haWitnessIdentitySchema.parse(raw);
     const vm = this.known.get(identity.sourceVmId);
     if (!vm || vm.sourceHostId !== identity.sourceHostId)
-      throw new AppError('未登记此来源实例', 404);
+      throw new AppError('未登记此来源实例', 404, 'HA_WITNESS_NOT_REGISTERED');
     return vm;
   }
 

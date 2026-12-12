@@ -15,19 +15,21 @@ type HttpsOptions = {
   fingerprint?: string; ca?: Buffer; timeoutMs?: number; maxResponseBytes?: number; signal?: AbortSignal;
 };
 
-/** Keep the authenticated HTTP status available without forwarding upstream bodies. */
+/** Only an authenticated v1 status reply can permanently end registration discovery. */
+function missingRegistration(raw: string) {
+  try {
+    const body = JSON.parse(raw);
+    if (!body || typeof body !== 'object' || typeof body.error !== 'string') return false;
+    // Older witnesses returned this exact one-field JSON envelope.
+    return Object.keys(body).length === 1 ? body.error === '未登记此来源实例' :
+      Object.keys(body).length === 2 && body.code === 'HA_WITNESS_NOT_REGISTERED';
+  } catch { return false; }
+}
+
+/** Keep the HTTP status and the recognized code only, never the upstream body. */
 export class HaWitnessHttpError extends AppError {
-  /**
-   * 入口 / Entry: HaWitnessHttpError.constructor.
-   * 功能：建立 HaWitnessHttpError 的发送有界见证 HTTPS 请求并分类上游错误上下文，绑定本实例使用的依赖、初始状态及下述字段。
-   * Purpose: Constructs the HaWitnessHttpError context for this module's responsibility: Sends bounded witness HTTPS requests and classifies upstream failures, refusing credentials embedded in URLs. Instance dependencies and initial fields are bound below.
-   * 输入 / Inputs: upstreamStatus: number
-   * 输出 / Returns: 初始化后的实例 / initialized instance.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
-  constructor(readonly upstreamStatus: number) {
-    super(`见证上游返回 HTTP ${upstreamStatus}`, 502);
+  constructor(readonly upstreamStatus: number, missing = false) {
+    super(`见证上游返回 HTTP ${upstreamStatus}`, 502, missing ? 'HA_WITNESS_NOT_REGISTERED' : undefined);
   }
 }
 
@@ -85,17 +87,24 @@ export function haHttpsRequest(urlText: string, method: 'GET' | 'POST',
       let size = 0;
       response.on('data', (chunk: Buffer) => {
         size += chunk.length;
-        if (size > (options.maxResponseBytes || 64 * 1024))
-          request.destroy(new AppError('见证响应过大', 502));
-        else chunks.push(chunk);
+        if (size > (options.maxResponseBytes || 64 * 1024)) {
+          const error = new AppError('见证响应过大', 502);
+          reject(error);
+          request.destroy(error);
+        } else chunks.push(chunk);
       });
       response.on('end', () => {
-        try {
-          if (!response.statusCode || response.statusCode < 200 || response.statusCode >= 300)
-            throw new HaWitnessHttpError(response.statusCode || 0);
-          const raw = Buffer.concat(chunks).toString('utf8');
-          resolve(raw ? JSON.parse(raw) : null);
-        } catch (error) { reject(error); }
+        const raw = Buffer.concat(chunks).toString('utf8');
+        const status = response.statusCode || 0;
+        if (status < 200 || status >= 300) {
+          const missing = status === 404 && url.pathname === '/v1/status' &&
+            response.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() === 'application/json' &&
+            missingRegistration(raw);
+          reject(new HaWitnessHttpError(status, missing));
+          return;
+        }
+        try { resolve(raw ? JSON.parse(raw) : null); }
+        catch { reject(new AppError('见证上游响应不是有效的 JSON', 502)); }
       });
       response.on('error', reject);
     });
