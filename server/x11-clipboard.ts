@@ -16,6 +16,7 @@ import type { Project } from './project-config.ts';
 import { readStore, writeStore } from './local-store.ts';
 import { quote } from './shell.ts';
 import { guestTask } from './guest-task.ts';
+import { apkPrepare, aptPrepare } from './desktop-packages.ts';
 import { Jobs } from './jobs.ts';
 import { projectNetworkCheckScript, projectNetworkNamespace } from './project-network-isolation.ts';
 import { x11SourceBundle } from './x11-clipboard-assets.ts';
@@ -634,6 +635,19 @@ export class X11Clipboard {
         const bundle = await this.bundle();
         boot.check();
         this.require(id, signal);
+        const alpine = this.machines.get(id).distro === 'alpine';
+        const compiler = this.transport === 'wayland' ? [] : alpine
+          ? ['g++', 'libx11-dev', 'libxcb-dev']
+          : ['g++', 'libx11-dev', 'libx11-xcb-dev', 'libxcb1-dev'];
+        const packages = [...compiler, 'dbus', 'python3'];
+        const label = this.transport === 'wayland' ? 'Wayland' : 'Linux X11';
+        log(`正在检查 ${label} 剪贴板代理依赖…\n`);
+        // The directory check itself requires Python. Finish any package work before publishing sources.
+        const dependencies = alpine ? apkPrepare(packages) : aptPrepare(packages);
+        const installed = await guestTask(this.machines, id, `set -eu\n${dependencies}`, signal, log);
+        boot.check();
+        this.require(id, signal);
+        if (installed.code !== 0) throw new AppError('Linux 原生剪贴板依赖安装失败，请查看安装日志', 409);
         const checked = await this.machines.exec(id, this.directoryScript(bundle), 10000, signal);
         if (checked.code !== 0) throw new AppError('无法准备 Linux 原生源码目录', 409);
         for (const file of bundle.manifest.files) {
@@ -641,16 +655,7 @@ export class X11Clipboard {
         }
         if (this.transport === 'wayland') await this.publish(id, bundle, 'manifest.json', boot, signal);
         boot.check();
-        const distro = this.machines.get(id).distro;
-        const dependencies =
-          this.transport === 'wayland'
-            ? distro === 'alpine' ? 'apk add --no-cache --timeout 30 dbus python3'
-              : 'export DEBIAN_FRONTEND=noninteractive\napt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update\n' +
-                'apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends dbus python3'
-            : distro === 'alpine'
-            ? 'apk add --no-cache --timeout 30 g++ libx11-dev libxcb-dev dbus python3'
-            : 'export DEBIAN_FRONTEND=noninteractive\napt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update\n' +
-              'apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends g++ libx11-dev libx11-xcb-dev libxcb1-dev dbus python3';
+
         const manifestWriter =
           `import hashlib,json,os\nfrom pathlib import Path\np=Path(${JSON.stringify(bundle.directory)})\n` +
           `q=p/'libSakuraClipboard.so'\nq.chmod(0o555)\nb=q.read_bytes()\n` +
@@ -663,13 +668,11 @@ export class X11Clipboard {
             `-o libSakuraClipboard.so.new -lX11 -lX11-xcb -lxcb -ldl -pthread\n` +
             `chmod 555 libSakuraClipboard.so.new\n` +
             `mv -f libSakuraClipboard.so.new libSakuraClipboard.so\n/usr/bin/python3 -I -S -c ${quote(manifestWriter)}`;
-        const label = this.transport === 'wayland' ? 'Wayland' : 'Linux X11';
-        log(`正在安装依赖并准备 ${label} 剪贴板代理…\n`);
+        log(`正在准备 ${label} 剪贴板代理…\n`);
         const build = await guestTask(
           this.machines,
           id,
-          `set -eu\n${dependencies}\ncd ${quote(bundle.directory)}\n` +
-            prepare,
+          `set -eu\ncd ${quote(bundle.directory)}\n${prepare}`,
           signal,
           log,
         );
