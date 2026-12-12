@@ -43,6 +43,7 @@ export const singleAppProgram = z.string().regex(/^[A-Za-z][A-Za-z0-9+._-]{0,63}
 export const singleAppClipboard = z.object({ copy: z.boolean(), paste: z.boolean() }).strict();
 const clipboardStoreSchema = z.object({ version: z.literal(1), rules: z.record(singleAppProgram, singleAppClipboard) }).strict()
   .refine(value => Object.keys(value.rules).length <= 64, '单应用剪贴板规则不能超过 64 条');
+type ClipboardRules = z.infer<typeof clipboardStoreSchema>['rules'];
 export const singleAppInput = z.object({ program: singleAppProgram,
   args: z.array(z.string().max(256).refine(value => !/[\x00-\x1f]/.test(value))).max(12).default([]),
   resolution: z.enum(['800x600', '1024x768', '1280x800']).default('1024x768'),
@@ -332,59 +333,41 @@ export class SingleAppWindows {
     if (journal.sessions.some(session => session.vmId !== id)) throw new AppError('单应用登记属于其他实例', 409, 'SINGLE_APP_HOST_CHANGED');
     return journal;
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.sync.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `journal` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `journal` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.readJournal`, `this.sessions.get`, `matchOriginal`, `this.disconnect` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.readJournal`, `this.sessions.get`, `matchOriginal`, `this.disconnect`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `current`; `saved.phase !== 'stopped'`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `journal`.
-   * 副作用 / Effects: `this.sessions.set`; 更新 / updates `saved.revoked`, `current.revoked`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+  /** 先核对整份登记。所有新增会话都通过同一份规则后，才写入内存。
+   * Validate every incoming session and one policy snapshot before publishing any new session. */
   private async sync(id: string) {
     const journal = await this.readJournal(id);
+    let rules: ClipboardRules | undefined;
+    for (const saved of journal.sessions) {
+      const current = this.sessions.get(saved.id);
+      if (current) matchOriginal(current, saved);
+      else if (saved.phase !== 'stopped') this.enforcePolicy(saved, rules ??= this.policyRules(id));
+    }
     for (const saved of journal.sessions) {
       const current = this.sessions.get(saved.id);
       if (current) {
-        matchOriginal(current, saved);
         saved.revoked ||= current.revoked;
         current.revoked ||= saved.revoked;
         if (saved.phase !== 'stopped') continue;
         this.disconnect(saved.id);
       }
       this.sessions.set(saved.id, saved);
-      if (saved.phase !== 'stopped') this.enforcePolicy(saved);
     }
     return journal;
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.load.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `loading` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `loading` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.loaded.get`, `inline`, `this.loaded.set` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.loaded.get`, `inline`, `this.loaded.set`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `!loading`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `loading`.
-   * 副作用 / Effects: `this.loaded.set`; 更新 / updates `loading`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  /** 并发首次读取共享一次结果。失败只清除本次读取，修复登记或规则后可重试。
+   * Share the initial read and evict only its own rejected promise. */
   private async load(id: string) {
-    let loading = this.loaded.get(id);
-    if (!loading) {
-      loading = (async () => {
-        const journal = await this.readJournal(id);
-        for (const session of journal.sessions) {
-          this.sessions.set(session.id, session);
-          if (session.phase !== 'stopped') this.enforcePolicy(session);
-        }
-      })();
-      this.loaded.set(id, loading);
+    const pending = this.loaded.get(id);
+    if (pending) return pending;
+    const loading = this.sync(id).then(() => {});
+    this.loaded.set(id, loading);
+    try { await loading; }
+    catch (error) {
+      if (this.loaded.get(id) === loading) this.loaded.delete(id);
+      throw error;
     }
-    return loading;
   }
   /**
    * 入口 / Entry: SingleAppWindows.save.
@@ -613,27 +596,19 @@ export class SingleAppWindows {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   private clipboardFile(id: string) { return join(vmDir(id), 'single-app-clipboard.json'); }
-  /**
-   * 入口 / Entry: SingleAppWindows.enforcePolicy.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；处理结果记录到 `session.revoked`（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; the outcome is recorded in `session.revoked`. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `clipboardStoreSchema.parse`, `readFileSync`, `this.clipboardFile`, `this.disconnect` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `clipboardStoreSchema.parse`, `readFileSync`, `this.clipboardFile`, `this.disconnect`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `(error as NodeJS.ErrnoException).code === 'ENOENT'`; `rule && ((session.clipboard.copy && !rule.copy) || (session.clipboard.paste && !rule.paste))`.
-   * 输入 / Inputs: session: Session
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: 更新 / updates `rules`, `session.revoked`.
-   * 拒绝 / Refusals: 异常 / errors `new AppError('单应用剪贴板规则无法核对', 409, 'SINGLE_APP_CLIPBOARD_POLICY_CHANGED')`.
-   * 失败处理：catch 分支执行 `if ((error as NodeJS.ErrnoException).code === 'ENOENT') rules = {}; else { this.disconnect(session.id); throw new AppError('单…`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `if ((error as NodeJS.ErrnoException).code === 'ENOENT') rules = {}; else { this.disconnect(session.id); throw new AppError('单…`; these statements determine whether a failure is absorbed or rejected again.
-   */
-  private enforcePolicy(session: Session) {
-    let rules: z.infer<typeof clipboardStoreSchema>['rules'];
-    try { rules = clipboardStoreSchema.parse(JSON.parse(readFileSync(this.clipboardFile(session.vmId), 'utf8'))).rules; }
+  private policyRules(id: string): ClipboardRules {
+    try { return clipboardStoreSchema.parse(JSON.parse(readFileSync(this.clipboardFile(id), 'utf8'))).rules; }
     catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') rules = {};
-      else { this.disconnect(session.id); throw new AppError('单应用剪贴板规则无法核对', 409, 'SINGLE_APP_CLIPBOARD_POLICY_CHANGED'); }
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+      throw new AppError('单应用剪贴板规则无法核对', 409, 'SINGLE_APP_CLIPBOARD_POLICY_CHANGED');
     }
+  }
+
+  /** 接入、列出或复查连接时重新读取规则。读取失败必须断开已有连接。
+   * Recheck the latest rules on access and disconnect when a live policy cannot be verified. */
+  private enforcePolicy(session: Session, rules?: ClipboardRules) {
+    try { rules ??= this.policyRules(session.vmId); }
+    catch (error) { this.disconnect(session.id); throw error; }
     const rule = rules[session.program];
     if (rule && ((session.clipboard.copy && !rule.copy) || (session.clipboard.paste && !rule.paste))) {
       session.revoked = true; this.disconnect(session.id);
