@@ -924,7 +924,9 @@ class Broker:
                     "Compositor child identity changed")
             child = process_identity(child_pid)
             require(child["created"] == self.session["compositorChildCreated"] and child["parent"] == identity["pid"] and
-                    child["image"] == "/usr/bin/kwin_wayland" and child["uid"] == identity["uid"] and
+                    child["image"] == self.session.get("compositorChildImage", "/usr/bin/kwin_wayland") and
+                    child["image"] in ("/usr/bin/kwin_wayland", "/usr/local/lib/sakura-project-desktop/plain/kwin_wayland") and
+                    child["uid"] == identity["uid"] and
                     child["network"] == identity["network"], "Compositor child identity changed")
             directory = Path("/proc") / str(child_pid)
             raw = (directory / "cmdline").read_bytes()

@@ -297,6 +297,32 @@ def owns_socket(pid, inode):
     return found
 
 
+def kwin_child_image(child):
+    if child["image"] == "/usr/bin/kwin_wayland":
+        return True
+    image = Path("/usr/local/lib/sakura-project-desktop/plain/kwin_wayland")
+    if child["image"] != str(image):
+        return False
+    # Only the capability-free, byte-identical backend installed for the project wrapper is allowed.
+    secure_directory(image.parent)
+    vendor = Path("/usr/bin/kwin_wayland")
+    secure_directory(vendor.parent)
+    info, source = image.lstat(), vendor.lstat()
+    require(stat.S_ISREG(source.st_mode) and source.st_uid == 0 and source.st_nlink == 1
+            and not source.st_mode & 0o6022 and source.st_mode & 0o001, "系统 KWin 映像身份不符")
+    require(stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o755 and info.st_uid == 0 and info.st_nlink == 1
+            and "security.capability" not in os.listxattr(image, follow_symlinks=False)
+            and os.path.samestat(info, os.stat(Path("/proc") / str(child["pid"]) / "exe")), "项目 KWin 映像身份不符")
+    limit = 64 * 1024 * 1024
+    def unchanged(path, before):
+        after = path.lstat()
+        return (os.path.samestat(before, after) and before.st_ctime_ns == after.st_ctime_ns
+                and before.st_mode == after.st_mode and before.st_uid == after.st_uid
+                and before.st_nlink == after.st_nlink and before.st_size == after.st_size)
+    require(0 < info.st_size == source.st_size <= limit and read_bytes(image, limit) == read_bytes(vendor, limit)
+            and unchanged(image, info) and unchanged(vendor, source), "项目 KWin 与系统版本不一致")
+    return True
+
 # 核对 compositor 的真实创建、UID、映像、网络与 socket 所有权，拒绝仅路径或进程名证明。
 # Verify compositor birth/UID/image/network/socket ownership rather than relying on path/name alone.
 def compositor_actor(peer, endpoint):
@@ -316,7 +342,7 @@ def compositor_actor(peer, endpoint):
     for item in children.split():
         try:
             child = process(int(item))
-            if not child or child["parent"] != peer["pid"] or child["image"] != "/usr/bin/kwin_wayland":
+            if not child or child["parent"] != peer["pid"] or not kwin_child_image(child):
                 continue
             require(child["uid"] == peer["uid"] and child["network"] == peer["network"], "合成器子进程身份不符")
             raw = kernel_bytes(Path("/proc") / item.decode() / "cmdline", 65536)
@@ -331,7 +357,7 @@ def compositor_actor(peer, endpoint):
                     listening_inode(child["pid"], endpoint) == inode and process(child["pid"])["created"] == child["created"],
                     "合成器子进程的监听 FD 已变化")
             candidates.append({"compositorChildPid": child["pid"], "compositorChildCreated": child["created"],
-                               "compositorChildFd": fd})
+                               "compositorChildFd": fd, "compositorChildImage": child["image"]})
         except (FileNotFoundError, ProcessLookupError):
             continue
     require(len(candidates) == 1 and process(peer["pid"])["created"] == peer["created"], "需要唯一已就绪的 KWin wrapper 子进程")

@@ -20,6 +20,7 @@ import {
   desktopProjectEnvironment,
   desktopProjectPrepare,
   desktopProjectVersionProbe,
+  desktopProjectWaylandPrepare,
   desktopUidCommand,
   desktopCommands,
   desktopProjectImePrepare,
@@ -270,18 +271,10 @@ export class ProjectDesktops {
     this.assertLive(id, live);
     return next;
   }
-  /**
-   * 入口 / Entry: ProjectDesktops.installed.
-   * 功能：从当前输入或状态计算 `result.code === 0`，供调用方后续验证或使用。
-   * Purpose: Computes `result.code === 0` from current inputs/state for the caller to validate or consume.
-   * 输入 / Inputs: id: string; signal: AbortSignal optional
-   * 输出 / Returns: `result.code === 0`.
-   * 副作用 / Effects: `this.machines.exec`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+  /** 返回自动模式会选择的桌面类型，未安装或依赖不完整时返回 null。 */
   private async installed(id: string, signal?: AbortSignal) {
     const result = await this.machines.exec(id, desktopProjectVersionProbe, 10000, signal);
-    return result.code === 0;
+    return result.code !== 0 ? null : result.stdout.trim() === 'wayland-only' ? 'wayland' : 'x11';
   }
   /**
    * 入口 / Entry: ProjectDesktops.beforeChange.
@@ -579,10 +572,14 @@ export class ProjectDesktops {
           const preferences = capturedInput === undefined && prior?.version === 2 ? prior.preferences
             : desktopPreferencesSchema.parse(action === 'configure' && prior?.version === 2 ? { ...prior.preferences, ...capturedInput } : capturedInput || {});
           const distro = this.machines.get(id).distro || 'alpine';
-          if (['configure', 'ime'].includes(action) && !await this.installed(id, executionSignal)) throw new AppError('请先安装 KDE Desktop', 409);
-          if (action === 'install' || !await this.installed(id, executionSignal)) {
-            const packages = await this.packages(id, desktopProjectPrepare(distro, preferences), pending!, pins.live, executionSignal, log);
-            if (packages.code !== 0) return packages;
+          const installed = action === 'install' ? null : await this.installed(id, executionSignal);
+          if (['configure', 'ime'].includes(action) && !installed) throw new AppError('请先安装 KDE Desktop', 409);
+          const wayland = preferences.sessionType === 'wayland' || (preferences.sessionType === 'auto' && installed === 'wayland');
+          if (!installed || wayland) {
+            // Refresh the project-only adapter after a distro update without reinstalling the desktop packages.
+            const script = installed ? desktopProjectWaylandPrepare : desktopProjectPrepare(distro, preferences);
+            const result = await this.packages(id, script, pending!, pins.live, executionSignal, log);
+            if (result.code !== 0) return result;
           }
           if (action === 'ime') {
             const packages = await this.packages(id, desktopProjectImePrepare(distro), pending!, pins.live, executionSignal, log);

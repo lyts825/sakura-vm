@@ -678,6 +678,7 @@ export function desktopUidCommand(runId: string, input: DesktopPreferences, dist
     .replaceAll('/etc/sakura/desktop-preferences', '$SAKURA_DESKTOP_RUNTIME/preferences')
     .replaceAll('/usr/local/libexec/sakura-plasma-session', '$SAKURA_DESKTOP_RUNTIME/plasma-session')
     .replaceAll('/usr/local/libexec/sakura-apply-layout', '$SAKURA_DESKTOP_RUNTIME/apply-layout')
+    .replaceAll('/usr/local/libexec/sakura-plasma', projectPlasma)
     .replaceAll('file://$HOME/', 'file://$HOME/')
     .replace('Xvnc :1', (distro === 'alpine' ? '/usr/bin/Xvnc' : '/usr/bin/Xtigervnc') + ' :1');
   /**
@@ -735,6 +736,77 @@ export function desktopProjectEnvironment(environment: Record<string, string> = 
   return Object.fromEntries(Object.entries(environment).filter(([key]) => !/^(?:HOME$|USER$|LOGNAME$|SAKURA_DESKTOP_|DISPLAY$|XAUTHORITY$|DBUS_|WAYLAND_|XDG_RUNTIME_DIR$|SESSION_MANAGER$)/.test(key)));
 }
 
+// The vendor wrapper resolves its backend through PATH. Keep project-only files out of the system session.
+const projectPlasma = '/usr/local/lib/sakura-project-desktop';
+const projectKwinWrapper = desktopInstall.match(/<<'SAKURA_KWIN'\n([\s\S]*?)\nSAKURA_KWIN/)![1];
+const projectAdapter = String.raw`import os,stat,tempfile
+from pathlib import Path
+
+os.umask(0o022)
+base = Path('${projectPlasma}')
+def directory(path):
+    info = path.lstat()
+    assert stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022 and info.st_mode & 0o001
+
+def trusted(path):
+    info = path.lstat()
+    assert stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o6022 and info.st_nlink == 1
+    return info
+
+def publish(path, data, mode):
+    if os.path.lexists(path):
+        info = trusted(path)
+        if (stat.S_IMODE(info.st_mode) == mode and info.st_size == len(data)
+                and 'security.capability' not in os.listxattr(path) and path.read_bytes() == data):
+            return
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix='.desktop-project-')
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fchmod(stream.fileno(), mode)
+            os.fsync(stream.fileno())
+        assert 'security.capability' not in os.listxattr(temporary)
+        os.replace(temporary, path)
+        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try: os.fsync(parent)
+        finally: os.close(parent)
+    finally:
+        if os.path.lexists(temporary): os.unlink(temporary)
+
+directory(Path('/etc'))
+directory(Path('/usr'))
+for path in [Path('/usr/local'), Path('/usr/local/lib'), base]:
+    path.mkdir(mode=0o755, exist_ok=True)
+    directory(path)
+
+wrapper = ${JSON.stringify(projectKwinWrapper)}
+vendor = Path('/usr/bin/kwin_wayland')
+search = '/usr/bin:/bin'
+if Path('/usr/bin/kwin_wayland_wrapper').is_file() and vendor.exists() and 'security.capability' in os.listxattr(vendor):
+    # CAP-bound project users cannot execute a capability-bearing KWin. Copy only its bytes, never its privileges.
+    directory(Path('/usr/bin'))
+    info = trusted(vendor)
+    assert info.st_mode & 0o001 and 0 < info.st_size <= 64 * 1024 * 1024
+    plain = base / 'plain'
+    plain.mkdir(mode=0o755, exist_ok=True)
+    directory(plain)
+    def same_vendor():
+        current = trusted(vendor)
+        return (os.path.samestat(info, current) and current.st_mode == info.st_mode
+                and current.st_size == info.st_size and current.st_ctime_ns == info.st_ctime_ns)
+    body = vendor.read_bytes()
+    assert len(body) == info.st_size and same_vendor()
+    publish(plain / 'kwin_wayland', body, 0o755)
+    assert same_vendor()
+    search = str(plain) + ':' + search
+wrapper = wrapper.replace('exec "$kwin"', 'export PATH=' + search + '\nexec "$kwin"')
+publish(base / 'kwin_wayland_wrapper', wrapper.encode(), 0o755)
+publish(Path('/etc/sakura-desktop-project-version'), b'1\n', 0o644)
+`;
+const projectAdminEnvironment = 'env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C';
+export const desktopProjectWaylandPrepare = projectAdminEnvironment + ' /usr/bin/python3 -I -S -c ' + quote(projectAdapter);
+
 /** Packages and system adapters never receive project cwd, PATH, environment or hooks. */
 /**
  * 入口 / Entry: desktopProjectPrepare.
@@ -751,23 +823,11 @@ export function desktopProjectPrepare(distro: string, input: DesktopPreferences)
   desktopPreferencesSchema.parse(input);
   const packages = distro === 'alpine' ? desktopInstall.match(/apk add --no-cache[\s\S]*?xauth xdpyinfo xrandr python3 iproute2 setpriv/)![0] + ' tmux iptables' :
     aptPrepare([...desktopDebianPackages, 'tmux', 'iptables']);
-  const wrapper = desktopInstall.match(/<<'SAKURA_KWIN'\n([\s\S]*?)\nSAKURA_KWIN/)![1];
-  const adapter = `import os,stat,tempfile\nfrom pathlib import Path\n` +
-    `for path in ['/etc','/usr','/usr/local','/usr/local/libexec','/usr/local/libexec/sakura-plasma']:\n` +
-    ` try: os.mkdir(path,0o755)\n except FileExistsError: pass\n` +
-    ` info=os.lstat(path)\n assert stat.S_ISDIR(info.st_mode) and info.st_uid==0 and not info.st_mode&0o022\n` +
-    `def publish(path,data,mode):\n` +
-    ` if os.path.lexists(path):\n  info=os.lstat(path)\n  assert stat.S_ISREG(info.st_mode) and info.st_uid==0 and not info.st_mode&0o022 and info.st_nlink==1\n` +
-    ` fd,temporary=tempfile.mkstemp(dir=os.path.dirname(path),prefix='.desktop-project-')\n` +
-    ` try:\n  with os.fdopen(fd,'wb') as stream:\n   stream.write(data);stream.flush();os.fchmod(stream.fileno(),mode);os.fsync(stream.fileno())\n` +
-    `  os.replace(temporary,path)\n finally:\n  if os.path.lexists(temporary):os.unlink(temporary)\n` +
-    ` os.sync()\n` +
-    `publish('/usr/local/libexec/sakura-plasma/kwin_wayland_wrapper',${JSON.stringify(wrapper)}.encode(),0o755)\n` +
-    `publish('/etc/sakura-desktop-project-version',b'1\\n',0o644)\n`;
-  const script = 'set -eu\ncd /\n' + packages + '\n/usr/bin/python3 -I -S -c ' + quote(adapter) + '\n' +
+  const script = 'set -eu\ncd /\n' + packages + '\n' + desktopProjectWaylandPrepare + '\n' +
     (distro === 'alpine' ? 'rc-service dbus start' : 'systemctl start dbus');
-  return `env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C /bin/sh -c ${quote(script)}`;
+  return projectAdminEnvironment + ' /bin/sh -c ' + quote(script);
 }
 
-export const desktopProjectVersionProbe = 'env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C /bin/sh -c ' +
-  quote("grep -qx '1' /etc/sakura-desktop-project-version && test -x /usr/bin/tmux && command -v iptables >/dev/null && (command -v startplasma-x11 >/dev/null || command -v startplasma-wayland >/dev/null)");
+export const desktopProjectVersionProbe = projectAdminEnvironment + ' /bin/sh -c ' +
+  quote("grep -qx '1' /etc/sakura-desktop-project-version && test -x /usr/bin/tmux && command -v iptables >/dev/null && " +
+    "(command -v startplasma-x11 >/dev/null || (command -v startplasma-wayland >/dev/null && echo wayland-only))");
