@@ -440,7 +440,29 @@ export class ProjectDesktops {
       throw new AppError('Desktop 原完整域清理未确认；已保留原票据：' + (error as Error).message, 503, 'DESKTOP_CLEANUP_FAILED');
     }
   }
-  /** 仅恢复同一次启动中仍与探测结果一致的项目桌面。 */
+  /** 自动恢复只回收已证实退出的原会话，或在新启动的客户机中确认不存在的旧会话。
+   * A failed readiness probe alone never authorizes retiring the original session. */
+  private async endedForRestore(id: string, binding: ProjectDesktopBinding, signal?: AbortSignal) {
+    const original = binding.execution.record;
+    const process = this.process(id, binding);
+    try {
+      // 冷启动后正文已不存在。先独立核对客户机的启动身份、进程组及本机完整记录。
+      const status = await process.status(signal);
+      const rebooted = status.status === 'absent' && !status.record && status.bootId !== original.bootId;
+      const ended = status.bootId === original.bootId && (
+        (status.status === 'exited' && same(status.record, original)) ||
+        (status.status === 'stopped' && same(status.record, { ...original, phase: 'stopped' }))
+      );
+      if (!rebooted && !ended) return false;
+      const saved = await process.metadata();
+      return same(saved, original) || same(saved, { ...original, phase: 'stopped' });
+    } catch {
+      // 只读复核仍不确定，保留绑定和代理。后续查看会重新核对，不发布旧的就绪状态。
+      return false;
+    }
+  }
+
+  /** 仅恢复仍与探测结果一致的项目桌面。并发替换绑定或实例后放弃旧请求。 */
   async restore(id: string, signal?: AbortSignal) {
     const live = this.machines.live.get(id);
     if (!live) return null;
@@ -458,9 +480,13 @@ export class ProjectDesktops {
       } catch {
         if (!current()) return null;
       }
-    }
+    } else if (binding.state !== 'stopped') return null;
     const stopped = binding.state === 'stopped' ? binding :
-      await this.machines.locked(id, () => this.stop(id, { binding, current }));
+      await this.machines.locked(id, async () => {
+        if (!current() || this.pending.has(id) || !await this.endedForRestore(id, binding, signal)) return;
+        if (!current() || this.pending.has(id)) return;
+        return this.stop(id, { binding, current });
+      });
     if (!current() || !stopped) return null;
     return this.workspaces.projects.with(id, binding.projectId, async () => {
       const captured = await this.workspaces.config(id);
