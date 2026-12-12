@@ -899,6 +899,8 @@ def main(request):
         require(type(request["enabled"]) is bool and type(request["generation"]) is int
                 and 1 <= request["generation"] < 2**53, "策略版本无效")
         require(not request["enabled"] or value["build"] == BUILD, "原生代理版本已变化，请停止并重新启动应用")
+        _, _, _, _, current, _ = struct.unpack("<IIIIQ65s39x", read_bytes(directory / "policy", 128))
+        require(request["generation"] >= current, "过期策略版本，拒绝覆盖最新规则")
         atomic(directory / "policy", rule_bytes(request["rule"], value["build"], request["generation"], request["enabled"]), 0o644)
         return view(directory, owner)
     finally:

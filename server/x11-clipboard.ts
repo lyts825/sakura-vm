@@ -184,6 +184,12 @@ const matches = (a: z.infer<typeof x11ClipboardRule>, b: z.infer<typeof x11Clipb
   a.sensitive === b.sensitive &&
   a.maxTextBytes === b.maxTextBytes;
 type State = z.infer<typeof x11ClipboardConfiguration>;
+// A delayed, unacknowledged update may still arrive even when the rule has reverted.
+// Advance every running session to the saved generation before reporting it in sync.
+function policyApplied(row: z.infer<typeof session>, version: number, application?: State['applications'][number]) {
+  return row.generation === version && row.active === !!application &&
+    (!application || (!!row.rule && matches(row.rule, application.rule)));
+}
 type Bundle = Awaited<ReturnType<typeof x11SourceBundle>> | Awaited<ReturnType<typeof waylandSourceBundle>>;
 export type X11ApplicationContext = { project: Project; desktop?: DesktopAuthority; launcherSha256?: string;
   /**
@@ -586,10 +592,7 @@ export class X11Clipboard {
         const expected = state.applications.find(
           (app) => app.image === row.image && app.sha256 === row.sha256,
         );
-        const outdated = row.active
-          ? !expected || !row.rule || !matches(expected.rule, row.rule)
-          : !!expected;
-        return row.state !== 'stopped' && outdated
+        return row.state === 'running' && row.image && !policyApplied(row, state.version, expected)
           ? { ...row, state: 'error', error: '已保存规则尚未应用；请刷新，或停止并重新启动应用' }
           : row;
       });
@@ -680,7 +683,8 @@ export class X11Clipboard {
    * Purpose: Executes the domain-specific processing steps and returns their outcome in `X11Clipboard`; this entry produces `errors` for its caller. Module context: Owns Linux application clipboard policies/run tickets, requiring complete application-scope cleanup before desktop retirement.
    * 处理：通过 `this.list`, `state.applications.find`, `state.applications.some`, `errors.push` 协调依赖；下列分支决定是否继续、返回或拒绝。
    * Processing: Coordinates its dependencies through `this.list`, `state.applications.find`, `state.applications.some`, `errors.push`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `row.state === 'stopped' || !row.image`; `!application && state.applications.some((app) => app.image === row.image)`; `row.active === !!application && (!application || (row.rule && matches(row.rule, application.rule)))`.
+   * 仅跳过已停止、缺少身份或已应用当前版本规则的会话。应用文件身份变化时要求重新启动。
+   * Skip stopped, unidentified or fully synchronized sessions. A changed executable requires a restart.
    * 输入 / Inputs: id: string; state: State; bundle: Bundle; signal: AbortSignal optional
    * 输出 / Returns: `errors`.
    * 副作用 / Effects: `errors.push`.
@@ -700,8 +704,7 @@ export class X11Clipboard {
         errors.push('已运行应用的文件身份与配置不符，请停止并重新启动应用');
         continue;
       }
-      if (row.active === !!application && (!application || (row.rule && matches(row.rule, application.rule))))
-        continue;
+      if (policyApplied(row, state.version, application)) continue;
       try {
         this.require(id, signal);
         await this.command(
