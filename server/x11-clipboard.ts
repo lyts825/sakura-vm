@@ -237,6 +237,19 @@ type RetainedApplication = { runId: string;
  */
 release: () => Promise<void> };
 const retainedApplications = new WeakMap<Machines, Map<string, RetainedApplication>>();
+
+/** A VM id can be reused while a clipboard transfer or cleanup is awaiting its reply. */
+export function pinClipboardBoot(machines: Machines, id: string) {
+  const live = machines.live?.get(id), startedAt = live?.startedAt, signal = live?.abort?.signal;
+  const current = () => (!machines.live || !!live) && machines.live?.get(id) === live && live?.startedAt === startedAt &&
+    !signal?.aborted && machines.state(id) === 'running';
+  const check = () => {
+    if (!current()) throw new AppError('Linux 剪贴板原实例已变化，请刷新后重试', 409, 'LINUX_CLIPBOARD_BOOT_CHANGED');
+  };
+  return { current, check, signal };
+}
+type ClipboardBoot = ReturnType<typeof pinClipboardBoot>;
+
 export class X11Clipboard {
   readonly jobs: JobsV1;
   private states = new Map<string, Promise<State>>();
@@ -279,32 +292,31 @@ export class X11Clipboard {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   private retainedKey(id: string, owner: string, sessionId: string) { return [this.transport, id, owner, sessionId].join(':'); }
-  /**
-   * 入口 / Entry: X11Clipboard.retireDesktop.
-   * 功能：在管理 Linux 应用剪贴板策略与运行票据中，结束、撤销或清理本次拥有的领域资源；本入口产生 `void` 供上层消费（`X11Clipboard`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `X11Clipboard`; this entry produces `void` for its caller. Module context: Owns Linux application clipboard policies/run tickets, requiring complete application-scope cleanup before desktop retirement.
-   * 处理：通过 `readStore`, `this.file`, `x11ClipboardConfiguration.parse`, `this.bundle` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `readStore`, `this.file`, `x11ClipboardConfiguration.parse`, `this.bundle`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `!proof.run`; `raw === null`; `pending?.runId === proof.run.runId`.
-   * 输入 / Inputs: id: string; proof: import('./desktop-project-control.ts').DesktopControlProof
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: `pending.release`; `this.retained.delete`.
-   * 拒绝 / Refusals: 条件 / conditions `error instanceof AppError && error.status === 503`; 异常 / errors `error`; `new AppError('Desktop 所属 Linux 应用原完整域清理未确认，原票据保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED')`.
-   * 失败处理：catch 分支执行 `if (error instanceof AppError && error.status === 503) throw error;`; `throw new AppError('Desktop 所属 Linux 应用原完整域清理未确认，原票据保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `if (error instanceof AppError && error.status === 503) throw error;`; `throw new AppError('Desktop 所属 Linux 应用原完整域清理未确认，原票据保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');`; these statements determine whether a failure is absorbed or rejected again.
-   */
-  async retireDesktop(id: string, proof: import('./desktop-project-control.ts').DesktopControlProof) {
+  /** 只结束同一次启动中、绑定到原桌面票据的应用，清理未确认时保留租约。 */
+  async retireDesktop(id: string, proof: import('./desktop-project-control.ts').DesktopControlProof,
+    boot = pinClipboardBoot(this.machines, id)) {
     if (!proof.run) return;
-    const raw = await readStore(this.file(id), () => null);
-    if (raw === null) return;
-    const state = x11ClipboardConfiguration.parse(raw), bundle = await this.bundle();
     try {
+      boot.check();
+      const raw = await readStore(this.file(id), () => null);
+      boot.check();
+      if (raw === null) return;
+      const state = x11ClipboardConfiguration.parse(raw), bundle = await this.bundle();
       const { build: _build, ...desktop } = proof;
+      boot.check();
+      // An upgrade changes the digest directory even if all sessions belong to the old build.
+      if (!this.closed) await this.controller(id, bundle, boot, boot.signal, true);
+      boot.check();
       const reply = z.object({ stopped: z.literal(true), sessions: z.array(z.uuid()).max(128) }).strict().parse(
-        await this.command(id, bundle, { action: 'stop-desktop', owner: state.owner, desktop }));
+        await this.command(id, bundle, { action: 'stop-desktop', owner: state.owner, desktop }, boot.signal));
+      boot.check();
       for (const sessionId of reply.sessions) {
         const key = this.retainedKey(id, state.owner, sessionId), pending = this.retained.get(key);
-        if (pending?.runId === proof.run.runId) { await pending.release(); this.retained.delete(key); }
+        if (pending?.runId === proof.run.runId) {
+          await pending.release();
+          if (this.retained.get(key) === pending) this.retained.delete(key);
+          boot.check();
+        }
       }
     } catch (error) {
       if (error instanceof AppError && error.status === 503) throw error;
@@ -399,20 +411,9 @@ export class X11Clipboard {
     const code = `import stat\nfrom pathlib import Path\np=Path(${JSON.stringify(bundle.directory)})\nc=Path('/')\nfor part in p.parts[1:]:\n c/=part\n ${create ? 'if not c.exists(): c.mkdir(mode=0o755)\n ' : ''}s=c.lstat()\n if not stat.S_ISDIR(s.st_mode) or s.st_uid!=0 or s.st_mode&0o022: raise RuntimeError('原生源码目录身份或权限不符')`;
     return `/usr/bin/python3 -I -S -c ${quote(code)}`;
   }
-  /**
-   * 入口 / Entry: X11Clipboard.publish.
-   * 功能：在管理 Linux 应用剪贴板策略与运行票据中，校验并提交领域状态变更；完成下述调用及状态处理（`X11Clipboard`）。
-   * Purpose: Validates and commits a domain state change in `X11Clipboard`; the calls and state transitions below complete the operation. Module context: Owns Linux application clipboard policies/run tickets, requiring complete application-scope cleanup before desktop retirement.
-   * 处理：通过 `this.require`, `bundle.files.get`, `bundle.manifest.files.find`, `createHash().update().digest` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.require`, `bundle.files.get`, `bundle.manifest.files.find`, `createHash().update().digest`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; bundle: Bundle; name: string; signal: AbortSignal optional
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: `createHash().update().digest`; `createHash().update`; `createHash`; `this.machines.exec`; `this.machines.exec().catch`.
-   * 拒绝 / Refusals: 条件 / conditions `result.code !== 0`; 异常 / errors `new AppError('Linux 原生源码发布失败', 409)`.
-   * 收尾：退出 try 区域时始终执行 `await this.machines.exec(id, `rm -f ${quote(staged)}`, 5000).catch(() => {});`；这些步骤也适用于异常退出。
-   * Finalization: Leaving the try region always executes `await this.machines.exec(id, `rm -f ${quote(staged)}`, 5000).catch(() => {});`; these steps also apply to exceptional exits.
-   */
-  private async publish(id: string, bundle: Bundle, name: string, signal?: AbortSignal) {
+  /** 上传至独占临时文件，校验后原子改名。仅在原实例上清理失败的上传。 */
+  private async publish(id: string, bundle: Bundle, name: string, boot: ClipboardBoot, signal?: AbortSignal) {
+    boot.check();
     this.require(id, signal);
     const data = name === 'manifest.json' && this.transport === 'wayland'
       ? Buffer.from(JSON.stringify(bundle.manifest) + '\n') : bundle.files.get(name)!;
@@ -423,6 +424,7 @@ export class X11Clipboard {
       await this.machines.sftp(
         id,
         async (ftp, transportSignal) => {
+          boot.check();
           const transferSignal =
             signal && transportSignal
               ? AbortSignal.any([signal, transportSignal])
@@ -435,6 +437,8 @@ export class X11Clipboard {
         },
         signal,
       );
+      boot.check();
+      this.require(id, signal);
       const result = await this.machines.exec(
         id,
         `set -eu\ntest -f ${quote(staged)} && test ! -L ${quote(staged)}\n` +
@@ -444,42 +448,37 @@ export class X11Clipboard {
         signal,
       );
       if (result.code !== 0) throw new AppError('Linux 原生源码发布失败', 409);
-    } finally {
-      await this.machines.exec(id, `rm -f ${quote(staged)}`, 5000).catch(() => {});
+    } catch (error) {
+      // A successful rename consumed the staging file. Never clean up by id on a replacement VM.
+      if (boot.current()) await this.machines.exec(id, `rm -f ${quote(staged)}`, 5000, boot.signal).catch(() => {});
+      throw error;
     }
   }
-  /**
-   * 入口 / Entry: X11Clipboard.controller.
-   * 功能：在管理 Linux 应用剪贴板策略与运行票据中，执行此领域的具体处理步骤并返回其结果；本入口产生 `void` 供上层消费（`X11Clipboard`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `X11Clipboard`; this entry produces `void` for its caller. Module context: Owns Linux application clipboard policies/run tickets, requiring complete application-scope cleanup before desktop retirement.
-   * 处理：通过 `this.require`, `bundle.manifest.files.find`, `this.machines.exec`, `quote` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.require`, `bundle.manifest.files.find`, `this.machines.exec`, `quote`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `probe.code === 0`; `this.transport === 'wayland'`; `file.name !== 'controller.py'`.
-   * 输入 / Inputs: id: string; bundle: Bundle; signal: AbortSignal optional
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: `this.machines.exec`; `this.publish`.
-   * 拒绝 / Refusals: 条件 / conditions `prepared.code !== 0`; 异常 / errors `new AppError('无法准备 Linux 原生控制器，请先安装桌面及 Python 3', 409)`.
-   */
-  private async controller(id: string, bundle: Bundle, signal?: AbortSignal) {
+  /** 升级后停止只需补齐控制器。首次 Wayland 操作还需核验完整发布标记。 */
+  private async controller(id: string, bundle: Bundle, boot: ClipboardBoot, signal?: AbortSignal, cleanupOnly = false) {
+    boot.check();
     this.require(id, signal);
-    const file = bundle.directory + '/controller.py',
-      expected = bundle.manifest.files.find((file) => file.name === 'controller.py')!;
-    const probe = await this.machines.exec(
-      id,
-      `test -f ${quote(file)} && test ! -L ${quote(file)} && ` +
-        `test "$(stat -c %u ${quote(file)})" = 0 && ` +
-        `test "$(sha256sum ${quote(file)} | cut -d' ' -f1)" = ${expected.sha256}`,
-      10000,
-      signal,
-    );
+    const needProxy = this.transport === 'wayland' && !cleanupOnly;
+    const checked = (name: string, sha256: string) => {
+      const file = quote(bundle.directory + '/' + name);
+      return `test -f ${file} && test ! -L ${file} && test "$(stat -c %u ${file})" = 0 && ` +
+        `test "$(sha256sum ${file} | cut -d' ' -f1)" = ${sha256}`;
+    };
+    const helper = bundle.manifest.files.find((file) => file.name === 'controller.py')!;
+    let code = checked(helper.name, helper.sha256);
+    // Cleanup only needs the helper. A later launch must still verify the full publication marker.
+    if (needProxy) code += ' && ' + checked('manifest.json', createHash('sha256').update(JSON.stringify(bundle.manifest) + '\n').digest('hex'));
+    const probe = await this.machines.exec(id, code, 10000, signal);
+    boot.check();
     if (probe.code === 0) return;
+    this.require(id, signal);
     const prepared = await this.machines.exec(id, this.directoryScript(bundle), 10000, signal);
     if (prepared.code !== 0) throw new AppError('无法准备 Linux 原生控制器，请先安装桌面及 Python 3', 409);
-    await this.publish(id, bundle, 'controller.py', signal);
-    if (this.transport === 'wayland') {
+    await this.publish(id, bundle, 'controller.py', boot, signal);
+    if (needProxy) {
       for (const file of bundle.manifest.files) if (file.name !== 'controller.py')
-        await this.publish(id, bundle, file.name, signal);
-      await this.publish(id, bundle, 'manifest.json', signal);
+        await this.publish(id, bundle, file.name, boot, signal);
+      await this.publish(id, bundle, 'manifest.json', boot, signal);
     }
   }
   /**
@@ -573,6 +572,7 @@ export class X11Clipboard {
    * Failure handling: Catch paths execute `if (signal?.aborted) throw error;`; `result.error = error instanceof Error ? error.message : '无法检查 Linux 剪贴板状态';`; these statements determine whether a failure is absorbed or rejected again.
    */
   async view(id: string, signal?: AbortSignal): Promise<X11ClipboardView> {
+    const boot = pinClipboardBoot(this.machines, id);
     const state = await this.state(id);
     const result: X11ClipboardView = {
       version: state.version,
@@ -584,7 +584,9 @@ export class X11Clipboard {
     if (this.machines.state(id) !== 'running') return result;
     try {
       const bundle = await this.bundle();
+      boot.check();
       const value = await this.list(id, state, bundle, signal);
+      boot.check();
       result.ready = value.ready;
       result.build = value.build;
       result.error = value.error;
@@ -615,6 +617,7 @@ export class X11Clipboard {
    */
   install(id: string) {
     this.require(id);
+    const boot = pinClipboardBoot(this.machines, id);
     /**
      * 入口 / Entry: X11Clipboard.install.callback@379.
      * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（this.jobs.start）。
@@ -627,14 +630,17 @@ export class X11Clipboard {
     return this.jobs.start(
       id,
       async (log, signal) => {
+        if (boot.signal) signal = AbortSignal.any([signal, boot.signal]);
         const bundle = await this.bundle();
+        boot.check();
         this.require(id, signal);
         const checked = await this.machines.exec(id, this.directoryScript(bundle), 10000, signal);
         if (checked.code !== 0) throw new AppError('无法准备 Linux 原生源码目录', 409);
         for (const file of bundle.manifest.files) {
-          await this.publish(id, bundle, file.name, signal);
+          await this.publish(id, bundle, file.name, boot, signal);
         }
-        if (this.transport === 'wayland') await this.publish(id, bundle, 'manifest.json', signal);
+        if (this.transport === 'wayland') await this.publish(id, bundle, 'manifest.json', boot, signal);
+        boot.check();
         const distro = this.machines.get(id).distro;
         const dependencies =
           this.transport === 'wayland'
@@ -668,9 +674,12 @@ export class X11Clipboard {
           log,
         );
         if (build.code !== 0) throw new AppError('Linux 原生剪贴板编译失败，请查看安装日志', 409);
+        boot.check();
         this.require(id, signal);
-        const state = await this.state(id),
-          actual = await this.list(id, state, bundle, signal);
+        const state = await this.state(id);
+        boot.check();
+        const actual = await this.list(id, state, bundle, signal);
+        boot.check();
         if (!actual.ready) throw new AppError(actual.error || 'Linux 原生剪贴板未就绪', 409);
         log(`${label} 剪贴板代理已就绪。\n`);
       },
@@ -685,14 +694,15 @@ export class X11Clipboard {
    * Processing: Coordinates its dependencies through `this.list`, `state.applications.find`, `state.applications.some`, `errors.push`; the branches below determine continuation, return or refusal.
    * 仅跳过已停止、缺少身份或已应用当前版本规则的会话。应用文件身份变化时要求重新启动。
    * Skip stopped, unidentified or fully synchronized sessions. A changed executable requires a restart.
-   * 输入 / Inputs: id: string; state: State; bundle: Bundle; signal: AbortSignal optional
+   * 输入 / Inputs: id: string; state: State; bundle: Bundle; boot: ClipboardBoot; signal: AbortSignal optional
    * 输出 / Returns: `errors`.
    * 副作用 / Effects: `errors.push`.
    * 拒绝 / Refusals: 条件 / conditions `signal?.aborted`; 异常 / errors `error`.
    * 失败处理：catch 分支执行 `if (signal?.aborted) throw error;`; `errors.push(error instanceof Error ? error.message : '应用规则更新失败');`，是否吞掉错误或重新拒绝由这些语句决定。
    * Failure handling: Catch paths execute `if (signal?.aborted) throw error;`; `errors.push(error instanceof Error ? error.message : '应用规则更新失败');`; these statements determine whether a failure is absorbed or rejected again.
    */
-  private async reconcile(id: string, state: State, bundle: Bundle, signal?: AbortSignal) {
+  private async reconcile(id: string, state: State, bundle: Bundle, boot: ClipboardBoot, signal?: AbortSignal) {
+    boot.check();
     const actual = await this.list(id, state, bundle, signal);
     const errors: string[] = [];
     for (const row of actual.sessions) {
@@ -706,6 +716,7 @@ export class X11Clipboard {
       }
       if (policyApplied(row, state.version, application)) continue;
       try {
+        boot.check();
         this.require(id, signal);
         await this.command(
           id,
@@ -742,6 +753,9 @@ export class X11Clipboard {
     const request = x11ClipboardRequest.parse(raw);
     this.require(id, signal);
     if (request.action === 'install') return this.install(id);
+    const boot = pinClipboardBoot(this.machines, id);
+    if (boot.signal) signal = signal ? AbortSignal.any([signal, boot.signal]) : boot.signal;
+    const check = () => { boot.check(); this.require(id, signal); };
     /**
      * 入口 / Entry: X11Clipboard.action.callback@470.
      * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.machines.locked）。
@@ -756,22 +770,31 @@ export class X11Clipboard {
      * Failure handling: Catch paths execute `if (error instanceof AppError && error.status === 503) throw error;`; `throw new AppError('Linux 应用原完整域清理未确认；原会话与准备租约保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');`; these statements determine whether a failure is absorbed or rejected again.
      */
     return this.machines.locked(`${this.transport}-clipboard:${id}`, async () => {
-      this.require(id, signal);
+      check();
       let state = await this.state(id);
       const bundle = await this.bundle();
-      await this.controller(id, bundle, signal);
-      if (request.action === 'identify')
-        return z
+      await this.controller(id, bundle, boot, signal);
+      check();
+      if (request.action === 'identify') {
+        const identity = z
           .object({ image, sha256: digest })
           .strict()
           .parse(await this.command(id, bundle, { ...request, owner: state.owner }, signal));
+        check();
+        return identity;
+      }
       if (request.action === 'stop' || request.action === 'forget') {
         try {
           const raw = await this.command(id, bundle, { ...request, owner: state.owner }, signal);
+          boot.check();
           const result = (request.action === 'stop' ? z.object({ stopped: z.literal(true) }).strict()
             : z.union([z.object({ stopped: z.literal(true) }).strict(), z.object({ removed: z.literal(true) }).strict()])).parse(raw);
           const key = this.retainedKey(id, state.owner, request.id), pending = this.retained.get(key);
-          if (pending) { await pending.release(); this.retained.delete(key); }
+          if (pending) {
+            await pending.release();
+            if (this.retained.get(key) === pending) this.retained.delete(key);
+            boot.check();
+          }
           return result;
         } catch (error) {
           if (error instanceof AppError && error.status === 503) throw error;
@@ -794,17 +817,17 @@ export class X11Clipboard {
           released = true;
         };
         try {
-        if (!desktop?.run) {
-          throw new AppError('Linux 应用需要原项目 Desktop 完整 UID 票据；旧 Root launcher 摘要不能授权', 409, 'DESKTOP_LEGACY_REVIEW_REQUIRED');
-        }
-        desktopControlProofSchema.parse({ ...desktop, build: desktop.run.build });
-        this.require(id, signal);
-        sessionId = randomUUID();
-        // Persist the owner before any guest process can survive this service.
-        await writeStore(this.file(id), state);
-        this.require(id, signal);
+          if (!desktop?.run) {
+            throw new AppError('Linux 应用需要原项目 Desktop 完整 UID 票据；旧 Root launcher 摘要不能授权', 409, 'DESKTOP_LEGACY_REVIEW_REQUIRED');
+          }
+          desktopControlProofSchema.parse({ ...desktop, build: desktop.run.build });
+          check();
+          sessionId = randomUUID();
+          // Persist the owner before any guest process can survive this service.
+          await writeStore(this.file(id), state);
+          check();
           await context.validate?.();
-          this.require(id, signal);
+          check();
           const environment = Object.fromEntries(
             Object.entries(project.environment || {})
               .filter(
@@ -839,21 +862,24 @@ export class X11Clipboard {
               project,
             ),
           );
-          this.require(id, signal);
+          check();
           await context.validate?.();
-          this.require(id, signal);
+          check();
           // Releasing preparation is still part of launch: failures or a
           // concurrent revocation must roll back the exact allocated session.
           await release();
-          this.require(id, signal);
+          check();
           return launched;
         } catch (error) {
           // The guest owner lock serializes cleanup after a request with an
           // unknown outcome; only this newly allocated session can be stopped.
           if (issued && sessionId) {
-            try { z.object({ stopped: z.literal(true) }).strict().parse(
-              await this.command(id, bundle, { action: 'stop', owner: state.owner, id: sessionId })); }
-            catch {
+            try {
+              boot.check();
+              z.object({ stopped: z.literal(true) }).strict().parse(
+                await this.command(id, bundle, { action: 'stop', owner: state.owner, id: sessionId }, boot.signal));
+              boot.check();
+            } catch {
               if (context.release) { retain = true; this.retained.set(this.retainedKey(id, state.owner, sessionId),
                 { runId: desktop!.run.runId, release }); }
               throw new AppError('Linux 剪贴板应用原运行域清理未确认；原会话记录与尚未释放的准备租约已保留', 503, 'LINUX_CLIPBOARD_CLEANUP_FAILED');
@@ -891,13 +917,15 @@ export class X11Clipboard {
         const applications = state.applications.filter((app) => app.image !== path);
         if (request.action === 'save') applications.push(request.application);
         const next = x11ClipboardConfiguration.parse({ ...state, version: state.version + 1, applications });
-        this.require(id, signal);
+        check();
         await writeStore(this.file(id), next);
         state = next;
         this.states.set(id, Promise.resolve(next));
       }
-      const errors = await this.reconcile(id, state, bundle, signal);
+      const errors = await this.reconcile(id, state, bundle, boot, signal);
+      check();
       const value = await this.view(id, signal);
+      check();
       if (errors.length) value.error = [...new Set(errors)].join('；');
       return value;
     });

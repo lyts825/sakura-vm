@@ -23,7 +23,7 @@ import { SingleAppWindows } from './single-app-windows.ts';
 import { desktopServiceStop } from './desktop-binding.ts';
 import { redactValues } from './secrets.ts';
 import { uidCleanupScript } from './single-app-sandbox.ts';
-import { X11Clipboard } from './x11-clipboard.ts';
+import { pinClipboardBoot, X11Clipboard } from './x11-clipboard.ts';
 import { WaylandClipboard } from './wayland-clipboard.ts';
 import { ProjectDesktops, type DesktopStartPins } from './desktop-project.ts';
 
@@ -109,8 +109,10 @@ export class Desktops {
        * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
        */
       beforeRetire: async (id, proof) => {
-        await this.clipboard.retireDesktop(id, proof);
-        await this.waylandClipboard.retireDesktop(id, proof);
+        const boot = pinClipboardBoot(machines, id);
+        await this.clipboard.retireDesktop(id, proof, boot);
+        await this.waylandClipboard.retireDesktop(id, proof, boot);
+        boot.check();
         await options?.beforeRetire?.(id, proof);
       } }) : undefined;
     /**
