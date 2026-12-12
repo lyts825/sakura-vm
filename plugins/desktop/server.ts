@@ -120,11 +120,11 @@ export async function route(
         const { action: _, ...options } = input;
         return send(await this.use(desktopServices.desktops).apps.start(id, options, signal), 201);
       }
-      if (input.action === 'stop') return send(await this.use(desktopServices.desktops).apps.stop(id, input.id));
+      if (input.action === 'stop') return send(await this.use(desktopServices.desktops).apps.stop(id, input.id, signal));
       if (input.action === 'clipboard-save')
         return send(await this.use(desktopServices.desktops).apps.saveClipboardPolicy(id, input.program,
-          input.clipboard));
-      return send(await this.use(desktopServices.desktops).apps.removeClipboardPolicy(id, input.program));
+          input.clipboard, signal));
+      return send(await this.use(desktopServices.desktops).apps.removeClipboardPolicy(id, input.program, signal));
     }
   }
   if (parts.length === 4) {

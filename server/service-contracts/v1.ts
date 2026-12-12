@@ -14290,12 +14290,12 @@ export interface SingleAppWindowsV1 {
    * 签名 / Signature: SingleAppWindowsV1.saveClipboardPolicy.
    * 功能：为维护独立于实现的 V1 公共服务接口声明 saveClipboardPolicy 的输入与结果契约，所属容器为 SingleAppWindowsV1。
    * Purpose: Declares the input/result contract for saveClipboardPolicy in SingleAppWindowsV1. Module responsibility: Owns public V1 interfaces independently of implementations; member changes require explicit revision and initialization stays with providers.
-   * 输入 / Inputs: id: string; program: string; raw: unknown
+   * 输入 / Inputs: id: string; program: string; raw: unknown; signal?: AbortSignal
    * 输出 / Returns: Promise<{ program: string; clipboard: { copy: boolean; paste: boolean; }; }>.
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "saveClipboardPolicy": (id: string, program: string, raw: unknown) => Promise<{
+  "saveClipboardPolicy": (id: string, program: string, raw: unknown, signal?: AbortSignal) => Promise<{
     program: string;
     clipboard: {
         copy: boolean;
@@ -14306,12 +14306,12 @@ export interface SingleAppWindowsV1 {
    * 签名 / Signature: SingleAppWindowsV1.removeClipboardPolicy.
    * 功能：为维护独立于实现的 V1 公共服务接口声明 removeClipboardPolicy 的输入与结果契约，所属容器为 SingleAppWindowsV1。
    * Purpose: Declares the input/result contract for removeClipboardPolicy in SingleAppWindowsV1. Module responsibility: Owns public V1 interfaces independently of implementations; member changes require explicit revision and initialization stays with providers.
-   * 输入 / Inputs: id: string; program: string
+   * 输入 / Inputs: id: string; program: string; signal?: AbortSignal
    * 输出 / Returns: Promise<{ removed: boolean; program: string; }>.
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "removeClipboardPolicy": (id: string, program: string) => Promise<{
+  "removeClipboardPolicy": (id: string, program: string, signal?: AbortSignal) => Promise<{
     removed: boolean;
     program: string;
 }>;
@@ -14415,12 +14415,12 @@ export interface SingleAppWindowsV1 {
    * 签名 / Signature: SingleAppWindowsV1.stop.
    * 功能：为维护独立于实现的 V1 公共服务接口声明 stop 的输入与结果契约，所属容器为 SingleAppWindowsV1。
    * Purpose: Declares the input/result contract for stop in SingleAppWindowsV1. Module responsibility: Owns public V1 interfaces independently of implementations; member changes require explicit revision and initialization stays with providers.
-   * 输入 / Inputs: id: string; sessionId: string
+   * 输入 / Inputs: id: string; sessionId: string; signal?: AbortSignal
    * 输出 / Returns: Promise<{ stopped: boolean; }>.
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "stop": (id: string, sessionId: string) => Promise<{
+  "stop": (id: string, sessionId: string, signal?: AbortSignal) => Promise<{
     stopped: boolean;
 }>;
 }

@@ -9,6 +9,9 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { VmAccess as Machines } from './vm-access.ts';
+import { captureOperationCheck, withOperationCheck } from './operation-context.ts';
+import { vmLifetime } from './vm-lifetime.ts';
+import { vmHostIdentity } from './vm-reference.ts';
 import { AppError } from '../shared/errors.ts';
 import { vmDir } from './paths.ts';
 import { readStore, writeStore } from './local-store.ts';
@@ -185,6 +188,9 @@ function origin(session: Pick<Session, 'identity' | 'run' | 'program' | 'args' |
     resolution: session.resolution, clipboard: session.clipboard, configVersion: session.configVersion });
 }
 
+// Reloaded desktop services can share the same VM lock while an earlier owner is checking a window.
+const activeExitChecks = new WeakMap<object, Map<string, Promise<void>>>();
+
 /** Persisted exact original runs remain cleanup-retryable across service reloads. */
 export class SingleAppWindows {
   private sessions = new Map<string, Session>();
@@ -210,6 +216,7 @@ export class SingleAppWindows {
   () => void>>();
   private pending = new Set<Promise<unknown>>();
   private watchers = new Map<string, NodeJS.Timeout>();
+  private readonly exitChecks: Map<string, Promise<void>>;
   private closed = false;
   private closeAbort = new AbortController();
   /**
@@ -237,6 +244,9 @@ export class SingleAppWindows {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   constructor(private machines: Machines, private workspaces?: WorkspacesV1, private options: Options = {}) {
+    const host = vmHostIdentity(machines);
+    this.exitChecks = activeExitChecks.get(host) || new Map<string, Promise<void>>();
+    activeExitChecks.set(host, this.exitChecks);
     this.terminals = options.terminals;
     this.scopes = options.scopes || new ProjectRunScopes(machines);
     this.identities = options.identities || new ProjectIdentities(machines);
@@ -479,18 +489,46 @@ export class SingleAppWindows {
     this.disconnect(session.id); clearTimeout(this.watchers.get(session.id)); this.watchers.delete(session.id);
     await this.leases.get(session.id)?.(); this.leases.delete(session.id); this.livePins.delete(session.id);
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.watch.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `void` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `void` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.watchers.has`, `this.leases.has`, `this.sessions.get`, `setTimeout` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.watchers.has`, `this.leases.has`, `this.sessions.get`, `setTimeout`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `this.closed || this.watchers.has(id) || !this.leases.has(id) || this.sessions.get(id)?.phase !== 'ru…`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: `setTimeout`; `this.watchers.set`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+  private checkWrite(id: string, signal?: AbortSignal, expected?: Live) {
+    signal?.throwIfAborted();
+    if (this.machines.closing) throw new AppError('服务正在关闭', 503);
+    this.machines.requireUnlocked(id);
+    if (expected) this.live(id, expected);
+  }
+
+  /** 只等待已经持锁的退出观察，不重放显式写入。后台检查失败时保留原票据并返回错误。 */
+  private async foreground<T>(id: string, signal: AbortSignal | undefined, action: () => Promise<T>) {
+    signal?.throwIfAborted();
+    const key = `single-app:${id}`;
+    const observer = this.exitChecks.get(id);
+    if (!observer) return this.machines.locked(key, action);
+
+    const live = this.machines.live.get(id), startedAt = live?.startedAt;
+    const verify = captureOperationCheck();
+    const timeout = AbortSignal.timeout(15000);
+    const waiting = AbortSignal.any([timeout, ...(signal ? [signal] : []), ...(this.closed ? [] : [this.closeAbort.signal]),
+      ...(live ? [vmLifetime(id, live).signal] : [])]);
+    waiting.throwIfAborted();
+    await new Promise<void>((resolve, reject) => {
+      const abort = () => reject(timeout.aborted
+        ? new AppError('应用窗口退出检查尚未完成，请稍后重试', 409, 'SINGLE_APP_CHECK_PENDING')
+        : waiting.reason);
+      waiting.addEventListener('abort', abort, { once: true });
+      void observer.then(resolve, error => reject(error instanceof AppError ? error :
+        new AppError('应用窗口退出状态未确认，请刷新后重试', 503, 'SINGLE_APP_EXIT_UNCONFIRMED')))
+        .finally(() => waiting.removeEventListener('abort', abort));
+    });
+    waiting.throwIfAborted();
+    return this.machines.locked(key, async () => {
+      await verify();
+      this.checkWrite(id, waiting);
+      if (!live || this.live(id, live).startedAt !== startedAt)
+        throw new AppError('单应用客户机已变化，请刷新后重试', 409, 'SINGLE_APP_LIVE_CHANGED');
+      return action();
+    });
+  }
+
+  /** A failed background status check must be visible to any request waiting for this lock. */
   private watch(id: string) {
     if (this.closed || this.watchers.has(id) || !this.leases.has(id) || this.sessions.get(id)?.phase !== 'running') return;
     /**
@@ -505,17 +543,9 @@ export class SingleAppWindows {
     const timer = setTimeout(() => {
       this.watchers.delete(id); const known = this.sessions.get(id);
       if (!known || this.closed || !this.leases.has(id) || known.phase !== 'running') return;
+      if (this.exitChecks.has(known.vmId)) { this.watch(id); return; }
       let entered = false;
-      /**
-       * 入口 / Entry: SingleAppWindows.watch.callback@249.
-       * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.machines.locked）。
-       * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.machines.locked).
-       * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-       * 输出 / Returns: `void`.
-       * 副作用 / Effects: 更新 / updates `entered`.
-       * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-       */
-      const operation = this.machines.locked(`single-app:${known.vmId}`, async () => {
+      const observer = (async () => this.machines.locked(`single-app:${known.vmId}`, async () => {
         entered = true;
         await this.sync(known.vmId);
         const session = this.sessions.get(id)!;
@@ -525,13 +555,18 @@ export class SingleAppWindows {
         this.live(session.vmId, this.livePins.get(id));
         const status = await this.status(session);
         if (status.state === 'exited' || status.state === 'stopped') await this.terminate(session);
-      }).catch(error => {
+      }))();
+      if (entered) this.exitChecks.set(known.vmId, observer);
+      const operation = observer.catch(error => {
         if (entered) {
           this.disconnect(id);
           const current = this.sessions.get(id);
           if (current) current.lastError = error instanceof AppError ? error.code || 'SINGLE_APP_EXIT_UNCONFIRMED' : 'SINGLE_APP_EXIT_UNCONFIRMED';
         }
-      }).finally(() => { this.pending.delete(operation); this.watch(id); });
+      }).finally(() => {
+        if (this.exitChecks.get(known.vmId) === observer) this.exitChecks.delete(known.vmId);
+        this.pending.delete(operation); this.watch(id);
+      });
       this.pending.add(operation);
     }, this.options.exitPollMs ?? 2000);
     timer.unref(); this.watchers.set(id, timer);
@@ -625,12 +660,12 @@ export class SingleAppWindows {
    * Purpose: Validates and commits a domain state change in `SingleAppWindows`; this entry produces `this.machines.locked(`single-app:${id}`, async () => { await this.load(id); await this.sync(id); const rules = await this.cli…` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
    * 处理：通过 `singleAppProgram.parse`, `singleAppClipboard.parse`, `this.machines.get`, `this.machines.requireUnlocked` 协调依赖；下列分支决定是否继续、返回或拒绝。
    * Processing: Coordinates its dependencies through `singleAppProgram.parse`, `singleAppClipboard.parse`, `this.machines.get`, `this.machines.requireUnlocked`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; program: string; raw: unknown
+   * 输入 / Inputs: id: string; program: string; raw: unknown; signal?: AbortSignal
    * 输出 / Returns: `this.machines.locked(`single-app:${id}`, async () => { await this.load(id); await this.sync(id); const rules = await this.cli…`.
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  async saveClipboardPolicy(id: string, program: string, raw: unknown) {
+  async saveClipboardPolicy(id: string, program: string, raw: unknown, signal?: AbortSignal) {
     singleAppProgram.parse(program); const clipboard = singleAppClipboard.parse(raw);
     this.machines.get(id); this.machines.requireUnlocked(id);
     /**
@@ -642,8 +677,9 @@ export class SingleAppWindows {
      * 副作用 / Effects: `writeStore`; `this.save`; 更新 / updates `session.revoked`.
      * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
      */
-    return this.machines.locked(`single-app:${id}`, async () => {
+    return this.foreground(id, signal, async () => {
       await this.load(id); await this.sync(id); const rules = await this.clipboardPolicies(id);
+      this.checkWrite(id, signal);
       for (const session of this.sessions.values()) if (session.vmId === id && session.program === program && session.phase !== 'stopped' &&
           ((session.clipboard.copy && !clipboard.copy) || (session.clipboard.paste && !clipboard.paste))) {
         session.revoked = true; this.disconnect(session.id);
@@ -658,15 +694,16 @@ export class SingleAppWindows {
    * Purpose: Ends, revokes or cleans resources owned by this domain action in `SingleAppWindows`; this entry produces `this.machines.locked(`single-app:${id}`, async () => { const rules = await this.clipboardPolicies(id), removed = Object.hasOw…` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
    * 处理：通过 `singleAppProgram.parse`, `this.machines.get`, `this.machines.requireUnlocked`, `this.machines.locked` 协调依赖；下列分支决定是否继续、返回或拒绝。
    * Processing: Coordinates its dependencies through `singleAppProgram.parse`, `this.machines.get`, `this.machines.requireUnlocked`, `this.machines.locked`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; program: string
+   * 输入 / Inputs: id: string; program: string; signal?: AbortSignal
    * 输出 / Returns: `this.machines.locked(`single-app:${id}`, async () => { const rules = await this.clipboardPolicies(id), removed = Object.hasOw…`.
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  async removeClipboardPolicy(id: string, program: string) {
+  async removeClipboardPolicy(id: string, program: string, signal?: AbortSignal) {
     singleAppProgram.parse(program); this.machines.get(id); this.machines.requireUnlocked(id);
-    return this.machines.locked(`single-app:${id}`, async () => {
+    return this.foreground(id, signal, async () => {
       const rules = await this.clipboardPolicies(id), removed = Object.hasOwn(rules, program);
+      this.checkWrite(id, signal);
       await writeStore(this.clipboardFile(id), { version: 1, rules: Object.fromEntries(Object.entries(rules).filter(([key]) => key !== program)) });
       return { removed, program };
     });
@@ -699,8 +736,8 @@ export class SingleAppWindows {
    * 副作用 / Effects: `this.machines.exec`.
    * 拒绝 / Refusals: 条件 / conditions `result.code !== 0`; 异常 / errors `new AppError('单应用原客户机 boot 无法核对', 409, 'SINGLE_APP_BOOT_CHANGED')`.
    */
-  private async boot(id: string, live: Live) {
-    this.live(id, live); const result = await this.machines.exec(id, 'cat /proc/sys/kernel/random/boot_id', 5000); this.live(id, live);
+  private async boot(id: string, live: Live, signal?: AbortSignal) {
+    this.live(id, live); const result = await this.machines.exec(id, 'cat /proc/sys/kernel/random/boot_id', 5000, signal); this.live(id, live);
     if (result.code !== 0) throw new AppError('单应用原客户机 boot 无法核对', 409, 'SINGLE_APP_BOOT_CHANGED');
     return z.uuid().parse(result.stdout.trim());
   }
@@ -716,9 +753,9 @@ export class SingleAppWindows {
    * 拒绝 / Refusals: 条件 / conditions `projectVersion(current) !== version || (current._workspace || 'default') !== projectId`; 异常 / errors `new AppError('原单应用项目配置已变化，请按原配置重试', 409, 'SINGLE_APP_CONFIG_CHANGED')`.
    */
   private async validateCapture(id: string, live: Live, projectId: string, version: string, signal?: AbortSignal) {
-    signal?.throwIfAborted(); this.live(id, live); this.machines.requireUnlocked(id);
+    this.checkWrite(id, signal, live);
     const current = await this.workspaces!.projects.inScope(id, projectId, () => this.workspaces!.config(id));
-    signal?.throwIfAborted(); this.live(id, live);
+    this.checkWrite(id, signal, live);
     if (projectVersion(current) !== version || (current._workspace || 'default') !== projectId)
       throw new AppError('原单应用项目配置已变化，请按原配置重试', 409, 'SINGLE_APP_CONFIG_CHANGED');
   }
@@ -884,7 +921,7 @@ export class SingleAppWindows {
    */
   async start(id: string, raw: unknown, signal?: AbortSignal) {
     const input = singleAppInput.parse(raw), scope = this.workspaces?.projects.current(id), live = this.live(id);
-    const abort = AbortSignal.any([this.closeAbort.signal, ...(signal ? [signal] : [])]);
+    const abort = AbortSignal.any([this.closeAbort.signal, vmLifetime(id, live).signal, ...(signal ? [signal] : [])]);
     /**
      * 入口 / Entry: SingleAppWindows.start.callback@407.
      * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.machines.locked）。
@@ -898,10 +935,12 @@ export class SingleAppWindows {
      * 失败处理：catch 分支执行 `if (session && retained && !published) { // No native prepare was issued. A failed host intent write never // authorizes crea…`; `throw error;`，是否吞掉错误或重新拒绝由这些语句决定。
      * Failure handling: Catch paths execute `if (session && retained && !published) { // No native prepare was issued. A failed host intent write never // authorizes crea…`; `throw error;`; these statements determine whether a failure is absorbed or rejected again.
      */
-    const pending = this.machines.locked(`single-app:${id}`, async () => {
+    const pending = this.foreground(id, abort, async () => {
       if (!this.workspaces || !this.terminals || !scope) throw new AppError('单应用窗口需要项目工作区服务', 409);
       if (this.closed || this.machines.closing) throw new AppError('应用窗口服务正在关闭', 503);
-      abort.throwIfAborted(); this.machines.requireUnlocked(id); this.live(id, live); await this.load(id); await this.sync(id);
+      this.checkWrite(id, abort, live);
+      await this.load(id); await this.sync(id);
+      this.checkWrite(id, abort, live);
       const all = [...this.sessions.values()].filter(session => session.vmId === id);
       if (all.filter(session => session.phase !== 'stopped').length >= 4)
         throw new AppError('每个实例最多保留四个未清理的单应用窗口，请先确认原窗口停止', 409);
@@ -916,6 +955,7 @@ export class SingleAppWindows {
         Object.defineProperty(project, '_workspace', { value: scope, enumerable: false });
         await this.validateCapture(id, live, scope, captured.configVersion, abort);
         const rules = await this.clipboardPolicies(id), rule = rules[input.program];
+        this.checkWrite(id, abort, live);
         const clipboard = { copy: input.clipboard.copy && (rule?.copy ?? true), paste: input.clipboard.paste && (rule?.paste ?? true) };
         const identity = await this.scopes.identity(id, project, abort);
         await this.validateCapture(id, live, scope, captured.configVersion, abort);
@@ -925,15 +965,17 @@ export class SingleAppWindows {
         await this.validateCapture(id, live, scope, captured.configVersion, abort);
         const expectedNativeBuild = await (this.options.nativeBuild?.() || projectIdentitySources().then(source => source.manifest.build));
         if (nativeBuild !== expectedNativeBuild) throw new AppError('原项目 native 构建在捕获中已变化', 409, 'SINGLE_APP_NATIVE_CHANGED');
-        const bootId = await this.boot(id, live);
+        this.checkWrite(id, abort, live);
+        const bootId = await this.boot(id, live, abort);
         await this.validateCapture(id, live, scope, captured.configVersion, abort);
         session = singleAppRunRecordSchema.parse({ version: 1, id: randomUUID(), vmId: id, ...input, clipboard,
           startedAt: new Date().toISOString(), projectId: scope, directory: project.directory, networkIsolation: project.networkIsolation || 'host',
           configVersion: captured.configVersion, bootId, build, nativeBuild, phase: 'intent', identity,
           run: null, receipt: null, revoked: false, retirement: null, closure: null });
         this.sessions.set(session.id, session); this.leases.set(session.id, preparation.release); this.livePins.set(session.id, live); retained = true;
-        // The stable UUID and captured boot/account precede native prepare.
-        await this.save(id);
+        // Guard admission through the atomic intent write. Later receipts must
+        // still be saved if cancellation arrives while the guest is responding.
+        await withOperationCheck(async () => this.checkWrite(id, abort, live), () => this.save(id));
         published = true;
         const originalSession = session;
         const lifetime = await ProjectSessionLifetime.acquire({ machines: this.machines, vmId: id,
@@ -969,6 +1011,7 @@ export class SingleAppWindows {
          */
         return await lifetime.perform(async abort => {
         const session = originalSession;
+        this.checkWrite(id, abort, live);
         const run = projectIdentityRunSchema.parse(await this.control.prepareRun(id, session.build,
           { id: session.id, identity, bootId: session.bootId, nativeBuild: session.nativeBuild }, abort));
         singleAppRunRecordSchema.parse({ ...session, run }); origin({ ...session, run });
@@ -979,6 +1022,7 @@ export class SingleAppWindows {
         session.receipt = this.matchReceipt(session, await this.control.call(id, build, 'prepare', origin(session), undefined, abort));
         session.phase = 'prepared'; await this.save(id); await this.validateCapture(id, live, scope, captured.configVersion, abort);
         session.phase = 'starting'; await this.save(id);
+        this.checkWrite(id, abort, live);
         const running = this.matchReceipt(session, await this.control.call(id, build, 'start', origin(session), project.environment || {}, abort));
         if (running.state !== 'running') throw new AppError('单应用图形监听尚未确认', 409, 'SINGLE_APP_START_FAILED');
         session.receipt = running; session.phase = 'running'; await this.save(id);
@@ -1074,12 +1118,12 @@ export class SingleAppWindows {
    * 入口 / Entry: SingleAppWindows.stop.
    * 功能：把本层请求转交 `this.machines.locked`，沿用该实现的结果与失败路径。
    * Purpose: Delegates this request to `this.machines.locked` and propagates the provider result or rejection.
-   * 输入 / Inputs: id: string; sessionId: string
+   * 输入 / Inputs: id: string; sessionId: string; signal?: AbortSignal
    * 输出 / Returns: `this.machines.locked(`single-app:${id}`, async () => { await this.load(id); await this.sync(id); const session = this.session…`.
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  async stop(id: string, sessionId: string) {
+  async stop(id: string, sessionId: string, signal?: AbortSignal) {
     /**
      * 入口 / Entry: SingleAppWindows.stop.callback@535.
      * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.machines.locked）。
@@ -1089,8 +1133,9 @@ export class SingleAppWindows {
      * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
      * 拒绝 / Refusals: 条件 / conditions `!session || session.vmId !== id`; `this.machines.state(id) === 'paused'`; 异常 / errors `new AppError('应用窗口会话不存在', 404)`; `new AppError('请先恢复实例，再停止应用窗口', 409)`.
      */
-    return this.machines.locked(`single-app:${id}`, async () => {
+    return this.foreground(id, signal, async () => {
       await this.load(id); await this.sync(id); const session = this.sessions.get(z.uuid().parse(sessionId));
+      this.checkWrite(id, signal);
       if (!session || session.vmId !== id) throw new AppError('应用窗口会话不存在', 404);
       if (session.phase === 'stopped') {
         // The validated durable row carries the exact closed run or complete
