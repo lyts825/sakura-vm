@@ -6,6 +6,8 @@
 
 当前宿主连接实现支持 Windows x64 与原生 Windows GnuPG 的 loopback TCP/nonce socket 文件。Sakura 校验原监听进程的 PID、创建时间、用户和映像，固定 socket 文件及祖先目录的文件身份、属主和 ACL；在连接、发送 nonce 和转发协议帧时重新核对。Unix socket、MSYS socket 和命名管道目前明确报告不支持，不回退到未经身份校验的连接。
 
+从运行包启动时，还要核对中继目录和两个文件的本机权限。若复制或解压后出现 `GPG_HOST_ASSET_INVALID`，请先检查运行包完整性和权限，再按[自更新说明](self-update.md#windows-中继权限)重新暂存。更新工具不修改原安装的权限，也不需要读取 GnuPG 私钥。
+
 1. 安装并运行原生 Windows GnuPG Agent。`gpgconf --list-dirs agent-extra-socket` 可查询 extra socket；需要指定路径时，在启动 Sakura 前设置 `SAKURA_GPG_EXTRA_SOCKET`。来源目录应保持本用户的私有权限。Sakura 不启动或关闭宿主 Agent，不修改其配置、权限或密钥。来源不符或 Agent 已更换时报告未就绪。
 2. 客户机需要 GnuPG、系统 `/usr/bin/python3`、真实 cgroup v2、Linux pidfd，以及已登记的项目账号和目录绑定。既有 root 目录按 [目录迁移](project-directory-migration.md) 的保存计划处理；此入口不自动安装工具、创建项目目录或应用迁移。
 3. 客户机 `sshd -T` 应报告 `disableforwarding no`、`allowtcpforwarding remote` 和 `allowstreamlocalforwarding remote`，后两项也可为 `yes`。管理员须自行核对并配置 SSH 服务；Sakura 不修改 sshd 配置。

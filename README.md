@@ -2,7 +2,7 @@
 
 一个从基础终端开始、通过插件扩展的本地 Linux 工作空间。
 
-应用与内置包版本为 **2.12.20**，宿主插件 API 为 **5**。
+应用与内置包版本为 **2.12.21**，宿主插件 API 为 **5**。
 
 Sakura 使用 [QEMU](https://www.qemu.org/) 运行 Linux 内核，由 [PosixLoom](https://github.com/lyts825/posixloom) 负责命令编排、会话与 Windows 进程树管理。它不依赖已有的 WSL 发行版，当前也不作为 WSL 的替代实现。
 
@@ -335,6 +335,8 @@ npm run test:native-clipboard # 独立窗口站中的真实 Windows Win32/OLE �
 真实 VM 测试需要先完成 `setup`；测试实例及其磁盘会在结束时删除。
 
 独立运行包的 README 列出控制器的目标系统、Node.js 架构和安装步骤。Windows x64 完整包包含原生训练、求解和文档提取工具。Linux 包使用宿主的 QEMU。两个平台都可以离线核对包内容，安装、暂存和启用新版本时会检查主机是否匹配。启动失败会回滚到上一个版本。[自更新说明](docs/self-update.md)
+
+Windows 的 GPG 中继依赖本机目录权限。复制或解压后即使清单指纹一致，转发也可能被拒绝。请用 2.12.21 或更新的更新工具重新暂存，具体步骤见 [Windows 中继权限](docs/self-update.md#windows-中继权限)。
 
 插件回归覆盖空配置、分包独立激活、嵌套组合、版本与循环、声明冲突、服务越界、HTTP/WS 拦截、旧选择迁移、并发保存、异步清理与数据保留。可选功能集成脚本显式加载插件，不会修改用户的插件选择。
 
