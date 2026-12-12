@@ -1,10 +1,10 @@
 /** 中文：认证发布者与本地更新包，执行前再次验证并持久化防重放记录。English: Authenticate publishers/local releases and revalidate before execution with durable replay protection. */
 import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto';
 import { lstat, mkdir, open, readFile, readdir, realpath, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pointer, versionPath, stageUpdate, activateUpdate, rollbackUpdate, validateInstallationPath } from './self-update.mjs';
-import { requireReleaseHost, verifyCandidateGpgAssets, verifyReleaseManifest } from './release-manifest.mjs';
+import { ReleaseValidationError, requireReleaseHost, verifyCandidateGpgAssets, verifyReleaseManifest } from './release-manifest.mjs';
 
 const signatureName = 'sakura-release-signature.json';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -114,25 +114,25 @@ function verifyEnvelope(envelope, manifest, state, now = Date.now(), allowOlder 
       typeof envelope.signature !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(envelope.signature) ||
       !Number.isFinite(Date.parse(envelope.issuedAt)) || !Number.isFinite(Date.parse(envelope.expiresAt)) ||
       Date.parse(envelope.issuedAt) > now + 300_000 || Date.parse(envelope.expiresAt) <= now ||
-      Date.parse(envelope.expiresAt) <= Date.parse(envelope.issuedAt)) throw new Error('发行签名格式或有效期无效');
+      Date.parse(envelope.expiresAt) <= Date.parse(envelope.issuedAt)) throw new ReleaseValidationError('发行签名格式或有效期无效');
   const publisher = state.publishers.find((entry) => entry.id === envelope.keyId && entry.source === envelope.source);
-  if (!publisher) throw new Error('发布者或来源尚未受信任');
-  if (envelope.fingerprint !== manifest.fingerprint || envelope.version !== manifest.version) throw new Error('签名与发行清单不匹配');
-  if (!verify(null, Buffer.from(signingPayload(envelope)), publisher.publicKey, Buffer.from(envelope.signature, 'base64'))) throw new Error('发行发布者签名校验失败');
+  if (!publisher) throw new ReleaseValidationError('发布者或来源尚未受信任');
+  if (envelope.fingerprint !== manifest.fingerprint || envelope.version !== manifest.version) throw new ReleaseValidationError('签名与发行清单不匹配');
+  if (!verify(null, Buffer.from(signingPayload(envelope)), publisher.publicKey, Buffer.from(envelope.signature, 'base64'))) throw new ReleaseValidationError('发行发布者签名校验失败');
   const accepted = state.accepted[envelope.keyId];
   if (accepted?.versions?.[envelope.version] && accepted.versions[envelope.version] !== envelope.fingerprint)
-    throw new Error('同一发行版本的内容指纹发生变化');
+    throw new ReleaseValidationError('同一发行版本的内容指纹发生变化');
   if (!allowOlder && accepted && (envelope.sequence < accepted.sequence ||
       (envelope.sequence === accepted.sequence && (envelope.fingerprint !== accepted.fingerprint || envelope.version !== accepted.version))))
-    throw new Error('发行序号回退或同序号内容发生变化');
+    throw new ReleaseValidationError('发行序号回退或同序号内容发生变化');
   return publisher;
 }
 async function verified(directory, state, allowOlder = false) {
   const info = await lstat(directory);
-  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('发行包必须是普通目录');
+  if (!info.isDirectory() || info.isSymbolicLink()) throw new ReleaseValidationError('发行包必须是普通目录');
   const manifest = await verifyReleaseManifest(directory);
   const signatureInfo = await lstat(join(directory, signatureName));
-  if (!signatureInfo.isFile() || signatureInfo.isSymbolicLink()) throw new Error('发行签名必须是普通文件');
+  if (!signatureInfo.isFile() || signatureInfo.isSymbolicLink()) throw new ReleaseValidationError('发行签名必须是普通文件');
   const envelope = JSON.parse(await readFile(join(directory, signatureName), 'utf8'));
   const publisher = verifyEnvelope(envelope, manifest, state, Date.now(), allowOlder);
   return { manifest, envelope, publisher };
@@ -142,6 +142,24 @@ export async function checkTrustedUpdate(installation, source) {
   const result = await verified(path, state);
   return { path, revision: state.revision, ...result };
 }
+// 只向候选列表提供可公开的固定诊断。系统异常可能包含绝对路径，解析器可能回显文件片段。
+function candidateIssue(error) {
+  if (error instanceof ReleaseValidationError) return error.message;
+  if (error?.code === 'ENOENT') {
+    if (typeof error.path === 'string') {
+      switch (basename(error.path)) {
+        case 'sakura-release.json': return '缺少发行清单';
+        case signatureName: return '缺少发行签名';
+        case '.sakura-verified.json': return '缺少候选健康记录';
+      }
+    }
+    return '发行包文件不完整';
+  }
+  if (error?.code === 'EACCES' || error?.code === 'EPERM') return '无法读取候选文件，请核对访问权限';
+  if (error instanceof SyntaxError) return '发行清单、签名或健康记录格式错误';
+  return '无法核对版本目录或发行文件，请检查后重新暂存';
+}
+
 async function describe(installation, path, state) {
   const entry = { path, verified: false };
   try {
@@ -150,11 +168,11 @@ async function describe(installation, path, state) {
     const result = await verified(directory, state, true);
     await validateInstallationPath(installation, join(directory, '.sakura-verified.json'));
     const marker = JSON.parse(await readFile(join(directory, '.sakura-verified.json'), 'utf8'));
-    if (marker.fingerprint !== result.manifest.fingerprint) throw new Error('候选健康记录无效');
+    if (!marker || marker.fingerprint !== result.manifest.fingerprint) throw new ReleaseValidationError('候选健康记录无效');
     if (path !== '.') await verifyCandidateGpgAssets(directory, result.manifest);
     return { ...entry, verified: true, version: result.manifest.version, fingerprint: result.manifest.fingerprint,
       publisher: result.publisher.label, source: result.publisher.source };
-  } catch (error) { return { ...entry, error: '未认证或不可用：' + error.message }; }
+  } catch (error) { return { ...entry, error: '未认证或不可用：' + candidateIssue(error) }; }
 }
 export async function trustedUpdateView(installation) {
   const state = await trust(installation), current = await pointer(installation);

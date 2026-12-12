@@ -12,6 +12,9 @@ const legacyReleaseEntries = [
 ];
 export const releaseEntries = [...legacyReleaseEntries, '.sakura-witness'];
 
+/** 仅用于可在版本列表直接显示的固定提示。不得带入路径、文件内容或系统错误详情。 */
+export class ReleaseValidationError extends Error {}
+
 const gpgWorkPrefix = /^\.sakura-server\/assets\/\.gpg-agent-host-/i;
 const gpgWorkDirectory = /^\.sakura-server\/assets\/\.gpg-agent-host-(previous|stage)-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -62,7 +65,7 @@ export async function verifyCandidateGpgAssets(root, manifest) {
     }
     await gpgAssetDirectory(root, folder, false);
   } catch (cause) {
-    throw new Error('候选版本的 Windows GPG 中继文件或权限校验失败，请核对安装环境并重新暂存', { cause });
+    throw new ReleaseValidationError('候选版本的 Windows GPG 中继文件或权限校验失败，请核对安装环境并重新暂存', { cause });
   }
 }
 
@@ -276,21 +279,21 @@ export async function writeReleaseManifest(root) {
 export async function verifyReleaseManifest(root) {
   // 重新枚举允许的发行入口，整份有序清单逐字比较，同时发现增删文件和字节篡改。
   const manifestPath = join(root, 'sakura-release.json'), manifestInfo = await lstat(manifestPath);
-  if (!manifestInfo.isFile() || manifestInfo.isSymbolicLink()) throw new Error('发行清单必须是普通文件');
+  if (!manifestInfo.isFile() || manifestInfo.isSymbolicLink()) throw new ReleaseValidationError('发行清单必须是普通文件');
   const raw = await readFile(manifestPath, 'utf8');
   const manifest = JSON.parse(raw);
-  if (![1, 2].includes(manifest.schemaVersion) || manifest.name !== 'sakura-vm' ||
+  if (!manifest || ![1, 2].includes(manifest.schemaVersion) || manifest.name !== 'sakura-vm' ||
       typeof manifest.version !== 'string' || !/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(manifest.version) ||
       !/^[a-f0-9]{64}$/.test(manifest.fingerprint) || !Array.isArray(manifest.files))
-    throw new Error('发行包清单无效');
+    throw new ReleaseValidationError('发行包清单无效');
   const files = await releaseFiles(root, manifest.schemaVersion);
   if (JSON.stringify(files) !== JSON.stringify(manifest.files))
-    throw new Error('发行包文件与 SHA-256 清单不符');
+    throw new ReleaseValidationError('发行包文件与 SHA-256 清单不符');
   if (createHash('sha256').update(JSON.stringify(files)).digest('hex') !== manifest.fingerprint)
-    throw new Error('发行包摘要不符');
+    throw new ReleaseValidationError('发行包摘要不符');
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-  if (pkg.name !== manifest.name || pkg.version !== manifest.version)
-    throw new Error('发行包版本与 package.json 不符');
+  if (!pkg || pkg.name !== manifest.name || pkg.version !== manifest.version)
+    throw new ReleaseValidationError('发行包版本与 package.json 不符');
   await packagedTarget(root, pkg);
   return manifest;
 }
