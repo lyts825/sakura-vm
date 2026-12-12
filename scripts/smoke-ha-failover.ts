@@ -381,12 +381,13 @@ WantedBy=multi-user.target
   });
   assert.equal(trafficAttempts, cutoversBeforeRestart); assert.equal(forceOffCount, 1);
   console.log('Compiled witness restarted the same real target with its new writes retained and no repeated traffic cutover');
-  await assert.rejects(hostHa.rejoin(vmId, true), /HTTP 502/);
+  const { rejoinKey } = await client.status(identity);
+  await assert.rejects(hostHa.rejoin(vmId, true, rejoinKey), /HTTP 502/);
   assert.equal((await client.status(identity)).phase, 'promoted');
   assert.equal(((await request('inspect', { targetVmId })).result as { status: string }).status, 'running');
   await assert.rejects(machines.start(vmId), /见证节点未确认来源启动/);
   await request('stop', { targetVmId });
-  const released = await hostHa.rejoin(vmId, true); assert.equal(released.released, true);
+  const released = await hostHa.rejoin(vmId, true, rejoinKey); assert.equal(released.released, true);
   const retired = (await request('inspect', { targetVmId })).result as { retired: boolean; ordinaryStartDenied: boolean };
   assert.equal(retired.retired, true); assert.equal(retired.ordinaryStartDenied, true);
   await assert.rejects(peers.activateReplica(outbound.id, { transferId: copied.transferId,

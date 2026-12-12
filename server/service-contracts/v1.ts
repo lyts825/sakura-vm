@@ -4285,6 +4285,7 @@ export interface NextFeaturesV1 {
     } | null;
     haLocalFailover: {
         error: string | null;
+        rejoinKey?: string | undefined;
     } | null;
     haHostFailover: {
         configured: boolean;
@@ -4295,6 +4296,7 @@ export interface NextFeaturesV1 {
         recoveryHeld: boolean;
         statusPending: boolean;
         error: string | null;
+        rejoinKey?: string | undefined;
     } | null;
     executions: NextExecutionV1[];
     jobs: import("../../shared/contracts/jobs.ts").JobView[];
@@ -13267,6 +13269,7 @@ export interface HaHostFailoverV1 {
     recoveryHeld: boolean;
     statusPending: boolean;
     error: string | null;
+    rejoinKey?: string | undefined;
 };
   /**
    * 签名 / Signature: HaHostFailoverV1.authorizeStart.
@@ -13323,6 +13326,7 @@ export interface HaHostFailoverV1 {
     } | null | undefined;
     recoveryHeld?: boolean | undefined;
     recoveredRetiredVmIds?: string[] | undefined;
+    rejoinKey?: string | undefined;
     configured: boolean;
 }>;
   /**
@@ -13334,7 +13338,7 @@ export interface HaHostFailoverV1 {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "rejoin": (id: string, dataReconciled: boolean) => Promise<{
+  "rejoin": (id: string, dataReconciled: boolean, rejoinKey?: string) => Promise<{
     message: string;
     released?: boolean | undefined;
     retiredRemoteVmId?: string | undefined;
@@ -13358,6 +13362,7 @@ export interface HaLocalFailoversV1 {
    */
   "view": (id: string) => {
     error: string | null;
+    rejoinKey?: string | undefined;
 };
   /**
    * 签名 / Signature: HaLocalFailoversV1.hasObservedLive.
@@ -13388,7 +13393,7 @@ export interface HaLocalFailoversV1 {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  "rejoin": (id: string, dataReconciled: boolean) => Promise<{
+  "rejoin": (id: string, dataReconciled: boolean, rejoinKey?: string) => Promise<{
     ready: boolean;
     executed: boolean;
     retiredRemoteVmId: string;

@@ -230,7 +230,7 @@ export async function prepareHaFailoverDrill(raw: unknown, id: string, witnessUr
       `确认数据时效、停机窗口和回迁方案：只允许接管目标实例 ${replica.remoteVmId}，禁止重新导入旧快照覆盖目标写入。`,
       '先启动 --observe 并等待基线记录，再由已获授权的操作者使上述来源宿主失联；工具不发送关机或切流命令。',
       '保留观察 JSONL、来源宿主/目标/见证资产身份、真实 BMC 日志及实际流量请求证据；检查见证进程重启后来源仍被拒绝。',
-      '恢复时先使来源宿主系统可访问但保持来源实例停机，回迁数据，停止目标并通过 dataReconciled=true 退出接管；重新复制后才能再次布防。',
+      '恢复时先使来源宿主系统可访问但保持来源实例停机，回迁数据，停止目标，核对本次接管的 rejoinKey 后提交 dataReconciled=true 退出接管；重新复制后才能再次布防。',
     ] });
 }
 

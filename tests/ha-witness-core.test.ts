@@ -367,14 +367,15 @@ test('stale replica is disarmed; promotion waits for application health and veri
     assert.equal((await f.witness.status({ sourceHostId, sourceVmId })).phase, 'promoted');
     f.failRetire(true);
     await assert.rejects(f.witness.rejoin({ sourceHostId, sourceVmId }), /invalid_type|Invalid input/);
+    const { rejoinKey } = await f.witness.status({ sourceHostId, sourceVmId });
     await assert.rejects(f.witness.rejoin({ sourceHostId, sourceVmId,
-      dataReconciled: true }), /running/);
+      dataReconciled: true, rejoinKey }), /running/);
     await assert.rejects(f.witness.authorizeStart({ sourceHostId, sourceVmId }),
       { code: 'HA_WITNESS_FENCED' });
     f.failRetire(false);
     f.target('stopped');
-    await f.witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true });
-    assert.deepEqual(await f.witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true }),
+    await f.witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true, rejoinKey });
+    assert.deepEqual(await f.witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true, rejoinKey }),
       { released: true, retiredRemoteVmId: plan.remoteVmId }, 'lost successful responses are idempotent');
     assert.equal((await f.witness.authorizeStart({ sourceHostId, sourceVmId })).allowed, true);
   } finally { await f.cleanup(); }
@@ -565,12 +566,13 @@ for (const failedPhase of ['fencing', 'fenced'] as const)
       await f.witness.sample();
       assert.equal((await f.witness.status({ sourceHostId, sourceVmId })).phase, failedPhase);
       f.target('running');
-      await assert.rejects(f.witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true }),
+      const { rejoinKey } = await f.witness.status({ sourceHostId, sourceVmId });
+      await assert.rejects(f.witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true, rejoinKey }),
         /still running/);
       await assert.rejects(f.witness.authorizeStart({ sourceHostId, sourceVmId }),
         { code: 'HA_WITNESS_FENCED' });
       f.target('stopped');
-      const result = await f.witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true });
+      const result = await f.witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true, rejoinKey });
       assert.deepEqual(result, { released: true, retiredRemoteVmId: plan.remoteVmId });
       const saved = JSON.parse(await readFile(f.file, 'utf8'));
       assert.equal(saved.entries[sourceVmId].retiredRemoteVmId, plan.remoteVmId);
@@ -640,7 +642,7 @@ for (const failedPhase of ['fencing', 'fenced'] as const)
       };
       const reopened = new HaWitness(f.file, [vm], actions, () => 131_000);
       await reopened.init();
-      assert.deepEqual(await reopened.rejoin({ sourceHostId, sourceVmId, dataReconciled: true }), result);
+      assert.deepEqual(await reopened.rejoin({ sourceHostId, sourceVmId, dataReconciled: true, rejoinKey }), result);
       assert.equal((await reopened.authorizeStart({ sourceHostId, sourceVmId })).allowed, true);
     } finally { await f.cleanup(); }
   });
@@ -834,7 +836,7 @@ test('slow fencing and retirement for one host do not block another host heartbe
     await draining;
     assert.equal(drainFinished, true);
     assert.equal((await witness.status({ sourceHostId, sourceVmId })).phase, 'promoted');
-    rejoining = witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true });
+    rejoining = witness.rejoin({ sourceHostId, sourceVmId, dataReconciled: true, rejoinKey: (await witness.status({ sourceHostId, sourceVmId })).rejoinKey });
     await retireStarted;
     time = 145_000;
     await keepSecondAlive();

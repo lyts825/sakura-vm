@@ -288,10 +288,11 @@ async function fixture() {
 test('failback releases only a retired target, persists exact identity and waits for source health', async () => {
   const f = await fixture();
   await f.promote();
-  await assert.rejects(f.witness.rejoin({ ...f.identity, dataReconciled: true }), /retirement/);
+  const { rejoinKey } = await f.witness.status(f.identity);
+  await assert.rejects(f.witness.rejoin({ ...f.identity, dataReconciled: true, rejoinKey }), /retirement/);
   await assert.rejects(f.witness.authorizeStart(f.identity), { code: 'HA_WITNESS_FENCED' });
   f.target('stopped');
-  const released = await f.witness.rejoin({ ...f.identity, dataReconciled: true });
+  const released = await f.witness.rejoin({ ...f.identity, dataReconciled: true, rejoinKey });
   assert.deepEqual(released, { released: true, retiredRemoteVmId: f.plan.remoteVmId, failback: 'pending' });
   const saved = JSON.parse(await readFile(f.file, 'utf8'));
   assert.equal(saved.version, 4);
@@ -318,7 +319,7 @@ test('failback releases only a retired target, persists exact identity and waits
   assert.equal((await f.witness.status(f.identity)).error, null);
   assert.equal(f.counts().activateCount, 1, 'returning must not restart the retired target');
   const reopened = await f.reopen();
-  assert.deepEqual(await reopened.rejoin({ ...f.identity, dataReconciled: true }),
+  assert.deepEqual(await reopened.rejoin({ ...f.identity, dataReconciled: true, rejoinKey }),
     { ...released, failback: 'completed' });
   const before = f.counts();
   await reopened.sample();
@@ -340,7 +341,7 @@ test('failback releases only a retired target, persists exact identity and waits
 test('a restored route with a lost response resumes after restart without a second restore write', async () => {
   const f = await fixture();
   await f.promote(); f.target('stopped');
-  await f.witness.rejoin({ ...f.identity, dataReconciled: true });
+  await f.witness.rejoin({ ...f.identity, dataReconciled: true, rejoinKey: (await f.witness.status(f.identity)).rejoinKey });
   await f.heartbeat(); f.healthy(true); f.loseRestoreResponse(true);
   await f.witness.sample();
   assert.equal(f.counts().restoreCount, 1);
@@ -368,7 +369,7 @@ test('a restored route with a lost response resumes after restart without a seco
 test('automatic failback cannot overwrite traffic redirected to an unknown third VM', async () => {
   const f = await fixture();
   await f.promote(); f.target('stopped');
-  await f.witness.rejoin({ ...f.identity, dataReconciled: true });
+  await f.witness.rejoin({ ...f.identity, dataReconciled: true, rejoinKey: (await f.witness.status(f.identity)).rejoinKey });
   await f.heartbeat(); f.healthy(true); f.traffic(randomUUID());
   await f.witness.sample();
   assert.equal(f.counts().restoreCount, 0);
@@ -396,7 +397,7 @@ test('a failed durable rejoin write never grants source start or attempts traffi
   await f.promote(); f.target('stopped');
   await rename(f.file, join(f.root, 'before-failed-rejoin.json'));
   await mkdir(f.file);
-  await assert.rejects(f.witness.rejoin({ ...f.identity, dataReconciled: true }));
+  await assert.rejects(f.witness.rejoin({ ...f.identity, dataReconciled: true, rejoinKey: (await f.witness.status(f.identity)).rejoinKey }));
   await assert.rejects(f.witness.authorizeStart(f.identity), { code: 'HA_WITNESS_STORAGE_UNAVAILABLE' });
   assert.equal(f.counts().restoreCount, 0);
 });
@@ -559,10 +560,11 @@ test('HTTPS failback authenticates exact source health and retire identity befor
     await client.heartbeat({ ...identity, failureThreshold: 2, plan });
     time += 30_000; await service.witness.sample();
     assert.equal((await client.status(identity)).phase, 'promoted');
-    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true }));
+    const { rejoinKey } = await client.status(identity);
+    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true, rejoinKey }));
     await assert.rejects(client.authorizeStart(identity));
     targetRunning = false;
-    assert.equal((await client.rejoin({ ...identity, dataReconciled: true })).failback, 'pending');
+    assert.equal((await client.rejoin({ ...identity, dataReconciled: true, rejoinKey })).failback, 'pending');
     await client.authorizeStart(identity);
     await client.heartbeat({ ...identity, failureThreshold: 2, plan: null });
     sourceReady = true; healthIdentity = randomUUID();

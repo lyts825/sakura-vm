@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { HaWitnessHttpError, haHttpsRequest } from './ha-witness-http.ts';
 import { haWitnessHeartbeatSchema, haWitnessIdentitySchema } from './ha-witness-core.ts';
 import { AppError } from '../shared/errors.ts';
+import { haRejoinKeySchema } from './ha-rejoin.ts';
 
 export const haWitnessClientConfigSchema = z.object({
   version: z.literal(1),
@@ -132,8 +133,13 @@ export class HaWitnessClient {
       failureThreshold?: number; error?: string | null;
       failback?: { phase: 'pending' | 'completed'; retiredVmId: string;
         requestedAt: number; completedAt: number | null } | null;
-      recoveryHeld?: boolean; recoveredRetiredVmIds?: string[] };
+      rejoinKey?: string; recoveryHeld?: boolean; recoveredRetiredVmIds?: string[] };
+    const expected = result?.recoveryHeld ? `recovery:${value.sourceVmId}:` : `witness:${result?.targetVmId}:`;
     if (!['source', 'fencing', 'fenced', 'promoted'].includes(result?.phase || '') ||
+        !z.uuid().nullable().optional().safeParse(result.targetVmId).success ||
+        !z.string().max(500).nullable().optional().safeParse(result.error).success ||
+        (result.rejoinKey !== undefined && (!haRejoinKeySchema.safeParse(result.rejoinKey).success ||
+          !result.rejoinKey.startsWith(expected) || (!result.recoveryHeld && result.phase === 'source'))) ||
         typeof result.armed !== 'boolean' ||
         !z.uuid().safeParse(result.targetHostId).success ||
         !z.number().int().min(2).max(10).safeParse(result.failureThreshold).success ||
@@ -161,13 +167,23 @@ export class HaWitnessClient {
    */
   async rejoin(input: unknown) {
     const value = haWitnessIdentitySchema.safeExtend({
-      dataReconciled: z.literal(true),
+      dataReconciled: z.literal(true), rejoinKey: haRejoinKeySchema,
     }).parse(input);
-    const result = await this.call('/v1/rejoin', value) as {
+    const [kind, id] = value.rejoinKey.split(':');
+    if (kind === 'local' || (kind === 'recovery' && id !== value.sourceVmId))
+      throw new AppError('见证退出确认与来源实例不匹配', 409, 'HA_REJOIN_CHANGED');
+    const result = await this.call('/v1/rejoin', value).catch((error: unknown) => {
+      if (error instanceof HaWitnessHttpError && error.code === 'HA_REJOIN_CHANGED')
+        throw new AppError('见证接管记录已变化，请刷新并重新核对目标及写入数据', 409, 'HA_REJOIN_CHANGED');
+      throw error;
+    }) as {
       released?: boolean; retiredRemoteVmId?: string; failback?: 'pending' | 'completed';
       recovered?: boolean; retiredVmIds?: string[] };
-    const retirementConfirmed = z.uuid().safeParse(result?.retiredRemoteVmId).success ||
-      (result?.recovered === true && z.array(z.uuid()).max(1024).safeParse(result.retiredVmIds).success);
+    const retirementConfirmed = kind === 'recovery'
+      ? result?.recovered === true && z.array(z.uuid()).max(1024).safeParse(result.retiredVmIds).success &&
+        new Set(result.retiredVmIds).size === result.retiredVmIds!.length &&
+        (!result.retiredRemoteVmId || result.retiredVmIds!.includes(result.retiredRemoteVmId))
+      : result?.recovered !== true && result?.retiredRemoteVmId === id;
     if (result?.released !== true || !retirementConfirmed ||
         !z.enum(['pending', 'completed']).optional().safeParse(result.failback).success)
       throw new AppError('见证退出接管响应无效', 502);

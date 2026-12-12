@@ -22,6 +22,7 @@ import { firmwareSupport } from './firmware.ts';
 import { gpuComputeInput, gpuComputeStatus } from './gpu-compute.ts';
 import { guestDnsDiagnostics } from './guest-dns.ts';
 import { captureHaSource, checkHaFailover, currentHaReplica, haFailoverOptions } from './ha-failover.ts';
+import { haRejoinKeySchema, localRejoinKey, requireHaRejoinKey } from './ha-rejoin.ts';
 import { HaFailureMonitor } from './ha-failure-monitor.ts';
 
 import { hardwareCompatibility } from './hardware-compatibility.ts';
@@ -1500,13 +1501,17 @@ export class NextFeatures {
     }
     if (value.featureId === 'ha-failover' && value.action === 'run') {
       const operation = z.object({ mode: z.literal('rejoin'),
-        dataReconciled: z.literal(true) }).strict().parse(value.options);
-      if (this.machines.get(id).haPromotion) {
+        dataReconciled: z.literal(true), rejoinKey: haRejoinKeySchema.optional() }).strict().parse(value.options);
+      const promotion = this.machines.get(id).haPromotion;
+      if (!operation.rejoinKey || !!promotion !== operation.rejoinKey.startsWith('local:'))
+        throw new AppError('退出确认缺失或接管方式已变化，请刷新并重新核对', 409, 'HA_REJOIN_CHANGED');
+      if (promotion) {
+        requireHaRejoinKey(operation.rejoinKey, localRejoinKey(id, promotion));
         if (!this.haLocalFailovers) throw new AppError('本机故障接管服务尚未启用', 503);
-        return this.haLocalFailovers.rejoin(id, operation.dataReconciled);
+        return this.haLocalFailovers.rejoin(id, operation.dataReconciled, operation.rejoinKey);
       }
       if (!this.haHostFailover) throw new AppError('宿主失联接管服务尚未启用', 503);
-      return this.haHostFailover.rejoin(id, operation.dataReconciled);
+      return this.haHostFailover.rejoin(id, operation.dataReconciled, operation.rejoinKey);
     }
     const spec = this.spec(value.featureId);
     if (value.action === 'check' || spec.id === 'incident-lockdown')

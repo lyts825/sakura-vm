@@ -7628,6 +7628,7 @@ test('failover policy saves a paired target and reports an unready health check'
         consecutiveFailures: 2, observedState: 'error',
         observedAt: '2026-09-29T00:00:00.000Z', sampleIntervalSeconds: 15 } : null,
       haPromotion: promotion,
+      haLocalFailover: promotion ? { error: null, rejoinKey: `local:${promotion.remoteVmId}:${'a'.repeat(64)}` } : null,
       features: [{ id: 'ha-failover', name: '故障自动接管', category: '远程主机与集群',
         summary: '健康检查', state: 'experimental' }],
     } });
@@ -7679,6 +7680,7 @@ for (const failedPhase of ['fencing', 'fenced'] as const) {
     await app(page, ['platform'], true);
     const targetHostId = randomUUID(),
       targetVmId = randomUUID();
+    const rejoinKey = `witness:${targetVmId}:${'a'.repeat(64)}`;
     let phase: string = failedPhase,
       targetStopped = false;
     const requests: unknown[] = [];
@@ -7736,6 +7738,7 @@ for (const failedPhase of ['fencing', 'fenced'] as const) {
             armed: phase !== 'source',
             phase,
             targetVmId: phase === 'source' ? null : targetVmId,
+            ...(phase !== 'source' ? { rejoinKey } : {}),
             error: null,
           },
           features: [
@@ -7772,7 +7775,7 @@ for (const failedPhase of ['fencing', 'fenced'] as const) {
       [0, 1].map(() => ({
         action: 'run',
         featureId: 'ha-failover',
-        options: { mode: 'rejoin', dataReconciled: true },
+        options: { mode: 'rejoin', dataReconciled: true, rejoinKey },
       })),
     );
   });

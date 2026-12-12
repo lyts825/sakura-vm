@@ -1895,7 +1895,7 @@ export class Machines extends EventEmitter {
    * 副作用 / Effects: `this.haAuthority.releaseHaPromotion`.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  async releaseHaPromotion(id: string, transferId: string) { return this.haAuthority.releaseHaPromotion(id, transferId); }
+  async releaseHaPromotion(id: string, transferId: string, rejoinKey?: string) { return this.haAuthority.releaseHaPromotion(id, transferId, rejoinKey); }
   /**
    * 入口 / Entry: Machines.retireHaReplica.
    * 功能：把本层请求转交 `this.haAuthority.retireHaReplica`，沿用该实现的结果与失败路径。

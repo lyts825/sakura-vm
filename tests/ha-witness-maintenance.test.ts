@@ -486,32 +486,33 @@ test('damaged-state recovery holds all authority until every historical replica 
     await service.witness.sample();
     assert.equal(f.controlWrites(), 0, 'recovery hold must not fence or start anything');
     f.replicas[1].status = 'running';
-    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true }));
+    const { rejoinKey } = await client.status(identity);
+    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true, rejoinKey }));
     assert.equal(f.controlWrites(), 0, 'historical running replica blocks all retirement work');
     f.replicas[1].status = 'stopped'; f.incomplete(true);
-    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true }));
+    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true, rejoinKey }));
     f.incomplete(false); f.wrongIdentity(true);
-    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true }));
+    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true, rejoinKey }));
     f.wrongIdentity(false); f.traffic(randomUUID());
-    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true }));
+    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true, rejoinKey }));
     assert.equal(f.controlWrites(), 0);
     f.traffic(f.sourceVmId); f.loseRetire();
-    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true }));
+    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true, rejoinKey }));
     assert.equal((await client.status(identity)).recoveryHeld, true);
     assert.equal(f.replicas[0].retirement?.remoteVmId, f.first.remoteVmId);
     await service.close(); service = await startHaWitnessServer({ ...f.config,
       listen: { ...f.config.listen, port: address.port } });
     await assert.rejects(client.authorizeStart(identity));
     f.addDuringRetire();
-    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true }));
+    await assert.rejects(client.rejoin({ ...identity, dataReconciled: true, rejoinKey }));
     assert.equal((await client.status(identity)).recoveryHeld, true);
-    const recovered = await client.rejoin({ ...identity, dataReconciled: true });
+    const recovered = await client.rejoin({ ...identity, dataReconciled: true, rejoinKey });
     assert.equal(recovered.recovered, true);
     assert.equal(recovered.retiredVmIds?.length, 3);
     assert.ok(f.replicas.every((item) => item.retirement?.remoteVmId === item.identity.remoteVmId));
     await client.authorizeStart(identity);
     const writes = f.controlWrites();
-    assert.deepEqual(await client.rejoin({ ...identity, dataReconciled: true }), recovered);
+    assert.deepEqual(await client.rejoin({ ...identity, dataReconciled: true, rejoinKey }), recovered);
     assert.equal(f.controlWrites(), writes, 'lost successful rejoin ACK uses the durable complete receipt');
     await writeFile(join(f.root, 'recovery-result.json'), JSON.stringify({ ok: true,
       recovered, controlWrites: writes }, null, 2));
@@ -639,7 +640,7 @@ for (const phase of ['fenced', 'promoted'] as const)
       assert.equal(f.controlWrites(), 0, 'restored active phase must not run old fencing or promotion work');
       const identity = { sourceHostId: f.sourceHostId, sourceVmId: f.sourceVmId };
       await assert.rejects(service.witness.authorizeStart(identity));
-      await service.witness.rejoin({ ...identity, dataReconciled: true });
+      await service.witness.rejoin({ ...identity, dataReconciled: true, rejoinKey: (await service.witness.status(identity)).rejoinKey });
       assert.ok(f.replicas.every((item) => !!item.retirement));
       assert.equal((await service.witness.authorizeStart(identity)).allowed, true);
     } finally { await service?.close(); await f.close(); }

@@ -15,21 +15,27 @@ type HttpsOptions = {
   fingerprint?: string; ca?: Buffer; timeoutMs?: number; maxResponseBytes?: number; signal?: AbortSignal;
 };
 
-/** Only an authenticated v1 status reply can permanently end registration discovery. */
-function missingRegistration(raw: string) {
+type WitnessErrorCode = 'HA_WITNESS_NOT_REGISTERED' | 'HA_REJOIN_CHANGED';
+
+function witnessErrorCode(path: string, status: number, raw: string): WitnessErrorCode | undefined {
   try {
     const body = JSON.parse(raw);
-    if (!body || typeof body !== 'object' || typeof body.error !== 'string') return false;
-    // Older witnesses returned this exact one-field JSON envelope.
-    return Object.keys(body).length === 1 ? body.error === '未登记此来源实例' :
-      Object.keys(body).length === 2 && body.code === 'HA_WITNESS_NOT_REGISTERED';
-  } catch { return false; }
+    if (!body || typeof body !== 'object' || typeof body.error !== 'string') return;
+    const size = Object.keys(body).length;
+    if (path === '/v1/status' && status === 404) {
+      // Only a recognized v1 reply can permanently end registration discovery.
+      if ((size === 1 && body.error === '未登记此来源实例') ||
+          (size === 2 && body.code === 'HA_WITNESS_NOT_REGISTERED')) return 'HA_WITNESS_NOT_REGISTERED';
+    }
+    if (path === '/v1/rejoin' && status === 409 && size === 2 && body.code === 'HA_REJOIN_CHANGED')
+      return 'HA_REJOIN_CHANGED';
+  } catch { /* Treat unrecognized responses as ordinary upstream errors. */ }
 }
 
 /** Keep the HTTP status and the recognized code only, never the upstream body. */
 export class HaWitnessHttpError extends AppError {
-  constructor(readonly upstreamStatus: number, missing = false) {
-    super(`见证上游返回 HTTP ${upstreamStatus}`, 502, missing ? 'HA_WITNESS_NOT_REGISTERED' : undefined);
+  constructor(readonly upstreamStatus: number, code?: WitnessErrorCode) {
+    super(`见证上游返回 HTTP ${upstreamStatus}`, 502, code);
   }
 }
 
@@ -97,10 +103,8 @@ export function haHttpsRequest(urlText: string, method: 'GET' | 'POST',
         const raw = Buffer.concat(chunks).toString('utf8');
         const status = response.statusCode || 0;
         if (status < 200 || status >= 300) {
-          const missing = status === 404 && url.pathname === '/v1/status' &&
-            response.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() === 'application/json' &&
-            missingRegistration(raw);
-          reject(new HaWitnessHttpError(status, missing));
+          const json = response.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() === 'application/json';
+          reject(new HaWitnessHttpError(status, json ? witnessErrorCode(url.pathname, status, raw) : undefined));
           return;
         }
         try { resolve(raw ? JSON.parse(raw) : null); }

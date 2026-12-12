@@ -2,7 +2,7 @@
  * 模块职责：核验并迁移见证状态，来源关闭或目标身份不能确认时保留原隔离和接管记录。
  * Module purpose: Verifies/migrates witness state, retaining original fencing/promotion records when source closure or target identity is unconfirmed.
  */
-import { createHash, X509Certificate } from 'node:crypto';
+import { createHash, randomUUID, X509Certificate } from 'node:crypto';
 import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createSecureContext } from 'node:tls';
@@ -249,7 +249,8 @@ export async function maintainHaWitnessState(currentRaw: unknown, nextRaw: unkno
           throw new AppError('既有实例不能改绑来源宿主或硬件 UUID；须使用新的实例登记', 409);
         if (options.mode === 'recover') {
           entries[vm.sourceVmId] = { ...entry,
-            recoveryHold: { restoredAt: Date.now(), backupSha256: digest(recoveryBytes!) },
+            releasedFor: undefined,
+            recoveryHold: { recoveryId: randomUUID(), restoredAt: Date.now(), backupSha256: digest(recoveryBytes!) },
             error: '状态已从备份恢复；须核对全部历史副本并确认数据后退出恢复封锁' };
           continue;
         }

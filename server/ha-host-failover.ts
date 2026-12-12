@@ -32,6 +32,7 @@ export class HaHostFailover {
   private statusPending = new Set<string>();
   private failbackPhases: Record<string, 'pending' | 'completed' | null> = {};
   private recoveries: Record<string, boolean> = {};
+  private readonly rejoinKeys = new Map<string, string>();
   /**
    * 签名 / Signature: HaHostFailover.unregisterStart.
    * 功能：为管理宿主失联接管、来源启动授权和重加入声明 unregisterStart 的输入与结果契约，所属容器为 HaHostFailover。
@@ -89,6 +90,7 @@ export class HaHostFailover {
       recoveryHeld: !!this.recoveries[id],
       statusPending: this.statusPending.has(id),
       error: this.errors[id] || null,
+      ...(!this.statusPending.has(id) && this.rejoinKeys.has(id) ? { rejoinKey: this.rejoinKeys.get(id)! } : {}),
     };
   }
 
@@ -171,6 +173,8 @@ export class HaHostFailover {
       this.armed[id] = false;
       this.phases[id] = 'source';
       delete this.targetVmIds[id];
+      this.rejoinKeys.delete(id);
+      this.recoveries[id] = false;
     } finally {
       this.keepaliveSamples.delete(id);
     }
@@ -365,6 +369,8 @@ export class HaHostFailover {
     if (status.phase !== 'source' || !status.armed || status.recoveryHeld) this.armed[id] = false;
     this.targetVmIds[id] = status.targetVmId || '';
     this.recoveries[id] = !!status.recoveryHeld;
+    if (status.rejoinKey) this.rejoinKeys.set(id, status.rejoinKey);
+    else this.rejoinKeys.delete(id);
     if (status.error) this.errors[id] = status.error;
     if (!status.recoveryHeld && status.phase === 'source' && status.failureThreshold)
       this.rememberReturn(id, status.failureThreshold, status.failback?.phase || null);
@@ -483,6 +489,8 @@ export class HaHostFailover {
           failureThreshold: options.failureThreshold,
         });
         this.keepaliveSamples.delete(id);
+        this.rejoinKeys.delete(id);
+        this.recoveries[id] = false;
         this.armed[id] = running() && liveness.armed && liveness.failback !== 'pending';
         this.rememberReturn(id, options.failureThreshold, liveness.failback);
         if (!running()) {
@@ -581,8 +589,8 @@ export class HaHostFailover {
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  rejoin(id: string, dataReconciled: boolean) {
-    return this.enqueue(() => this.rejoinNow(id, dataReconciled));
+  rejoin(id: string, dataReconciled: boolean, rejoinKey?: string) {
+    return this.enqueue(() => this.rejoinNow(id, dataReconciled, rejoinKey));
   }
 
   /**
@@ -599,14 +607,24 @@ export class HaHostFailover {
    * 失败处理：catch 分支执行 `this.errors[id] = (error as Error).message;`，是否吞掉错误或重新拒绝由这些语句决定。
    * Failure handling: Catch paths execute `this.errors[id] = (error as Error).message;`; these statements determine whether a failure is absorbed or rejected again.
    */
-  private async rejoinNow(id: string, dataReconciled: boolean) {
+  private async rejoinNow(id: string, dataReconciled: boolean, rejoinKey?: string) {
     if (!dataReconciled) throw new AppError('请先回迁目标期间的写入，或明确接受丢失目标新数据', 409);
     this.machines.requireUnlocked(id);
     this.machines.requireStopped(id);
     if (!this.client) throw new AppError('见证节点未配置', 503);
+    if (this.closed || this.machines.get(id).haPromotion || !rejoinKey || rejoinKey.startsWith('local:'))
+      throw new AppError('退出确认已失效，请刷新并重新核对接管记录', 409, 'HA_REJOIN_CHANGED');
     this.keepaliveSamples.delete(id);
-    const result = await this.client.rejoin({ ...this.identity(id), dataReconciled: true });
+    const result = await this.client.rejoin({ ...this.identity(id), dataReconciled: true, rejoinKey })
+      .catch(async error => {
+        this.statusPending.add(id);
+        try { this.recordStatus(id, await this.client!.status(this.identity(id))); }
+        catch (statusError) { this.errors[id] = (statusError as Error).message; }
+        throw error;
+      });
     this.keepaliveSamples.delete(id);
+    this.rejoinKeys.delete(id);
+    this.statusPending.delete(id);
     this.armed[id] = false;
     this.phases[id] = 'source';
     this.recoveries[id] = false;

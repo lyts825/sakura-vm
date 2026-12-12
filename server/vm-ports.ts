@@ -993,7 +993,7 @@ export interface VmHaPort {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  releaseHaPromotion(id: string, transferId: string): Promise<{ released: boolean }>;
+  releaseHaPromotion(id: string, transferId: string, rejoinKey?: string): Promise<{ released: boolean }>;
   /**
    * 签名 / Signature: VmHaPort.retireHaReplica.
    * 功能：为声明虚拟机目录、锁、执行和文件等领域端口声明 retireHaReplica 的输入与结果契约，所属容器为 VmHaPort。

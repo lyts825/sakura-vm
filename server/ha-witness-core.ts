@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { mkdir, open, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { AppError } from '../shared/errors.ts';
+import { haRejoinKey, haRejoinKeySchema, requireHaRejoinKey } from './ha-rejoin.ts';
 import { readStore, writeStore } from './local-store.ts';
 
 export const haWitnessReplicaIdentitySchema = z.object({
@@ -78,6 +79,7 @@ const entrySchema = z.object({
   fencedAt: z.number().int().nonnegative().optional(),
   promotedAt: z.number().int().nonnegative().optional(),
   retiredRemoteVmId: z.uuid().optional(),
+  releasedFor: haRejoinKeySchema.optional(),
   // Keep the complete retirement identity until source health and routing are
   // confirmed. A reboot or a lost routing response must not lose this work.
   failback: z.object({
@@ -87,6 +89,7 @@ const entrySchema = z.object({
     completedAt: z.number().int().nonnegative().optional(),
   }).strict().optional(),
   recoveryHold: z.object({ restoredAt: z.number().int().nonnegative(),
+    recoveryId: z.uuid().optional(),
     backupSha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional(),
   recoveryReceipt: z.object({ releasedAt: z.number().int().nonnegative(),
     replicas: z.array(retirementSchema).max(1024) }).strict().optional(),
@@ -110,7 +113,7 @@ export const haWitnessLegacyStoreSchema = z.object({
   bindings: z.record(z.uuid(), bindingFieldsSchema.omit({ failbackBinding: true })
     .refine((vm) => vm.sourceHostId !== vm.targetHostId, '来源宿主与目标宿主必须不同')),
   entries: z.record(z.uuid(), entrySchema.omit({ failback: true,
-    recoveryHold: true, recoveryReceipt: true })),
+    releasedFor: true, recoveryHold: true, recoveryReceipt: true })),
 }).strict();
 const storeSchema = haWitnessStoreSchema;
 export type HaWitnessStore = z.infer<typeof haWitnessStoreSchema>;
@@ -137,6 +140,19 @@ export function haWitnessBinding(vm: HaWitnessVm) {
     ...(vm.failbackBinding ? { failbackBinding: vm.failbackBinding } : {}) });
 }
 const binding = haWitnessBinding;
+
+function witnessRejoinKey(vm: HaWitnessVm, entry: Entry) {
+  const source = [vm.sourceHostId, vm.sourceVmId, vm.targetHostId];
+  if (entry.recoveryHold) {
+    const hold = entry.recoveryHold;
+    return haRejoinKey('recovery', vm.sourceVmId,
+      [...source, hold.recoveryId, hold.backupSha256, hold.restoredAt]);
+  }
+  if (!entry.plan || entry.phase === 'source') return undefined;
+  const plan = entry.plan;
+  return haRejoinKey('witness', plan.remoteVmId, [...source, plan.transferId, plan.snapshotId, plan.sha256,
+    entry.phase, entry.fencedAt, entry.promotedAt]);
+}
 
 /** Validate authority without changing an unknown or interrupted phase. */
 /**
@@ -195,6 +211,9 @@ export function validateHaWitnessState(raw: unknown, vms: HaWitnessVm[], legacy 
           plan!.sourceVmId !== vm.sourceVmId || plan!.targetHostId !== vm.targetHostId) ||
         (entry.retiredRemoteVmId && (entry.phase !== 'source' || entry.plan)) ||
         (entry.recoveryReceipt && (entry.phase !== 'source' || !!entry.plan)) ||
+        (entry.releasedFor && (entry.recoveryHold || entry.plan || entry.phase !== 'source' ||
+          (entry.recoveryReceipt ? !entry.releasedFor.startsWith(`recovery:${id}:`) :
+            !entry.retiredRemoteVmId || !entry.releasedFor.startsWith(`witness:${entry.retiredRemoteVmId}:`)))) ||
         (receipts && (new Set(receipts.map((item) => item.remoteVmId)).size !== receipts.length ||
           new Set(receipts.map((item) => item.transferId)).size !== receipts.length ||
           (entry.retiredRemoteVmId && !receipts.some((item) => item.remoteVmId === entry.retiredRemoteVmId)) ||
@@ -653,6 +672,7 @@ export class HaWitness {
       await this.save(vm.sourceVmId, { phase: 'source', plan,
         lastHeartbeatAt: input.sourceRunning === false ? 0 : at,
         ...(!plan && entry.retiredRemoteVmId ? { retiredRemoteVmId: entry.retiredRemoteVmId } : {}),
+        ...(!plan && entry.releasedFor ? { releasedFor: entry.releasedFor } : {}),
         ...(!plan && entry.failback ? { failback: entry.failback,
           ...(entry.error ? { error: entry.error } : {}) } : {}),
         ...(!plan && entry.recoveryReceipt ? { recoveryReceipt: entry.recoveryReceipt } : {}) });
@@ -712,7 +732,9 @@ export class HaWitness {
     return this.enqueue(async () => {
       const vm = this.vm(haWitnessIdentitySchema.parse(raw));
       const entry = this.entry(vm.sourceVmId);
+      const rejoinKey = witnessRejoinKey(vm, entry);
       return { phase: entry.phase, armed: !!entry.plan && !entry.recoveryHold,
+        ...(rejoinKey ? { rejoinKey } : {}),
         targetHostId: vm.targetHostId, failureThreshold: vm.failureThreshold,
         lastHeartbeatAt: entry.lastHeartbeatAt,
         fencedAt: entry.fencedAt || null, promotedAt: entry.promotedAt || null,
@@ -984,7 +1006,7 @@ export class HaWitness {
    */
   async rejoin(raw: unknown) {
     const input = haWitnessIdentitySchema.safeExtend({
-      dataReconciled: z.literal(true),
+      dataReconciled: z.literal(true), rejoinKey: haRejoinKeySchema.optional(),
     }).parse(raw);
     const vm = this.vm({ sourceHostId: input.sourceHostId,
       sourceVmId: input.sourceVmId });
@@ -1002,6 +1024,8 @@ export class HaWitness {
         this.requireStorage();
         return this.entry(vm.sourceVmId);
       });
+      const key = witnessRejoinKey(vm, entry);
+      requireHaRejoinKey(input.rejoinKey, key ?? entry.releasedFor);
       if (entry.recoveryHold) return this.releaseRecovery(vm, entry);
       if (entry.phase === 'source' && !entry.plan && entry.recoveryReceipt)
         return { released: true as const, recovered: true as const,
@@ -1022,7 +1046,7 @@ export class HaWitness {
             !current.plan || !sameReplica(current.plan, plan))
           throw new AppError('退出接管期间见证计划发生变化', 503);
         await this.save(vm.sourceVmId, { phase: 'source', plan: null,
-          lastHeartbeatAt: 0, retiredRemoteVmId: entry.plan!.remoteVmId,
+          lastHeartbeatAt: 0, retiredRemoteVmId: entry.plan!.remoteVmId, releasedFor: key,
           ...(vm.failbackBinding ? { failback: { plan: entry.plan!,
             phase: 'pending' as const, requestedAt: this.now() } } : {}) });
       });
@@ -1101,9 +1125,10 @@ export class HaWitness {
     const primary = after.replicas.find((item) => item.identity.remoteVmId === activeVmId)?.identity;
     await this.enqueue(async () => {
       const current = this.entry(vm.sourceVmId);
-      if (!current.recoveryHold || current.recoveryHold.backupSha256 !== entry.recoveryHold!.backupSha256)
+      if (!current.recoveryHold || witnessRejoinKey(vm, current) !== witnessRejoinKey(vm, entry))
         throw new AppError('恢复期间见证登记发生变化，保持封锁', 503);
       await this.save(vm.sourceVmId, { phase: 'source', plan: null, lastHeartbeatAt: 0,
+        releasedFor: witnessRejoinKey(vm, entry),
         recoveryReceipt: { releasedAt: this.now(), replicas: after.replicas.map((item) => item.retirement!) },
         ...(primary ? { retiredRemoteVmId: primary.remoteVmId } : {}),
         ...(primary && vm.failbackBinding ? { failback: { plan: primary,

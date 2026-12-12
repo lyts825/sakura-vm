@@ -474,10 +474,11 @@ test('independent HTTPS witness powers off source before promoting a paired targ
     assert.equal(targetStartCount, 2, 'the same promoted replica is restarted after Off is confirmed');
     await assert.rejects(client.authorizeStart({ sourceHostId, sourceVmId }));
     targetRunning = false;
+    const { rejoinKey } = await client.status({ sourceHostId, sourceVmId });
     assert.deepEqual(await client.rejoin({ sourceHostId, sourceVmId,
-      dataReconciled: true }), { released: true, retiredRemoteVmId: remoteVmId });
+      dataReconciled: true, rejoinKey }), { released: true, retiredRemoteVmId: remoteVmId });
     assert.equal(targetRetired, true);
-    assert.deepEqual(await client.rejoin({ sourceHostId, sourceVmId, dataReconciled: true }),
+    assert.deepEqual(await client.rejoin({ sourceHostId, sourceVmId, dataReconciled: true, rejoinKey }),
       { released: true, retiredRemoteVmId: remoteVmId });
     await client.authorizeStart({ sourceHostId, sourceVmId });
   } finally {

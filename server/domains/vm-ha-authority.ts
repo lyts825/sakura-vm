@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { haPromotionSchema, haRetirementSchema, haWitnessEnrollmentSchema, matchesHaRetirement, type HaPromotion, type VMRecord } from '../../shared/contracts/vm.ts';
 import { AppError } from '../../shared/errors.ts';
+import { localRejoinKey, requireHaRejoinKey } from '../ha-rejoin.ts';
 
 export type VmHaAuthorityPorts = {
   /**
@@ -238,7 +239,7 @@ export class VmHaAuthority {
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  async releaseHaPromotion(id: string, transferId: string) {
+  async releaseHaPromotion(id: string, transferId: string, rejoinKey?: string) {
     /**
      * 入口 / Entry: VmHaAuthority.releaseHaPromotion.callback@85.
      * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.ports.locked）。
@@ -255,6 +256,7 @@ export class VmHaAuthority {
       this.ports.requireStopped(id);
       if (!previous || previous.transferId !== transferId)
         throw new AppError('故障接管栅栏已变化', 409);
+      requireHaRejoinKey(rejoinKey, localRejoinKey(id, previous));
       delete vm.haPromotion;
       try { await this.ports.save(vm); }
       catch (error) { vm.haPromotion = previous; throw error; }

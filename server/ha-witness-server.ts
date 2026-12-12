@@ -551,9 +551,11 @@ async function startHaWitnessServerUnlocked(raw: unknown,
       const status = error instanceof AppError ? error.status : 500;
       response.writeHead(status, { 'content-type': 'application/json; charset=utf-8',
         'cache-control': 'no-store' });
-      const missing = status === 404 && error instanceof AppError && error.code === 'HA_WITNESS_NOT_REGISTERED';
+      const recognized = error instanceof AppError && (
+        (status === 404 && error.code === 'HA_WITNESS_NOT_REGISTERED') ||
+        (status === 409 && error.code === 'HA_REJOIN_CHANGED'));
       response.end(JSON.stringify({ error: status === 500 ? '见证服务内部错误' :
-        (error as Error).message, ...(missing ? { code: error.code } : {}) }));
+        (error as Error).message, ...(recognized ? { code: error.code } : {}) }));
     }
   })());
   server.requestTimeout = 10_000;

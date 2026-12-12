@@ -298,11 +298,12 @@ test('process-only takeover fences source before promotion and retires target be
       await reopened.close();
     }
     machines.live.set(targetId, { status: 'running' } as never);
-    await assert.rejects(failover.rejoin(sourceId, true), /请先停止/);
+    const { rejoinKey } = failover.view(sourceId);
+    await assert.rejects(failover.rejoin(sourceId, true, rejoinKey), /请先停止/);
     assert.ok(machines.get(sourceId).haPromotion);
     machines.live.delete(targetId);
     await assert.rejects(failover.rejoin(sourceId, false), /请先回迁/);
-    assert.equal((await failover.rejoin(sourceId, true)).executed, true);
+    assert.equal((await failover.rejoin(sourceId, true, rejoinKey)).executed, true);
     assert.equal(retires, 2);
     assert.equal(machines.get(sourceId).haPromotion, undefined);
     assert.ok(machines.get(targetId).haRetirement);

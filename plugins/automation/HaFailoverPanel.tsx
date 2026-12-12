@@ -32,9 +32,9 @@ export function HaFailoverPanel({ request, vmId, setting, monitor, promotion, lo
   hostFailover,
   reload }: {
   request: Request; vmId: string; setting?: Setting; monitor?: Monitor | null;
-  promotion?: Promotion | null; localFailover?: { error: string | null } | null;
+  promotion?: Promotion | null; localFailover?: { error: string | null; rejoinKey?: string } | null;
   hostFailover?: { configured: boolean; armed: boolean; phase: string | null;
-    targetVmId: string | null; error: string | null;
+    targetVmId: string | null; error: string | null; rejoinKey?: string;
     failback?: 'pending' | 'completed' | null; recoveryHeld?: boolean;
     statusPending?: boolean } | null;
   reload: /** 中文：使当前资源重新核对，供成功写入后恢复列表或详情；这是 HaFailoverPanel 的调用契约 | English: Reconcile the current resource after successful mutations to restore list/detail state; this is the callable contract of HaFailoverPanel | 中文：结果：void；调用者依赖此类型约定 | English: Result: void; callers depend on this type contract */ () => void;
@@ -51,12 +51,15 @@ export function HaFailoverPanel({ request, vmId, setting, monitor, promotion, lo
     setting?.options?.autoProcessFailover === true);
   const [autoHostFailover, setAutoHostFailover] = useState(
     setting?.options?.autoHostFailover === true);
-  const [dataReconciled, setDataReconciled] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ vmId: string; rejoinKey: string } | null>(null);
   const [result, setResult] = useState('');
   const rejoinAvailable = !!promotion || !!hostFailover?.recoveryHeld ||
     ['fencing', 'fenced', 'promoted'].includes(hostFailover?.phase || '');
-  useEffect(/** 中文：当依赖 [vmId, promotion?.remoteVmId, hostFailover?.targetVmId, rejoinAvailable] 变化时dataReconciled 状态；effect 返回的清理只结束旧依赖这一轮所持资源，随后新依赖重新建立 | English: When dependencies [vmId, promotion?.remoteVmId, hostFailover?.targetVmId, rejoinAvailable] change, dataReconciled state. Returned cleanup ends only the resources owned by the old dependency pass before the next establishes new ownership | 中文：结果：通过上述状态或资源副作用交付，不返回业务数据 | English: Result: deliver through the described state/resource effects without returning business data */ () => { setDataReconciled(false); },
-    [vmId, promotion?.remoteVmId, hostFailover?.targetVmId, rejoinAvailable]);
+  const rejoinKey = rejoinAvailable
+    ? promotion ? localFailover?.rejoinKey : !hostFailover?.statusPending ? hostFailover?.rejoinKey : undefined
+    : undefined;
+  const dataReconciled = !!confirmation && confirmation.vmId === vmId && confirmation.rejoinKey === rejoinKey;
+  useEffect(() => { setConfirmation(null); }, [vmId, rejoinKey]);
   useEffect(/** 中文：当依赖 [setting?.updatedAt] 变化时启用标记，targetHostId 状态，failureThreshold 状态，maxReplicaAgeMinutes 状态，autoProcessFailover 状态，autoHostFailover 状态；effect 返回的清理只结束旧依赖这一轮所持资源，随后新依赖重新建立 | English: When dependencies [setting?.updatedAt] change, enabled marker, targetHostId state, failureThreshold state, maxReplicaAgeMinutes state, autoProcessFailover state, autoHostFailover state. Returned cleanup ends only the resources owned by the old dependency pass before the next establishes new ownership | 中文：结果：通过上述状态或资源副作用交付，不返回业务数据 | English: Result: deliver through the described state/resource effects without returning business data */ () => {
     if (!setting) return;
     setEnabled(setting.enabled);
@@ -101,7 +104,7 @@ export function HaFailoverPanel({ request, vmId, setting, monitor, promotion, lo
         disabled={!hostFailover?.configured}
         onChange={(event) => setAutoHostFailover(event.target.checked)} />独立见证节点确认宿主隔离后自动接管</label>
     </div>
-    {(autoHostFailover || hostFailover?.failback || hostFailover?.recoveryHeld ||
+    {(autoHostFailover || (rejoinAvailable && !promotion) || hostFailover?.failback || hostFailover?.recoveryHeld ||
       hostFailover?.statusPending) && hostFailover &&
       <p role={hostFailover.error || hostFailover.recoveryHeld ? 'alert' : undefined}>
       见证节点：{hostFailover.recoveryHeld ? '恢复封锁，等待核对全部历史副本' :
@@ -125,8 +128,11 @@ export function HaFailoverPanel({ request, vmId, setting, monitor, promotion, lo
       栅栏时间 {formatDateTime(promotion.fencedAt)}
       {promotion.error && ` · ${promotion.error}`}</p>}
     {localFailover?.error && <p role="alert">最近一次接管尝试：{localFailover.error}</p>}
+    {rejoinAvailable && !rejoinKey &&
+      <p role="alert">暂时无法核对本次接管，请刷新状态并确认来源与见证服务版本一致。</p>}
     {rejoinAvailable && <label className="checkbox-row"><input type="checkbox"
-      checked={dataReconciled} onChange={(event) => setDataReconciled(event.target.checked)} />
+      disabled={!rejoinKey || action.busy} checked={dataReconciled}
+      onChange={(event) => setConfirmation(event.target.checked && rejoinKey ? { vmId, rejoinKey } : null)} />
       已回迁目标运行期间的写入数据，或接受丢失这些新数据</label>}
     <div className="feature-actions">
       <button className="secondary" disabled={action.busy || (enabled && !targetHostId)}
@@ -144,13 +150,17 @@ export function HaFailoverPanel({ request, vmId, setting, monitor, promotion, lo
         })}>检查健康</button>
       {rejoinAvailable &&
         <button className="secondary" disabled={action.busy || !dataReconciled}
-        onClick={() => void action.run(/** 中文：提交 POST /vms/{vmId}/next-features，完成资源策略、软件包与工程任务的界面交互与状态呈现的数据交互并更新操作结果、dataReconciled 状态；异步失败传给此处的捕获分支或外层动作反馈 | English: Perform POST /vms/{vmId}/next-features for UI interaction and state presentation for resource policy, packages and engineering tasks and update operation result, dataReconciled state. Propagate asynchronous failure to this catch path or the outer action feedback | 中文：结果：异步完成时兑现 Promise，状态变化通过上述副作用交付；未捕获失败继续拒绝 | English: Result: fulfill the promise at asynchronous completion, delivering changes through the described effects; uncaught failures keep rejecting */ async () => {
-          const rejoined = await request(`/vms/${vmId}/next-features`, 'POST',
-            { action: 'run', featureId: 'ha-failover',
-              options: { mode: 'rejoin', dataReconciled: true } });
-          setResult(JSON.stringify(rejoined, null, 2));
-          setDataReconciled(false);
-          reload();
+        onClick={() => void action.run(async () => {
+          if (!confirmation || !dataReconciled) return;
+          try {
+            const rejoined = await request(`/vms/${vmId}/next-features`, 'POST',
+              { action: 'run', featureId: 'ha-failover',
+                options: { mode: 'rejoin', dataReconciled: true, rejoinKey: confirmation.rejoinKey } });
+            setResult(JSON.stringify(rejoined, null, 2));
+            setConfirmation(null);
+          } finally {
+            reload();
+          }
         }, '目标副本已持久封锁，来源可以重新启动')}>目标停机后退出接管</button>}
     </div>
     <Feedback error={action.error || peers.error} message={action.message} />

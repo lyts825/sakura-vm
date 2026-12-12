@@ -6,6 +6,7 @@ import type { HaFailureMonitorV1, HostPeersV1, SnapshotReplicationsV1 } from './
 import { AppError } from '../shared/errors.ts';
 import { captureHaSource, checkHaFailover, currentHaReplica, haFailoverOptions, haReplicaAgeMinutes } from './ha-failover.ts';
 import { replicaActivationDeadline } from '../shared/contracts/peer-transfer.ts';
+import { localRejoinKey, requireHaRejoinKey } from './ha-rejoin.ts';
 
 import type { VmAccess as Machines } from './vm-access.ts';
 
@@ -160,7 +161,8 @@ export class HaLocalFailovers {
    * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
    */
   view(id: string) {
-    return { error: this.errors[id] || null };
+    const rejoinKey = localRejoinKey(id, this.machines.get(id).haPromotion);
+    return { error: this.errors[id] || null, ...(rejoinKey ? { rejoinKey } : {}) };
   }
   /**
    * 入口 / Entry: HaLocalFailovers.hasObservedLive.
@@ -203,7 +205,7 @@ export class HaLocalFailovers {
    * 副作用 / Effects: 更新 / updates `this.work`.
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
-  rejoin(id: string, dataReconciled: boolean) {
+  rejoin(id: string, dataReconciled: boolean, rejoinKey?: string) {
     /**
      * 入口 / Entry: HaLocalFailovers.rejoin.callback@94.
      * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（this.work.catch().then）。
@@ -221,16 +223,28 @@ export class HaLocalFailovers {
         this.machines.requireUnlocked(id);
         const promotion = this.machines.get(id).haPromotion;
         if (!promotion) throw new AppError('来源实例没有故障接管栅栏', 409);
-        this.machines.requireStopped(id);
-        await this.peers.retireReplica(promotion.peerId, {
+        const check = () => {
+          if (this.closed || !this.allowed()) throw new AppError('故障接管服务当前不可用', 503);
+          this.machines.requireUnlocked(id);
+          this.machines.requireStopped(id);
+          requireHaRejoinKey(rejoinKey, localRejoinKey(id, this.machines.get(id).haPromotion));
+          if (!this.peers.view().outbound.some(peer => peer.id === promotion.peerId && peer.remoteId === promotion.targetHostId))
+            throw new AppError('目标主机配对已变化，保持来源封锁', 409);
+        };
+        check();
+        const retired = await this.peers.retireReplica(promotion.peerId, {
           transferId: promotion.transferId,
           remoteVmId: promotion.remoteVmId,
           sha256: promotion.sha256,
           sourceVmId: id,
           snapshotId: promotion.snapshotId,
         });
+        if (retired.id !== promotion.remoteVmId || !retired.retired)
+          throw new AppError('退役回执与本次接管目标不一致，保持来源封锁', 409);
+        check();
         await this.monitor.reconfigure(id);
-        await this.machines.releaseHaPromotion(id, promotion.transferId);
+        check();
+        await this.machines.releaseHaPromotion(id, promotion.transferId, rejoinKey);
         delete this.errors[id];
         return {
           ready: true,

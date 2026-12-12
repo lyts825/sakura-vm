@@ -3234,7 +3234,7 @@ export const platformGetVmsVmIdNextFeaturesResponseSchema = z
         })
         .strict(),
     ]),
-    haLocalFailover: z.union([z.null(), z.object({ error: z.union([z.null(), z.string()]) }).strict()]),
+    haLocalFailover: z.union([z.null(), z.object({ rejoinKey: z.string().max(128).optional(), error: z.union([z.null(), z.string()]) }).strict()]),
     haHostFailover: z.union([
       z.null(),
       z
@@ -3246,6 +3246,7 @@ export const platformGetVmsVmIdNextFeaturesResponseSchema = z
           failback: z.union([z.null(), z.literal('pending'), z.literal('completed')]),
           recoveryHeld: z.boolean(),
           statusPending: z.boolean(),
+          rejoinKey: z.string().max(128).optional(),
           error: z.union([z.null(), z.string()]),
         })
         .strict(),
