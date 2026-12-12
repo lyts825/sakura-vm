@@ -23,7 +23,9 @@ npm run setup:creation
 npm run build
 ```
 
-脚本复制解释器、标准库、所需包和英语 OCR 资源，编译本机辅助程序，并在 `.tools/seventh-creation/` 生成逐文件长度及 SHA-256 清单。运行包须同时包含 `sandbox.exe`、根 worker 副本、`runtime-manifest.json` 和完整 `runtime/`。
+脚本在 `.tools/` 下新建临时目录，复制解释器、标准库、所需包和英语 OCR 资源，排除 Python 字节码缓存，再编译或复用本机辅助程序。脚本按文件记录长度和 SHA-256，并调用与发行构建相同的校验器。运行包须同时包含 `sandbox.exe`、根 worker 副本、`runtime-manifest.json` 和完整 `runtime/`。
+
+验证通过后，脚本将新目录切换到 `.tools/seventh-creation/`。若现有目录已通过验证且清单相同，脚本保留原目录。需要替换时，旧目录会保存在 `.tools/.seventh-creation-previous-*`，具体路径见命令输出。旧版清单若引用了已清理的 `.pyc` 文件，请在固定构建环境中重新运行 `npm run setup:creation`，再执行完整构建。
 
 已验证组合为 Python 3.12.10、NumPy 2.4.4、SciPy 1.17.1、scikit-learn 1.9.0、Pillow 12.2.0、PyMuPDF 1.28.0 和 pytesseract 0.3.13。完整依赖及其版本以清单为准。依赖包中的原有版权和许可材料应随组件保留；项目根许可不替代各依赖许可。
 
