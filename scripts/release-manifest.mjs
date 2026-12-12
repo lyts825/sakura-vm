@@ -38,6 +38,7 @@ const guideFiles = Object.freeze([
   'release-2.12.16.md',
   'release-2.12.17.md',
   'release-2.12.18.md',
+  'release-2.12.19.md',
 ]);
 
 export function seventhGuideFiles(version) {

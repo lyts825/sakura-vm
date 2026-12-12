@@ -1,6 +1,6 @@
 {
   "name": "sakura-vm",
-  "version": "2.12.18",
+  "version": "2.12.19",
   "private": true,
   "type": "module",
   "description": "A WSL-inspired local Linux workspace, powered by PosixLoom and QEMU",
