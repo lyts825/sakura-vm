@@ -32,7 +32,8 @@ export const haWitnessHeartbeatSchema = z.object({
   failureThreshold: z.number().int().min(2).max(10),
   // Omission refreshes liveness without withdrawing the last verified plan.
   plan: haWitnessPlanSchema.nullable().optional(),
-}).strict();
+  sourceRunning: z.literal(false).optional(),
+}).strict().refine(input => input.sourceRunning !== false || input.plan === null);
 export type HaWitnessHeartbeat = z.infer<typeof haWitnessHeartbeatSchema>;
 export const haWitnessIdentitySchema = z.object({
   sourceHostId: z.uuid(), sourceVmId: z.uuid(),
@@ -650,7 +651,7 @@ export class HaWitness {
       const at = this.now();
       const plan = candidate && planFresh(candidate, at) ? candidate : null;
       await this.save(vm.sourceVmId, { phase: 'source', plan,
-        lastHeartbeatAt: at,
+        lastHeartbeatAt: input.sourceRunning === false ? 0 : at,
         ...(!plan && entry.retiredRemoteVmId ? { retiredRemoteVmId: entry.retiredRemoteVmId } : {}),
         ...(!plan && entry.failback ? { failback: entry.failback,
           ...(entry.error ? { error: entry.error } : {}) } : {}),

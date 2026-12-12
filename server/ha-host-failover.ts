@@ -4,7 +4,7 @@
  */
 import type { HostPeersV1, SnapshotReplicationsV1 } from './service-contracts/v1.ts';
 import { AppError } from '../shared/errors.ts';
-import { checkHaFailover, haFailoverOptions } from './ha-failover.ts';
+import { captureHaSource, checkHaFailover, currentHaReplica, haFailoverOptions } from './ha-failover.ts';
 import type { HaWitnessClient } from './ha-witness-client.ts';
 import type { HaWitnessPlan } from './ha-witness-core.ts';
 import type { VmAccess as Machines } from './vm-access.ts';
@@ -18,6 +18,10 @@ export class HaHostFailover {
   private timer?: ReturnType<typeof setInterval>;
   private keepaliveTimer?: ReturnType<typeof setInterval>;
   private keepalivePending: Promise<void> | null = null;
+  // A single keepalive batch runs independently of slow peer probes. A newer
+  // observation of the same VM supersedes both success and failure callbacks.
+  private readonly keepaliveSamples = new Set<string>();
+  private readonly returnWithdrawals = new Set<string>();
   private closed = false;
   private readonly abort = new AbortController();
   private errors: Record<string, string> = {};
@@ -156,10 +160,20 @@ export class HaHostFailover {
    */
   private async disarmNow(id: string, failureThreshold: number) {
     if (!this.client) throw new AppError('见证节点未配置，不能安全撤销宿主失联策略', 503);
-    const result = await this.client.heartbeat({ ...this.identity(id), failureThreshold, plan: null });
-    this.rememberReturn(id, failureThreshold, result.failback);
-    this.armed[id] = false;
-    this.phases[id] = 'source';
+    this.keepaliveSamples.delete(id);
+    const running = !this.closed && this.machines.state(id) === 'running' && !this.machines.get(id).haPromotion;
+    try {
+      const result = await this.client.heartbeat({
+        ...this.identity(id), failureThreshold, plan: null, ...(!running ? { sourceRunning: false } : {}),
+      });
+      if (result.armed) throw new AppError('见证节点未确认撤销布防', 409);
+      this.rememberReturn(id, failureThreshold, result.failback);
+      this.armed[id] = false;
+      this.phases[id] = 'source';
+      delete this.targetVmIds[id];
+    } finally {
+      this.keepaliveSamples.delete(id);
+    }
   }
 
   /**
@@ -243,44 +257,37 @@ export class HaHostFailover {
      */
     await Promise.all(
       [...this.machines.records.values()].map(async (vm) => {
-        const enrollment = vm.haWitnessEnrollment;
-        const returning = this.pendingReturns.get(vm.id);
-        if (returning && this.machines.state(vm.id) === 'running' && !vm.haPromotion) {
-          try {
-            const result = await this.client!.heartbeat({
-              ...this.identity(vm.id),
-              failureThreshold: returning,
-              plan: null,
-            });
-            this.rememberReturn(vm.id, returning, result.failback);
-          } catch (error) {
-            this.errors[vm.id] = (error as Error).message;
-          }
-          return;
-        }
-        const policy = policies[vm.id];
+        const id = vm.id, enrollment = vm.haWitnessEnrollment;
+        const returning = this.pendingReturns.get(id), policy = policies[id];
         const parsed = haFailoverOptions.safeParse(policy?.options);
-        if (
-          !enrollment ||
-          !policy?.enabled ||
-          !parsed.success ||
-          !parsed.data.autoHostFailover ||
-          parsed.data.targetHostId !== enrollment.targetHostId ||
-          parsed.data.failureThreshold !== enrollment.failureThreshold ||
-          this.machines.state(vm.id) !== 'running' ||
-          vm.haPromotion
-        )
-          return;
+        if (this.closed || this.machines.state(id) !== 'running' || vm.haPromotion) return;
+        const enrolled = enrollment && policy?.enabled && parsed.success && parsed.data.autoHostFailover &&
+          parsed.data.targetHostId === enrollment.targetHostId &&
+          parsed.data.failureThreshold === enrollment.failureThreshold;
+        const failureThreshold = returning || (enrolled && enrollment.failureThreshold);
+        if (!failureThreshold) return;
+        const source = captureHaSource(this.machines, id);
+        this.keepaliveSamples.add(id);
+        const current = () => !this.closed && this.keepaliveSamples.has(id) &&
+          this.machines.records.has(id) && source.current() && !this.machines.get(id).haPromotion;
+        // An enrolled source only renews liveness, even during failback. A
+        // revoked policy keeps its explicit withdrawal until return completes.
+        const withdraw = !!returning && !enrollment;
+        if (withdraw) this.returnWithdrawals.add(id);
         try {
           const result = await this.client!.heartbeat({
-            ...this.identity(vm.id),
-            failureThreshold: enrollment.failureThreshold,
+            ...this.identity(id), failureThreshold, ...(withdraw ? { plan: null } : {}),
           });
-          this.armed[vm.id] = this.machines.state(vm.id) === 'running' && !vm.haPromotion && result.armed;
-          this.rememberReturn(vm.id, enrollment.failureThreshold, result.failback);
+          if (!current()) return;
+          this.armed[id] = !!enrolled && result.armed && result.failback !== 'pending';
+          this.rememberReturn(id, failureThreshold, result.failback);
         } catch (error) {
-          this.armed[vm.id] = false;
-          this.errors[vm.id] = (error as Error).message;
+          if (!current()) return;
+          this.armed[id] = false;
+          this.errors[id] = (error as Error).message;
+        } finally {
+          this.keepaliveSamples.delete(id);
+          this.returnWithdrawals.delete(id);
         }
       }),
     );
@@ -352,14 +359,16 @@ export class HaHostFailover {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   private recordStatus(id: string, status: Awaited<ReturnType<HaWitnessClient['status']>>) {
+    this.keepaliveSamples.delete(id);
     this.statusPending.delete(id);
     this.phases[id] = status.phase || '';
+    if (status.phase !== 'source' || !status.armed || status.recoveryHeld) this.armed[id] = false;
     this.targetVmIds[id] = status.targetVmId || '';
     this.recoveries[id] = !!status.recoveryHeld;
     if (status.error) this.errors[id] = status.error;
-    if (status.recoveryHeld) this.pendingReturns.delete(id);
-    else if (status.phase === 'source' && status.failureThreshold)
+    if (!status.recoveryHeld && status.phase === 'source' && status.failureThreshold)
       this.rememberReturn(id, status.failureThreshold, status.failback?.phase || null);
+    else this.rememberReturn(id, 0, null);
   }
 
   /**
@@ -395,8 +404,10 @@ export class HaHostFailover {
         }
         try {
           const status = await this.client!.status(this.identity(id));
-          if (!status.error) delete this.errors[id];
-          this.recordStatus(id, status);
+          if (!this.closed && this.machines.records.has(id)) {
+            if (!status.error) delete this.errors[id];
+            this.recordStatus(id, status);
+          }
         } catch (error) {
           // An authenticated absence is final for unrelated VMs. Transient
           // outages must remain retryable even after policy/enrollment removal.
@@ -433,7 +444,9 @@ export class HaHostFailover {
       if (!enrollment) continue;
       const policy = policies[vm.id];
       const parsed = haFailoverOptions.safeParse(policy?.options);
-      if (policy?.enabled && parsed.success && parsed.data.autoHostFailover) continue;
+      if (policy?.enabled && parsed.success && parsed.data.autoHostFailover &&
+          parsed.data.targetHostId === enrollment.targetHostId &&
+          parsed.data.failureThreshold === enrollment.failureThreshold) continue;
       try {
         await this.disarmNow(vm.id, enrollment.failureThreshold);
         delete this.errors[vm.id];
@@ -445,6 +458,7 @@ export class HaHostFailover {
       if (this.closed) return;
       const parsed = haFailoverOptions.safeParse(policy.options);
       if (!policy.enabled || !parsed.success || !parsed.data.autoHostFailover) continue;
+      let publishing = false;
       try {
         const enrollment = this.machines.get(id).haWitnessEnrollment;
         if (
@@ -455,78 +469,75 @@ export class HaHostFailover {
           throw new AppError('来源实例见证登记与策略不一致，拒绝布防', 409);
         if (!this.client) throw new AppError('见证节点未配置', 503);
         const options = parsed.data;
-        // Keep liveness independent of potentially slow peer capacity/receipt checks.
+        const source = captureHaSource(this.machines, id);
+        const running = () => !this.closed && this.machines.records.has(id) &&
+          source.state === 'running' && source.current() && !this.machines.get(id).haPromotion;
+        if (!running()) {
+          await this.disarmNow(id, options.failureThreshold);
+          delete this.errors[id];
+          continue;
+        }
+        this.keepaliveSamples.delete(id);
         const liveness = await this.client.heartbeat({
           ...this.identity(id),
           failureThreshold: options.failureThreshold,
         });
-        this.armed[id] = liveness.armed;
+        this.keepaliveSamples.delete(id);
+        this.armed[id] = running() && liveness.armed && liveness.failback !== 'pending';
         this.rememberReturn(id, options.failureThreshold, liveness.failback);
-        let plan: HaWitnessPlan | null = null;
-        if (this.machines.state(id) === 'running' && !this.machines.get(id).haPromotion) {
-          const checked = await checkHaFailover(
-            this.machines,
-            this.peers,
-            this.replications,
-            id,
-            options,
-            true,
-            this.abort.signal,
-          );
-          const replica = checked.replica;
-          if (checked.hostPlanReady && replica?.remoteVmId && replica.sha256) {
-            const snapshot = this.machines.get(id).snapshots.find((item) => item.id === replica.snapshotId);
-            if (snapshot)
-              plan = {
-                ...this.identity(id),
-                targetHostId: options.targetHostId!,
-                transferId: replica.transferId,
-                remoteVmId: replica.remoteVmId,
-                snapshotId: replica.snapshotId,
-                sha256: replica.sha256,
-                snapshotAt: snapshot.createdAt,
-                maxReplicaAgeMinutes: options.maxReplicaAgeMinutes,
-              };
+        if (!running()) {
+          await this.disarmNow(id, options.failureThreshold);
+          continue;
+        }
+        if (liveness.failback === 'pending' || this.returnWithdrawals.has(id)) continue;
+        const checked = await checkHaFailover(this.machines, this.peers, this.replications,
+          id, options, true, this.abort.signal);
+        const replica = checked.replica;
+        const snapshotAt = this.machines.get(id).snapshots.find(item => item.id === replica?.snapshotId)?.createdAt;
+        const valid = (latest: Policy | undefined) => {
+          const parsed = haFailoverOptions.safeParse(latest?.options);
+          return running() && !!latest?.enabled && parsed.success && parsed.data.autoHostFailover &&
+            parsed.data.targetHostId === options.targetHostId &&
+            parsed.data.failureThreshold === options.failureThreshold &&
+            parsed.data.maxReplicaAgeMinutes === options.maxReplicaAgeMinutes &&
+            currentHaReplica(this.machines, this.peers, this.replications, id, options, replica)?.snapshotAt === snapshotAt;
+        };
+        if (checked.hostPlanReady && replica?.remoteVmId && replica.sha256 && snapshotAt && valid((await this.policies())[id])) {
+          const plan: HaWitnessPlan = {
+            ...this.identity(id), targetHostId: options.targetHostId!,
+            transferId: replica.transferId, remoteVmId: replica.remoteVmId,
+            snapshotId: replica.snapshotId, sha256: replica.sha256, snapshotAt,
+            maxReplicaAgeMinutes: options.maxReplicaAgeMinutes,
+          };
+          publishing = true;
+          const result = await this.client.heartbeat({ ...this.identity(id), failureThreshold: options.failureThreshold, plan });
+          this.keepaliveSamples.delete(id);
+          if (!result.armed || result.failback === 'pending')
+            throw new AppError('见证节点未确认接管计划', 409);
+          if (valid((await this.policies())[id])) {
+            this.keepaliveSamples.delete(id);
+            this.rememberReturn(id, options.failureThreshold, null);
+            this.armed[id] = true;
+            this.phases[id] = 'source';
+            this.targetVmIds[id] = plan.remoteVmId;
+            delete this.errors[id];
+            continue;
           }
+          publishing = false;
         }
-        if (plan) {
-          // A process failure, local fence or policy change during slow peer
-          // validation must not resurrect a withdrawn host-loss plan.
-          const latest = (await this.policies())[id];
-          const latestOptions = haFailoverOptions.safeParse(latest?.options);
-          const currentVm = this.machines.get(id),
-            currentEnrollment = currentVm.haWitnessEnrollment;
-          if (
-            this.closed ||
-            !latest?.enabled ||
-            !latestOptions.success ||
-            !latestOptions.data.autoHostFailover ||
-            latestOptions.data.targetHostId !== options.targetHostId ||
-            latestOptions.data.failureThreshold !== options.failureThreshold ||
-            latestOptions.data.maxReplicaAgeMinutes !== options.maxReplicaAgeMinutes ||
-            !currentEnrollment ||
-            currentEnrollment?.targetHostId !== options.targetHostId ||
-            currentEnrollment.failureThreshold !== options.failureThreshold ||
-            this.machines.state(id) !== 'running' ||
-            currentVm.haPromotion
-          )
-            plan = null;
-        }
-        if (plan) {
-          const result = await this.client.heartbeat({
-            ...this.identity(id),
-            failureThreshold: options.failureThreshold,
-            plan,
-          });
-          this.armed[id] = result.armed;
-        } else await this.disarmNow(id, options.failureThreshold);
-        this.phases[id] = 'source';
-        this.targetVmIds[id] = plan?.remoteVmId || '';
+        await this.disarmNow(id, options.failureThreshold);
         delete this.errors[id];
       } catch (error) {
+        this.keepaliveSamples.delete(id);
         this.armed[id] = false;
         this.errors[id] = (error as Error).message;
         if (this.client) {
+          if (publishing) {
+            // The plan may already have reached the witness even if its response
+            // or the final local policy read was lost.
+            try { await this.disarmNow(id, parsed.data.failureThreshold); }
+            catch (withdrawal) { this.errors[id] = (withdrawal as Error).message; }
+          }
           try {
             const status = await this.client.status(this.identity(id));
             this.recordStatus(id, status);
@@ -593,7 +604,15 @@ export class HaHostFailover {
     this.machines.requireUnlocked(id);
     this.machines.requireStopped(id);
     if (!this.client) throw new AppError('见证节点未配置', 503);
+    this.keepaliveSamples.delete(id);
     const result = await this.client.rejoin({ ...this.identity(id), dataReconciled: true });
+    this.keepaliveSamples.delete(id);
+    this.armed[id] = false;
+    this.phases[id] = 'source';
+    this.recoveries[id] = false;
+    delete this.targetVmIds[id];
+    delete this.errors[id];
+    this.rememberReturn(id, 0, result.failback === 'completed' ? 'completed' : null);
     if (result.failback === 'pending') {
       // The release has already been durably accepted. A lost follow-up status
       // must not discard pending routing work or report the release as failed.
@@ -607,10 +626,6 @@ export class HaHostFailover {
         this.errors[id] = (error as Error).message;
       }
     }
-    this.armed[id] = false;
-    this.phases[id] = 'source';
-    this.recoveries[id] = false;
-    if (!this.statusPending.has(id)) delete this.errors[id];
     return {
       ready: true,
       executed: true,
