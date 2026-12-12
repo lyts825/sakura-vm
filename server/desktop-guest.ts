@@ -12,6 +12,7 @@ import type { Project } from './project-config.ts';
 import { projectNetworkCommand } from './project-network-isolation.ts';
 import { z } from 'zod';
 import { quote } from './shell.ts';
+import { apkPrepare, aptPrepare } from './desktop-packages.ts';
 
 // These scripts run only inside the managed guest, over its existing SSH connection.
 // TigerVNC owns the outer X server. Wayland-only distros nest KWin inside it.
@@ -88,36 +89,9 @@ function shellLiteral(value: string) {
 const desktopDebianPackages = 'kde-plasma-desktop plasma-workspace-wayland kwin-x11 kwin-wayland qtwayland5 systemsettings breeze breeze-icon-theme konsole dolphin tigervnc-standalone-server dbus-x11 fonts-dejavu fonts-noto-cjk xauth x11-utils x11-xserver-utils netcat-openbsd python3 iproute2 util-linux'.split(' ');
 const imeDebianPackages = ['fcitx5', 'fcitx5-chinese-addons', 'fcitx5-frontend-gtk3', 'fcitx5-frontend-qt5'];
 
-/**
- * 入口 / Entry: aptPrepare.
- * 功能：在生成客户机桌面安装、启动、显示和输入法脚本中，执行此领域的具体处理步骤并返回其结果；本入口产生 `String.raw`export DEBIAN_FRONTEND=noninteractive sakura_packages_ready=1 for sakura_package in ${names}; do if ! sakura_packa…` 供上层消费（`desktop-guest.ts`）。
- * Purpose: Executes the domain-specific processing steps and returns their outcome in `desktop-guest.ts`; this entry produces `String.raw`export DEBIAN_FRONTEND=noninteractive sakura_packages_ready=1 for sakura_package in ${names}; do if ! sakura_packa…` for its caller. Module context: Generates guest desktop installation, display and input-method scripts; project environment is exported only after UID switching.
- * 处理：通过 `packages.map().join`, `packages.map`, `quote` 协调依赖；下列分支决定是否继续、返回或拒绝。
- * Processing: Coordinates its dependencies through `packages.map().join`, `packages.map`, `quote`; the branches below determine continuation, return or refusal.
- * 输入 / Inputs: packages: readonly string[]; noRecommends: default=true
- * 输出 / Returns: `String.raw`export DEBIAN_FRONTEND=noninteractive sakura_packages_ready=1 for sakura_package in ${names}; do if ! sakura_packa…`.
- * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
- * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
- */
-function aptPrepare(packages: readonly string[], noRecommends = true) {
-  const names = packages.map(quote).join(' ');
-  const statusFormat = quote('${db:Status-Status} ${db:Status-Eflag}');
-  // A complete fixed package set needs no APT writer lock. Query both the
-  // actual install phase and error flag; selection holds do not make an
-  // already configured package incomplete. Failed queries must not skip APT.
-  return String.raw`export DEBIAN_FRONTEND=noninteractive
-sakura_packages_ready=1
-for sakura_package in ${names}; do
-  if ! sakura_package_status=$(dpkg-query -W -f=${statusFormat} "$sakura_package" 2>/dev/null) || [ "$sakura_package_status" != 'installed ok' ]; then
-    sakura_packages_ready=0
-    break
-  fi
-done
-if [ "$sakura_packages_ready" != 1 ]; then
-  apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update
-  apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y${noRecommends ? ' --no-install-recommends' : ''} ${names}
-fi`;
-}
+const desktopAlpinePackages = 'plasma-desktop plasma-workspace kwin systemsettings breeze breeze-icons konsole dolphin tigervnc dbus dbus-x11 dbus-openrc kquickcharts kpipewire tzdata font-dejavu font-noto-cjk xauth xdpyinfo xrandr python3 iproute2 setpriv'.split(' ');
+const alpineDesktopInstall = apkPrepare(desktopAlpinePackages, true);
+const alpineImeInstall = apkPrepare(['fcitx5', 'fcitx5-chinese-addons', 'fcitx5-gtk', 'fcitx5-qt'], true);
 
 /**
  * 入口 / Entry: desktopConfigScript.
@@ -170,9 +144,7 @@ trap 'rmdir /run/sakura-desktop-install.lock' EXIT
 trap 'exit 1' HUP INT TERM
 # Use this release's community repository without changing the existing repositories.
 echo 'Installing KDE Plasma and TigerVNC. The first installation needs internet access.'
-apk add --no-cache --repository https://dl-cdn.alpinelinux.org/alpine/v3.23/community \
-  plasma-desktop plasma-workspace kwin systemsettings breeze breeze-icons konsole dolphin tigervnc dbus dbus-x11 dbus-openrc \
-  kquickcharts kpipewire tzdata font-dejavu font-noto-cjk xauth xdpyinfo xrandr python3 iproute2 setpriv
+${alpineDesktopInstall}
 if ! id sakura-desktop >/dev/null 2>&1; then
   adduser -D -h /home/sakura-desktop -s /bin/sh sakura-desktop
 fi
@@ -492,10 +464,7 @@ WantedBy=multi-user.target
 SAKURA_SERVICE`;
   const install = customizedInstall
     .replace(/case "\$\(cat \/etc\/alpine-release\)" in[\s\S]*?esac/, '')
-    .replace(
-      /apk add --no-cache[\s\S]*?xauth xdpyinfo xrandr python3 iproute2 setpriv/,
-      aptPrepare(desktopDebianPackages),
-    )
+    .replace(alpineDesktopInstall, () => aptPrepare(desktopDebianPackages))
     .replace(
       'adduser -D -h /home/sakura-desktop -s /bin/sh sakura-desktop',
       'useradd --user-group --create-home --home-dir /home/sakura-desktop --shell /bin/sh sakura-desktop',
@@ -532,10 +501,7 @@ SAKURA_SERVICE`;
  * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
  */
 export function imeInstall(distro = 'alpine') {
-  const install =
-    distro === 'alpine'
-      ? 'apk add --no-cache --repository https://dl-cdn.alpinelinux.org/alpine/v3.23/community fcitx5 fcitx5-chinese-addons fcitx5-gtk fcitx5-qt'
-      : aptPrepare(imeDebianPackages, false);
+  const install = distro === 'alpine' ? alpineImeInstall : aptPrepare(imeDebianPackages, false);
   return (
     `set -eu\nid sakura-desktop >/dev/null\n${install}\n` +
     String.raw`
@@ -590,9 +556,7 @@ echo 'Chinese input installed. Restarting desktop; use Ctrl+Space to switch.'
  * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
  */
 export function desktopProjectImePrepare(distro: string) {
-  const packages = distro === 'alpine'
-    ? 'apk add --no-cache --repository https://dl-cdn.alpinelinux.org/alpine/v3.23/community fcitx5 fcitx5-chinese-addons fcitx5-gtk fcitx5-qt'
-    : aptPrepare(imeDebianPackages);
+  const packages = distro === 'alpine' ? alpineImeInstall : aptPrepare(imeDebianPackages);
   return 'env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C /bin/sh -c ' + quote('set -eu\ncd /\n' + packages);
 }
 
@@ -807,22 +771,11 @@ publish(Path('/etc/sakura-desktop-project-version'), b'1\n', 0o644)
 const projectAdminEnvironment = 'env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C';
 export const desktopProjectWaylandPrepare = projectAdminEnvironment + ' /usr/bin/python3 -I -S -c ' + quote(projectAdapter);
 
-/** Packages and system adapters never receive project cwd, PATH, environment or hooks. */
-/**
- * 入口 / Entry: desktopProjectPrepare.
- * 功能：在生成客户机桌面安装、启动、显示和输入法脚本中，执行此领域的具体处理步骤并返回其结果；本入口产生 ``env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C /bin/sh -c ${quote(script)}`` 供上层消费（`desktop-guest.ts`）。
- * Purpose: Executes the domain-specific processing steps and returns their outcome in `desktop-guest.ts`; this entry produces ``env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C /bin/sh -c ${quote(script)}`` for its caller. Module context: Generates guest desktop installation, display and input-method scripts; project environment is exported only after UID switching.
- * 处理：通过 `desktopPreferencesSchema.parse`, `desktopInstall.match`, `aptPrepare`, `quote` 协调依赖；下列分支决定是否继续、返回或拒绝。
- * Processing: Coordinates its dependencies through `desktopPreferencesSchema.parse`, `desktopInstall.match`, `aptPrepare`, `quote`; the branches below determine continuation, return or refusal.
- * 输入 / Inputs: distro: string; input: DesktopPreferences
- * 输出 / Returns: ``env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C /bin/sh -c ${quote(script)}``.
- * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
- * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
- */
+/** 项目环境与项目路径不进入系统安装脚本。Keep the package manager independent of project hooks. */
 export function desktopProjectPrepare(distro: string, input: DesktopPreferences) {
   desktopPreferencesSchema.parse(input);
-  const packages = distro === 'alpine' ? desktopInstall.match(/apk add --no-cache[\s\S]*?xauth xdpyinfo xrandr python3 iproute2 setpriv/)![0] + ' tmux iptables' :
-    aptPrepare([...desktopDebianPackages, 'tmux', 'iptables']);
+  const packages = distro === 'alpine' ? apkPrepare([...desktopAlpinePackages, 'tmux', 'iptables'], true)
+    : aptPrepare([...desktopDebianPackages, 'tmux', 'iptables']);
   const script = 'set -eu\ncd /\n' + packages + '\n' + desktopProjectWaylandPrepare + '\n' +
     (distro === 'alpine' ? 'rc-service dbus start' : 'systemctl start dbus');
   return projectAdminEnvironment + ' /bin/sh -c ' + quote(script);
