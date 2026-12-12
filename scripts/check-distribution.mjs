@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import {checkSeventhDistribution} from './check-seventh-distribution.mjs';
 import { BUILD_TARGETS } from './build-targets.mjs';
 import { supportsControllerIpc } from './release-manifest.mjs';
+import { checkGpgAgentHostAssets } from './build-gpg-agent-host.mjs';
 
 const root = process.cwd();
 if (!await supportsControllerIpc(root)) throw new Error('发行构建缺少控制器关闭协议清单');
@@ -331,51 +332,7 @@ const extensionRoot = join(root, 'browser-extension');
   }
   if (build.digest('hex') !== manifest.build) throw new Error('Single-app source build digest failed');
 }
-if (target.platform === 'win32') {
-  const folder = join(root, '.sakura-server/assets/gpg-agent-host');
-  const manifest = JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8'));
-  const expectedKeys = [
-    'version',
-    'platform',
-    'architecture',
-    'protocol',
-    'file',
-    'size',
-    'sha256',
-    'sourceSha256',
-    'compilerSha256',
-  ];
-  if (
-    Object.keys(manifest).sort().join(',') !== expectedKeys.sort().join(',') ||
-    manifest.version !== 1 ||
-    manifest.protocol !== 1 ||
-    manifest.platform !== 'win32' ||
-    manifest.architecture !== 'x64' ||
-    manifest.file !== 'relay.exe' ||
-    !Number.isSafeInteger(manifest.size) ||
-    manifest.size < 1 ||
-    manifest.size > 16777216 ||
-    !['sha256', 'sourceSha256', 'compilerSha256'].every((key) => /^[a-f0-9]{64}$/.test(manifest[key]))
-  )
-    throw new Error('GPG host helper metadata is invalid');
-  const bytes = await readFile(join(folder, manifest.file));
-  const source = await readFile(join(root, '.sakura-server/assets/gpg-agent-host-source.cpp'));
-  if (
-    bytes.length !== manifest.size ||
-    createHash('sha256').update(bytes).digest('hex') !== manifest.sha256 ||
-    createHash('sha256').update(source).digest('hex') !== manifest.sourceSha256
-  )
-    throw new Error('GPG host helper byte integrity failed');
-  const pe = bytes.length >= 128 && bytes.toString('ascii', 0, 2) === 'MZ' ? bytes.readUInt32LE(0x3c) : 0;
-  if (
-    pe < 64 ||
-    pe + 26 > bytes.length ||
-    bytes.readUInt32LE(pe) !== 0x4550 ||
-    bytes.readUInt16LE(pe + 4) !== 0x8664 ||
-    bytes.readUInt16LE(pe + 24) !== 0x20b
-  )
-    throw new Error('GPG host helper PE architecture is invalid');
-}
+if (target.platform === 'win32') await checkGpgAgentHostAssets(join(root, '.sakura-server/assets'));
 const extension = JSON.parse(await readFile(join(extensionRoot, 'manifest.json'), 'utf8'));
 if (
   extension.manifest_version !== 3 ||
