@@ -18,6 +18,15 @@ export const haWitnessPlanSchema = haWitnessReplicaIdentitySchema.safeExtend({
   snapshotAt: z.iso.datetime(), maxReplicaAgeMinutes: z.number().int().min(1).max(10080),
 }).strict();
 export type HaWitnessPlan = z.infer<typeof haWitnessPlanSchema>;
+function sameReplica(left: HaWitnessReplicaIdentity, right: HaWitnessReplicaIdentity) {
+  return Object.keys(haWitnessReplicaIdentitySchema.shape).every((key) =>
+    left[key as keyof HaWitnessReplicaIdentity] === right[key as keyof HaWitnessReplicaIdentity]);
+}
+function planFresh(plan: HaWitnessPlan, at: number) {
+  const age = at - Date.parse(plan.snapshotAt);
+  return age >= 0 && age <= plan.maxReplicaAgeMinutes * 60_000;
+}
+
 export const haWitnessHeartbeatSchema = z.object({
   sourceHostId: z.uuid(), sourceVmId: z.uuid(),
   failureThreshold: z.number().int().min(2).max(10),
@@ -188,9 +197,7 @@ export function validateHaWitnessState(raw: unknown, vms: HaWitnessVm[], legacy 
         (receipts && (new Set(receipts.map((item) => item.remoteVmId)).size !== receipts.length ||
           new Set(receipts.map((item) => item.transferId)).size !== receipts.length ||
           (entry.retiredRemoteVmId && !receipts.some((item) => item.remoteVmId === entry.retiredRemoteVmId)) ||
-          (entry.failback && !receipts.some((item) => Object.keys(haWitnessReplicaIdentitySchema.shape)
-            .every((key) => item[key as keyof HaWitnessReplicaIdentity] ===
-              entry.failback!.plan[key as keyof HaWitnessReplicaIdentity]))))) ||
+          (entry.failback && !receipts.some((item) => sameReplica(item, entry.failback!.plan))))) ||
         (entry.failback && (entry.phase !== 'source' || !!entry.plan ||
           !vm.failbackBinding || entry.failback.plan.remoteVmId !== entry.retiredRemoteVmId ||
           (entry.failback.phase === 'pending' && entry.failback.completedAt !== undefined) ||
@@ -561,12 +568,24 @@ export class HaWitness {
    * Failure handling: Catch paths execute `this.storageUnavailable = true;`; `throw error;`; these statements determine whether a failure is absorbed or rejected again.
    */
   private async save(id: string, entry: Entry) {
+    this.requireStorage();
     const next = storeSchema.parse({ ...this.state,
       entries: { ...this.state.entries, [id]: entrySchema.parse(entry) } });
     try { await persistState(this.file, next); }
     catch (error) { this.storageUnavailable = true; throw error; }
     this.state = next;
   }
+
+  // Serialize admission with pending state writes. The remote operation itself must
+  // not occupy the storage queue or delay unrelated source heartbeats.
+  private async external<T>(start: () => Promise<T>): Promise<T> {
+    const admitted = await this.enqueue(async () => {
+      this.requireStorage();
+      return { result: start() };
+    });
+    return admitted.result;
+  }
+
 
   /**
    * 入口 / Entry: HaWitness.requireStorage.
@@ -623,10 +642,13 @@ export class HaWitness {
           candidate.sourceVmId !== vm.sourceVmId ||
           candidate.targetHostId !== vm.targetHostId))
         throw new AppError('见证副本身份与预配置不一致', 409);
+      if (candidate && (entry.retiredRemoteVmId === candidate.remoteVmId ||
+          entry.failback?.plan.transferId === candidate.transferId ||
+          entry.recoveryReceipt?.replicas.some((prior) => prior.remoteVmId === candidate.remoteVmId ||
+            prior.transferId === candidate.transferId)))
+        throw new AppError('该副本已有退役记录，拒绝重新布防', 409, 'HA_REPLICA_RETIRED');
       const at = this.now();
-      const plan = candidate && Date.parse(candidate.snapshotAt) <= at &&
-        at - Date.parse(candidate.snapshotAt) <= candidate.maxReplicaAgeMinutes * 60_000
-        ? candidate : null;
+      const plan = candidate && planFresh(candidate, at) ? candidate : null;
       await this.save(vm.sourceVmId, { phase: 'source', plan,
         lastHeartbeatAt: at,
         ...(!plan && entry.retiredRemoteVmId ? { retiredRemoteVmId: entry.retiredRemoteVmId } : {}),
@@ -799,8 +821,7 @@ export class HaWitness {
       if (this.now() - current.lastHeartbeatAt < vm.failureThreshold * 15_000)
         return null;
       // A stale snapshot is not a failover candidate. Keep the source eligible.
-      if (this.now() - Date.parse(current.plan.snapshotAt) >
-          current.plan.maxReplicaAgeMinutes * 60_000) {
+      if (!planFresh(current.plan, this.now())) {
         await this.save(vm.sourceVmId, { ...current, plan: null,
           error: '副本已超过配置的数据时效上限' });
         return null;
@@ -813,7 +834,10 @@ export class HaWitness {
     const plan = entry.plan;
     try {
       if (entry.phase === 'fencing') {
-        await this.actions.fence(vm);
+        await this.external(() => {
+          if (!planFresh(plan, this.now())) throw new AppError('副本已超过配置的数据时效上限，停止接管', 409);
+          return this.actions.fence(vm);
+        });
         /**
          * 入口 / Entry: HaWitness.sampleVm.callback@423.
          * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（this.enqueue）。
@@ -825,7 +849,7 @@ export class HaWitness {
          */
         entry = await this.enqueue(async () => {
           const current = this.entry(vm.sourceVmId);
-          if (current.phase !== 'fencing' || current.plan?.transferId !== plan.transferId)
+          if (current.phase !== 'fencing' || !current.plan || !sameReplica(current.plan, plan))
             throw new AppError('隔离期间见证计划发生变化', 503);
           const fenced = { ...current, phase: 'fenced' as const,
             fencedAt: this.now(), error: undefined };
@@ -834,36 +858,40 @@ export class HaWitness {
         });
       }
       if (entry.phase !== 'fenced' && entry.phase !== 'promoted') return;
-      await this.actions.confirmFence(vm);
-      const target = await this.actions.targetStatus(vm, plan);
-      if (target === 'stopped') await this.actions.activate(vm, plan);
-      else if (target !== 'starting' && target !== 'running')
+      const promoted = entry.phase === 'promoted';
+      const confirm = () => this.external(() => this.actions.confirmFence(vm));
+      await confirm();
+      const target = await this.external(() => this.actions.targetStatus(vm, plan));
+      if (target === 'stopped') {
+        // Disk verification can outlast the original power-state observation.
+        await confirm();
+        await this.external(() => {
+          if (!promoted && !planFresh(plan, this.now()))
+            throw new AppError('副本已超过配置的数据时效上限，保持来源隔离', 409);
+          return this.actions.activate(vm, plan);
+        });
+      } else if (target !== 'starting' && target !== 'running')
         throw new AppError(`目标副本处于 ${target}，不能接管`, 409);
-      if (await this.actions.targetStatus(vm, plan) !== 'running')
+      if (await this.external(() => this.actions.targetStatus(vm, plan)) !== 'running')
         throw new AppError('目标副本仍在启动，保持来源隔离', 409);
-      if (!await this.actions.applicationReady(vm, plan))
+      if (!await this.external(() => this.actions.applicationReady(vm, plan)))
         throw new AppError('目标应用尚未通过健康检查，保持来源隔离', 409);
-      await this.actions.confirmFence(vm);
-      const activeVmId = await this.actions.trafficTarget(vm, plan);
+      await confirm();
+      const activeVmId = await this.external(() => this.actions.trafficTarget(vm, plan));
       if (activeVmId && activeVmId !== vm.sourceVmId && activeVmId !== plan.remoteVmId)
         throw new AppError('流量入口指向未知实例，拒绝覆盖现有路由', 409);
-      if (activeVmId !== plan.remoteVmId)
-        await this.actions.switchTraffic(vm, plan);
-      if (await this.actions.trafficTarget(vm, plan) !== plan.remoteVmId)
+      if (activeVmId !== plan.remoteVmId) {
+        await confirm();
+        await this.external(() => this.actions.switchTraffic(vm, plan));
+      }
+      if (await this.external(() => this.actions.trafficTarget(vm, plan)) !== plan.remoteVmId)
         throw new AppError('流量入口没有确认目标实例', 409);
-      /**
-       * 入口 / Entry: HaWitness.sampleVm.callback@451.
-       * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（this.enqueue）。
-       * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (this.enqueue).
-       * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-       * 输出 / Returns: `void`.
-       * 副作用 / Effects: `this.save`.
-       * 拒绝 / Refusals: 条件 / conditions `(current.phase !== 'fenced' && current.phase !== 'promoted') || current.plan?.transferId !== plan.transferId`; 异常 / errors `new AppError('切流期间见证计划发生变化', 503)`.
-       */
+      await confirm();
       await this.enqueue(async () => {
+        this.requireStorage();
         const current = this.entry(vm.sourceVmId);
         if ((current.phase !== 'fenced' && current.phase !== 'promoted') ||
-            current.plan?.transferId !== plan.transferId)
+            !current.plan || !sameReplica(current.plan, plan))
           throw new AppError('切流期间见证计划发生变化', 503);
         if (current.phase === 'promoted' && !current.error) return;
         await this.save(vm.sourceVmId, { ...current, phase: 'promoted',
@@ -871,6 +899,7 @@ export class HaWitness {
       });
     } catch (error) {
       await this.enqueue(async () => {
+        this.requireStorage();
         const current = this.entry(vm.sourceVmId);
         const detail = (error instanceof Error ? error.message : '接管操作失败').slice(0, 500);
         if (current.error !== detail && (current.phase === 'fencing' ||
@@ -881,57 +910,59 @@ export class HaWitness {
     }
   }
 
-  /**
-   * 入口 / Entry: HaWitness.sampleFailback.
-   * 功能：在维护见证节点的来源、目标与副本状态中，执行此领域的具体处理步骤并返回其结果；本入口产生 `void` 供上层消费（`HaWitness`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `HaWitness`; this entry produces `void` for its caller. Module context: Owns witness source/target/replica state and coordinates promotion from fencing and retirement evidence.
-   * 处理：通过 `this.enqueue`, `this.now`, `this.actions.retire`, `inline` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.enqueue`, `this.now`, `this.actions.retire`, `inline`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `entry.phase !== 'source' || entry.recoveryHold || returning?.phase !== 'pending'`; `activeVmId !== vm.sourceVmId`.
-   * 输入 / Inputs: vm: HaWitnessVm
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 拒绝 / Refusals: 条件 / conditions `!entry.lastHeartbeatAt || this.now() - entry.lastHeartbeatAt >= vm.failureThreshold * 15_000`; `!await this.actions.sourceApplicationReady!(vm, returning.plan)`; `activeVmId !== vm.sourceVmId && activeVmId !== returning.plan.remoteVmId`; 异常 / errors `new AppError('等待来源恢复并续报存活心跳后回切流量', 409)`; `new AppError('来源应用尚未通过健康检查，保持待回切状态', 409)`.
-   * 失败处理：catch 分支执行 `await this.enqueue(async () => { const current = this.entry(vm.sourceVmId); if (current.failback?.phase === 'pending' && curr…`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `await this.enqueue(async () => { const current = this.entry(vm.sourceVmId); if (current.failback?.phase === 'pending' && curr…`; these statements determine whether a failure is absorbed or rejected again.
-   */
   private async sampleFailback(vm: HaWitnessVm) {
-    const entry = await this.enqueue(async () => {
+    const returning = await this.enqueue(async () => {
       this.requireStorage();
-      return this.entry(vm.sourceVmId);
+      const entry = this.entry(vm.sourceVmId);
+      return entry.phase === 'source' && !entry.recoveryHold && entry.failback?.phase === 'pending'
+        ? entry.failback : null;
     });
-    const returning = entry.failback;
-    if (entry.phase !== 'source' || entry.recoveryHold || returning?.phase !== 'pending') return;
-    try {
-      if (!entry.lastHeartbeatAt ||
-          this.now() - entry.lastHeartbeatAt >= vm.failureThreshold * 15_000)
+    if (!returning) return;
+
+    // Heartbeats continue while checking the target and the traffic endpoint.
+    // Use the latest persisted heartbeat, including any renewal during those checks.
+    const currentReturn = () => {
+      const current = this.entry(vm.sourceVmId);
+      if (current.phase !== 'source' || current.plan || current.recoveryHold ||
+          current.failback?.phase !== 'pending' || current.failback.requestedAt !== returning.requestedAt ||
+          !sameReplica(current.failback.plan, returning.plan))
+        throw new AppError('流量回切期间见证登记发生变化', 503);
+      const at = this.now(), age = at - current.lastHeartbeatAt;
+      if (!current.lastHeartbeatAt || age < 0 || age >= vm.failureThreshold * 15_000)
         throw new AppError('等待来源恢复并续报存活心跳后回切流量', 409);
-      // Reaffirm the complete retirement identity, including transfer/hash and
-      // snapshot. A stopped target alone is insufficient to allow two writers.
-      await this.actions.retire(vm, returning.plan);
-      if (!await this.actions.sourceApplicationReady!(vm, returning.plan))
+      return { current, at };
+    };
+    try {
+      await this.external(() => {
+        currentReturn();
+        return this.actions.retire(vm, returning.plan);
+      });
+      if (!await this.external(() => this.actions.sourceApplicationReady!(vm, returning.plan)))
         throw new AppError('来源应用尚未通过健康检查，保持待回切状态', 409);
-      const activeVmId = await this.actions.trafficTarget(vm, returning.plan);
+      const readRoute = () => this.external(() => this.actions.trafficTarget(vm, returning.plan));
+      const activeVmId = await readRoute();
       if (activeVmId !== vm.sourceVmId && activeVmId !== returning.plan.remoteVmId)
         throw new AppError('流量入口指向未知实例，拒绝覆盖现有路由', 409);
-      if (activeVmId !== vm.sourceVmId)
-        await this.actions.restoreTraffic!(vm, returning.plan);
-      if (await this.actions.trafficTarget(vm, returning.plan) !== vm.sourceVmId)
+      if (activeVmId !== vm.sourceVmId) {
+        await this.external(() => {
+          currentReturn();
+          return this.actions.restoreTraffic!(vm, returning.plan);
+        });
+      }
+      if (await readRoute() !== vm.sourceVmId)
         throw new AppError('流量入口没有确认来源实例，保持待回切状态', 409);
       await this.enqueue(async () => {
-        const current = this.entry(vm.sourceVmId);
-        if (current.phase !== 'source' || current.plan ||
-            current.failback?.phase !== 'pending' ||
-            current.failback.plan.transferId !== returning.plan.transferId)
-          throw new AppError('流量回切期间见证登记发生变化', 503);
+        this.requireStorage();
+        const { current, at } = currentReturn();
         await this.save(vm.sourceVmId, { ...current, error: undefined,
-          failback: { ...current.failback, phase: 'completed', completedAt: this.now() } });
+          failback: { ...returning, phase: 'completed', completedAt: at } });
       });
     } catch (error) {
       await this.enqueue(async () => {
+        this.requireStorage();
         const current = this.entry(vm.sourceVmId);
-        if (current.failback?.phase === 'pending' &&
-            current.failback.plan.transferId === returning.plan.transferId) {
+        if (current.failback?.phase === 'pending' && current.failback.requestedAt === returning.requestedAt &&
+            sameReplica(current.failback.plan, returning.plan)) {
           const detail = (error instanceof Error ? error.message : '流量回切失败').slice(0, 500);
           if (current.error !== detail) await this.save(vm.sourceVmId, { ...current, error: detail });
         }
@@ -982,11 +1013,12 @@ export class HaWitness {
       if (entry.phase === 'source' || !entry.plan)
         throw new AppError('见证节点没有待退出的隔离或接管记录', 409);
       // Retire is idempotent and refuses a running target. A lost response is retried.
-      await this.actions.retire(vm, entry.plan);
+      const plan = entry.plan;
+      await this.external(() => this.actions.retire(vm, plan));
       await this.enqueue(async () => {
         const current = this.entry(vm.sourceVmId);
         if (current.phase !== entry.phase ||
-            current.plan?.transferId !== entry.plan?.transferId)
+            !current.plan || !sameReplica(current.plan, plan))
           throw new AppError('退出接管期间见证计划发生变化', 503);
         await this.save(vm.sourceVmId, { phase: 'source', plan: null,
           lastHeartbeatAt: 0, retiredRemoteVmId: entry.plan!.remoteVmId,
@@ -1024,31 +1056,16 @@ export class HaWitness {
      * 拒绝 / Refusals: 条件 / conditions `result.hostId !== vm.targetHostId || result.sourceHostId !== vm.sourceHostId || result.sourceVmId !== vm.sourceVmId`; 异常 / errors `new AppError('完整副本清单的来源或目标身份不一致，保持恢复封锁', 409)`.
      */
     const inventory = async () => {
-      const result = haWitnessReplicaInventorySchema.parse(await this.actions.inspectReplicas!(vm));
+      const result = haWitnessReplicaInventorySchema.parse(await this.external(() => this.actions.inspectReplicas!(vm)));
       if (result.hostId !== vm.targetHostId || result.sourceHostId !== vm.sourceHostId ||
           result.sourceVmId !== vm.sourceVmId)
         throw new AppError('完整副本清单的来源或目标身份不一致，保持恢复封锁', 409);
       return result;
     };
     const before = await inventory();
-    /**
-     * 入口 / Entry: HaWitness.releaseRecovery.same.
-     * 功能：从当前输入或状态计算 `Object.entries(haWitnessReplicaIdentitySchema.parse({ sourceHostId: left.sourceHostId, sourceVmId: left.sourceVmId, targetHos…`，供调用方后续验证或使用。
-     * Purpose: Computes `Object.entries(haWitnessReplicaIdentitySchema.parse({ sourceHostId: left.sourceHostId, sourceVmId: left.sourceVmId, targetHos…` from current inputs/state for the caller to validate or consume.
-     * 输入 / Inputs: left: HaWitnessReplicaIdentity; right: HaWitnessReplicaIdentity
-     * 输出 / Returns: `Object.entries(haWitnessReplicaIdentitySchema.parse({ sourceHostId: left.sourceHostId, sourceVmId: left.sourceVmId, targetHos…`.
-     * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
-    const same = (left: HaWitnessReplicaIdentity, right: HaWitnessReplicaIdentity) =>
-      Object.entries(haWitnessReplicaIdentitySchema.parse({ sourceHostId: left.sourceHostId,
-        sourceVmId: left.sourceVmId, targetHostId: left.targetHostId,
-        transferId: left.transferId, remoteVmId: left.remoteVmId,
-        snapshotId: left.snapshotId, sha256: left.sha256 })).every(([key, value]) =>
-        right[key as keyof HaWitnessReplicaIdentity] === value);
     const expected = [entry.plan, entry.failback?.plan,
       ...(entry.recoveryReceipt?.replicas || [])].filter(Boolean) as HaWitnessReplicaIdentity[];
-    if (expected.some((identity) => !before.replicas.some((item) => same(identity, item.identity))) ||
+    if (expected.some((identity) => !before.replicas.some((item) => sameReplica(identity, item.identity))) ||
         (entry.retiredRemoteVmId && !before.replicas.some((item) =>
           item.identity.remoteVmId === entry.retiredRemoteVmId && item.retirement)))
       throw new AppError('历史副本或完整退役证据缺失，保持恢复封锁', 409);
@@ -1066,18 +1083,18 @@ export class HaWitness {
      * 拒绝 / Refusals: 条件 / conditions `activeVmId !== vm.sourceVmId && !before.replicas.some((item) => item.identity.remoteVmId === activeVmId)`; 异常 / errors `new AppError('流量入口指向未知实例，保持恢复封锁', 409)`.
      */
     const readTraffic = async () => {
-      const activeVmId = await this.actions.recoveryTrafficTarget!(vm);
+      const activeVmId = await this.external(() => this.actions.recoveryTrafficTarget!(vm));
       if (activeVmId !== vm.sourceVmId && !before.replicas.some((item) =>
         item.identity.remoteVmId === activeVmId))
         throw new AppError('流量入口指向未知实例，保持恢复封锁', 409);
       return activeVmId;
     };
     await readTraffic();
-    for (const item of before.replicas) await this.actions.retire(vm, item.identity);
+    for (const item of before.replicas) await this.external(() => this.actions.retire(vm, item.identity));
     const after = await inventory();
     if (after.replicas.length !== before.replicas.length ||
         after.replicas.some((item) => item.status !== 'stopped' || !item.retirement ||
-          !before.replicas.some((previous) => same(item.identity, previous.identity))))
+          !before.replicas.some((previous) => sameReplica(item.identity, previous.identity))))
       throw new AppError('完整副本清单已变化或退役未确认，保持恢复封锁', 409);
     const activeVmId = await readTraffic();
     const primary = after.replicas.find((item) => item.identity.remoteVmId === activeVmId)?.identity;

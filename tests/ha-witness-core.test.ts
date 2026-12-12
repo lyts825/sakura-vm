@@ -228,7 +228,7 @@ test('witness persists fencing before target activation and denies a returning s
     assert.deepEqual(f.calls, []);
     f.clock(130_000);
     await f.witness.sample();
-    assert.deepEqual(f.calls.slice(0, 4), ['fence', 'confirm-fence', 'target-status', 'activate']);
+    assert.deepEqual(f.calls.slice(0, 5), ['fence', 'confirm-fence', 'target-status', 'confirm-fence', 'activate']);
     const reopened = new HaWitness(f.file, [vm], {
       /**
        * 中文功能：提供可控的失败路径，使调用者的拒绝、保留或恢复行为能够被断言。
@@ -337,7 +337,7 @@ test('uncertain power state never starts the target and survives process restart
       { code: 'HA_WITNESS_FENCED' });
     f.failFence(false);
     await f.witness.sample();
-    assert.deepEqual(f.calls.slice(1, 5), ['fence', 'confirm-fence', 'target-status', 'activate']);
+    assert.deepEqual(f.calls.slice(1, 6), ['fence', 'confirm-fence', 'target-status', 'confirm-fence', 'activate']);
   } finally { await f.cleanup(); }
 });
 
