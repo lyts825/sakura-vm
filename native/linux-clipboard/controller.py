@@ -17,6 +17,7 @@ import pwd
 import re
 import select
 import signal
+import socket
 import stat
 import struct
 import subprocess
