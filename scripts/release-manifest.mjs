@@ -2,7 +2,7 @@
  * Enumerate allowed release files, reject links/special objects and generate/verify deterministic size/hash/version fingerprints. */
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { lstat, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { cp, lstat, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { release as kernelRelease } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 
@@ -11,6 +11,30 @@ const legacyReleaseEntries = [
   'package-lock.json', 'README.md',
 ];
 export const releaseEntries = [...legacyReleaseEntries, '.sakura-witness'];
+
+const gpgWorkPrefix = /^\.sakura-server\/assets\/\.gpg-agent-host-/i;
+const gpgWorkDirectory = /^\.sakura-server\/assets\/\.gpg-agent-host-(previous|stage)-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** 仅在组装新包时跳过已识别的 GPG 备份和暂存目录。旧版清单仍按实际文件逐项核对。
+ * Exclude known GPG work directories only when assembling a new package. Never filter historical verification. */
+export async function copyReleaseBuild(root, output) {
+  const filter = async (source) => {
+    const part = relative(root, source).split(sep).join('/');
+    if (!gpgWorkPrefix.test(part)) return true;
+    const kind = gpgWorkDirectory.exec(part)?.[1];
+    if (!kind || !(await lstat(source)).isDirectory()) throw new Error(`无法确认 GPG 构建目录：${part}`);
+    const entries = await readdir(source);
+    if (kind === 'previous' && entries.length !== 2) throw new Error(`GPG 备份目录不完整：${part}`);
+    for (const name of entries) {
+      const info = await lstat(join(source, name));
+      if (!['manifest.json', 'relay.exe'].includes(name) || !info.isFile() || info.nlink !== 1)
+        throw new Error(`GPG 构建目录含未知文件或链接：${part}`);
+    }
+    return false;
+  };
+  for (const folder of ['dist', '.sakura-server', '.sakura-witness'])
+    await cp(join(root, folder), join(output, folder), { recursive: true, filter: folder === '.sakura-server' ? filter : undefined });
+}
 
 // 构建、离线核验和打包共用同一份清单，历史版本说明随运行包保留。
 const guideFiles = Object.freeze([
@@ -184,6 +208,7 @@ export async function releaseFiles(root, schemaVersion = 2) {
 export async function writeReleaseManifest(root) {
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
   const files = await releaseFiles(root);
+  if (files.some(file => gpgWorkPrefix.test(file.path))) throw new Error('新发行包包含 GPG 构建暂存文件或备份');
   const fingerprint = createHash('sha256').update(JSON.stringify(files)).digest('hex');
   const manifest = { schemaVersion: 2, name: 'sakura-vm', version: pkg.version,
     fingerprint, files };

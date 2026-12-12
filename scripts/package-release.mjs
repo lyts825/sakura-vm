@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { releaseTarget, seventhGuideFiles, supportsControllerIpc, writeReleaseManifest } from './release-manifest.mjs';
+import { copyReleaseBuild, releaseTarget, seventhGuideFiles, supportsControllerIpc, writeReleaseManifest } from './release-manifest.mjs';
 import {checkSeventhDistribution} from './check-seventh-distribution.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -26,8 +26,7 @@ manifest.sakuraTarget = target;
 const outputRoot = join(root, 'release');
 await mkdir(outputRoot, { recursive: true });
 const output = await mkdtemp(join(outputRoot, 'sakura-'));
-for (const folder of ['dist', '.sakura-server', '.sakura-witness'])
-  await cp(join(root, folder), join(output, folder), { recursive: true });
+await copyReleaseBuild(root, output);
 await cp(join(root, 'browser-extension'), join(output, 'browser-extension'), { recursive: true });
 await cp(join(root, 'package-lock.json'), join(output, 'package-lock.json'));
 manifest.scripts = {
