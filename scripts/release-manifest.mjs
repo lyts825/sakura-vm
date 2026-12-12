@@ -15,9 +15,45 @@ export const releaseEntries = [...legacyReleaseEntries, '.sakura-witness'];
 const gpgWorkPrefix = /^\.sakura-server\/assets\/\.gpg-agent-host-/i;
 const gpgWorkDirectory = /^\.sakura-server\/assets\/\.gpg-agent-host-(previous|stage)-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+/** 在全新副本中单独创建 Windows 中继目录，使两个文件继承受限权限。
+ * Create the Windows relay separately in each new copy. Keep historical releases without a relay compatible. */
+export async function copyReleaseEntry(root, output, entry, filter) {
+  if (!releaseEntries.includes(entry)) throw new Error('发行入口无效');
+  const source = join(root, entry), destination = join(output, entry);
+  const options = { recursive: true, errorOnExist: true, force: false, filter };
+  if (entry !== '.sakura-server' || process.platform !== 'win32') return cp(source, destination, options);
+
+  const assets = join(source, 'assets'), relay = join(assets, 'gpg-agent-host');
+  for (const path of [source, assets, relay]) {
+    let info;
+    try { info = await lstat(path); }
+    catch (error) { if (error.code === 'ENOENT') return cp(source, destination, options); throw error; }
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('GPG 发行资源目录无效');
+  }
+  const { gpgAssetDirectory } = await import('./gpg-asset-directory.mjs');
+  // cp 要求目标尚不存在。先排除中继，再向新建的受限目录独占复制文件。
+  await cp(source, destination, {
+    ...options,
+    filter: path => relative(relay, path) !== '' && (!filter || filter(path)),
+  });
+  const folder = join(destination, 'assets', 'gpg-agent-host');
+  await gpgAssetDirectory(output, folder, true);
+  for (const name of await readdir(relay)) {
+    const path = join(relay, name);
+    const info = await lstat(path);
+    if (!['manifest.json', 'relay.exe'].includes(name) || !info.isFile() || info.nlink !== 1)
+      throw new Error('GPG 发行资源含未知文件或链接');
+    await cp(path, join(folder, name), { errorOnExist: true, force: false });
+  }
+  await gpgAssetDirectory(output, folder, false);
+}
+
 /** 仅在组装新包时跳过已识别的 GPG 备份和暂存目录。旧版清单仍按实际文件逐项核对。
  * Exclude known GPG work directories only when assembling a new package. Never filter historical verification. */
 export async function copyReleaseBuild(root, output) {
+  const base = await lstat(output);
+  if (!base.isDirectory() || base.isSymbolicLink() || (await readdir(output)).length)
+    throw Object.assign(new Error('发行包目录无效或已占用'), { code: 'EEXIST' });
   const filter = async (source) => {
     const part = relative(root, source).split(sep).join('/');
     if (!gpgWorkPrefix.test(part)) return true;
@@ -33,7 +69,7 @@ export async function copyReleaseBuild(root, output) {
     return false;
   };
   for (const folder of ['dist', '.sakura-server', '.sakura-witness'])
-    await cp(join(root, folder), join(output, folder), { recursive: true, filter: folder === '.sakura-server' ? filter : undefined });
+    await copyReleaseEntry(root, output, folder, folder === '.sakura-server' ? filter : undefined);
 }
 
 // 构建、离线核验和打包共用同一份清单，历史版本说明随运行包保留。

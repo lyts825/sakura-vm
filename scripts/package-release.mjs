@@ -130,6 +130,7 @@ for (const file of [
   'trusted-update.mjs',
   'sign-release.mjs',
   'release-manifest.mjs',
+  'gpg-asset-directory.mjs',
 ])
   await cp(join(root, 'scripts', file), join(output, 'scripts', file));
 // Help uses only built-in Node modules, so validate all aliases before installing dependencies.

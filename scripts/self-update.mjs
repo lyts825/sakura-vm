@@ -10,7 +10,7 @@ import { cp, lstat, mkdir, mkdtemp, open, readFile, realpath, rename, rm, symlin
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { inside, releaseEntriesFor, requireReleaseHost, supportsControllerIpc, verifyReleaseManifest } from './release-manifest.mjs';
+import { copyReleaseEntry, inside, releaseEntriesFor, requireReleaseHost, supportsControllerIpc, verifyReleaseManifest } from './release-manifest.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -303,7 +303,7 @@ export async function stageUpdate(source, installation = root, options = {}) {
   await validateInstallationPath(installation, candidate);
   try {
     for (const entry of releaseEntriesFor(manifest.schemaVersion))
-      await cp(join(selected, entry), join(candidate, entry), { recursive: true, errorOnExist: true, force: false });
+      await copyReleaseEntry(selected, candidate, entry);
     await cp(join(selected, 'sakura-release.json'), join(candidate, 'sakura-release.json'));
     const copied = await verifyReleaseManifest(candidate);
     if (copied.fingerprint !== manifest.fingerprint) throw new Error('复制期间发行包发生变化，请重新检查');

@@ -1,7 +1,7 @@
 import { windowsCompiler } from './windows-build-tools.mjs';
 /** 构建 Windows x64 GnuPG 中继并封装摘要清单；核实 ACL、目录和 PE 身份后发布工具及服务资源。
  * Build the Windows x64 GnuPG relay and hash manifest; publish tool/service assets only after ACL, directory and PE identity checks. */
-import {spawn} from 'node:child_process';
+import { gpgAssetDirectory, runGpgTool as execute } from './gpg-asset-directory.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {mkdir,readFile,open,lstat,realpath,rename,readdir,unlink,rmdir} from 'node:fs/promises';
 import {join,resolve,dirname,relative,isAbsolute} from 'node:path';
@@ -12,69 +12,7 @@ const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
  * Hash bytes with SHA-256 to bind relay source/compiler/output identities. */
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const tools=join(root,'.tools','gpg-agent-host');
-const aclScript=String.raw`$ErrorActionPreference='Stop'
-$request=[Console]::In.ReadToEnd()|ConvertFrom-Json
-$target=[IO.Path]::GetFullPath($request.path)
-if($target -cne $request.path){throw 'GPG_ASSET_PATH'}
-$self=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-if($request.create -and [IO.Directory]::Exists($target)){throw 'GPG_ASSET_DIRECTORY_EXISTS'}
-if(-not [IO.Directory]::Exists($target)){
- if(-not $request.create){throw 'GPG_ASSET_DIRECTORY_ABSENT'}
- $acl=New-Object Security.AccessControl.DirectorySecurity
- $acl.SetOwner((New-Object Security.Principal.SecurityIdentifier($self)))
- $acl.SetAccessRuleProtection($true,$false)
- foreach($sid in @($self,'S-1-5-18','S-1-5-32-544')){
-  $principal=New-Object Security.Principal.SecurityIdentifier($sid)
-  $rule=New-Object Security.AccessControl.FileSystemAccessRule($principal,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
-  $acl.AddAccessRule($rule)
- }
- $directory=New-Object IO.DirectoryInfo($target)
- $directory.Create($acl)
-}
-$item=New-Object IO.DirectoryInfo($target)
-if(-not $item.Exists -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'GPG_ASSET_DIRECTORY_TYPE'}
-$paths=@($target)
-if(-not $request.create){
- foreach($name in @('manifest.json','relay.exe')){
-  $file=[IO.FileInfo]::new([IO.Path]::Combine($target,$name))
-  if(-not $file.Exists -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'GPG_ASSET_FILE_TYPE'}
-  $paths+=$file.FullName
- }
-}
-foreach($path in $paths){
- $security=if($path -ceq $target){[IO.Directory]::GetAccessControl($path)}else{[IO.File]::GetAccessControl($path)}
- $owner=$security.GetOwner([Security.Principal.SecurityIdentifier]).Value
- if(@($self,'S-1-5-18','S-1-5-32-544') -notcontains $owner){throw 'GPG_ASSET_OWNER'}
- foreach($rule in $security.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){
-  if($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly){continue}
-  if($rule.AccessControlType -eq 'Allow' -and ([int64]$rule.FileSystemRights -band 0x500D0156) -and @($self,'S-1-5-18','S-1-5-32-544') -notcontains $rule.IdentityReference.Value){throw 'GPG_ASSET_WRITABLE'}
- }
-}
-[Console]::Out.WriteLine('GPG_ASSET_DIRECTORY_VERIFIED')
-`;
-/** 隐藏启动有界外部工具，合并限制 stdout/stderr，超时或超量结束本次 child，非零退出抛出诊断。
- * Run hidden bounded tools with a combined stdout/stderr limit, terminate the owned child on timeout/excess and report nonzero exits. */
-async function execute(file,args,input,timeout=60000){
- const child=spawn(file,args,{windowsHide:true,stdio:['pipe','pipe','pipe'],...(file.toLowerCase().endsWith('powershell.exe')?{env:{...process.env,PSModulePath:join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','Modules'),PSModuleAnalysisCachePath:join(root,'.data','gpg-host-build-analysis-cache-'+randomUUID())}}:{})});const out=[],err=[];let bytes=0;
- const timer=setTimeout(()=>child.kill(),timeout);
- child.stdout.on('data',b=>{bytes+=b.length;if(bytes>1048576)child.kill();else out.push(b);});
- child.stderr.on('data',b=>{bytes+=b.length;if(bytes>1048576)child.kill();else err.push(b);});
- child.stdin.on('error',()=>{});child.stdin.end(input);
- const result=await new Promise((ok,no)=>{child.once('error',no);child.once('close',(code,signal)=>ok({code,signal,stdout:Buffer.concat(out).toString(),stderr:Buffer.concat(err).toString()}));}).finally(()=>clearTimeout(timer));
- if(result.code!==0||result.signal)throw new Error(`GPG host build command failed (${result.code}/${result.signal}): ${result.stderr.slice(0,4096)}`);
- return result;
-}
-/** 核对工作区内规范目录及 ACL，禁止 reparse/link 祖先，再按 create 模式创建或验证精确资源目录。
- * Validate canonical in-workspace directories/ACLs, exclude reparse/link ancestors and create/validate the exact asset directory by mode. */
-async function safeDirectory(directory,create){
- const target=resolve(directory),within=relative(root,target);
- if(!within||within.startsWith('..')||isAbsolute(within))throw new Error('GPG asset target must stay inside this workspace');
- let current=dirname(target);
- for(;;){const info=await lstat(current);if(!info.isDirectory()||info.isSymbolicLink()||await realpath(current)!==current)throw new Error('GPG asset ancestor is not canonical');if(current===dirname(current))break;current=dirname(current);}
- const shell=join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
- await execute(shell,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(aclScript,'utf16le').toString('base64')],JSON.stringify({path:target,create}));
- return target;
-}
+
 /** 在 mkdir 前检查目标与全部已存在祖先保持工作区边界和规范身份，允许缺失子目录而不允许替代路径。
  * Before mkdir, validate target/existing ancestors for workspace containment/canonical identity, allowing missing descendants without substituted paths. */
 async function preflightTarget(directory){
@@ -149,7 +87,7 @@ async function existing(directory, expected) {
   const entries = await readdir(directory);
   if (entries.length !== assetNames.length || entries.some(name => !assetNames.includes(name)))
     throw new Error('Unknown GPG asset directory entries');
-  if (process.platform === 'win32') await safeDirectory(directory, false);
+  if (process.platform === 'win32') await gpgAssetDirectory(root, directory, false);
   const manifest = JSON.parse((await readAsset(join(directory, 'manifest.json'), manifestLimit)).toString('utf8'));
   const bytes = await readAsset(join(directory, 'relay.exe'), binaryLimit);
   manifestCheck(manifest, bytes);
@@ -270,7 +208,7 @@ async function publish(stage, target, manifest) {
 
 async function stageAsset(target, kind, prepare) {
   const path = join(dirname(target), '.gpg-agent-host-' + kind + '-' + randomUUID());
-  await safeDirectory(path, true);
+  await gpgAssetDirectory(root, path, true);
   const stage = { path, identity: await directoryIdentity(path), files: new Map(), moved: false };
   let failure;
   try {
