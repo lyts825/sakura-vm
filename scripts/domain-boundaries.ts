@@ -38,6 +38,7 @@ const owners: Record<string, Domain> = {
   'server/disk-maintenance': 'storage',
   'server/storage-pools': 'storage',
   'server/storage-runtime': 'storage',
+  'server/trusted-boot-policy': 'storage',
   'server/vm-storage': 'storage',
   'server/bundles': 'storage',
   'server/disk-imports': 'storage',

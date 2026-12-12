@@ -3,7 +3,7 @@
  * Module purpose: Owns VM catalogues, lifecycles and domain ports, coordinating startup, shutdown, snapshots, migration and cleanup.
  */
 import { VmDiskEncryption } from './domains/vm-disk-encryption.ts';
-import { VmSnapshots } from './domains/vm-snapshots.ts';
+import { snapshotRecoveryMessage, VmSnapshots } from './domains/vm-snapshots.ts';
 import { VmStoragePlacement } from './domains/vm-storage-placement.ts';
 import { SandboxLifetimes } from './domains/sandbox-lifetimes.ts';
 import { VmHaAuthority } from './domains/vm-ha-authority.ts';
@@ -437,7 +437,7 @@ export class Machines extends EventEmitter {
         await this.snapshots.recoverLegacy(vm);
       } catch {
         // Keep the original journal. Starting this VM retries recovery under its lock.
-        vm.lastError = '快照恢复待处理，请核对实例磁盘和快照记录后重试';
+        vm.lastError = snapshotRecoveryMessage;
         console.warn('快照恢复待处理', vm.id);
       }
     }
@@ -660,6 +660,8 @@ export class Machines extends EventEmitter {
      * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
      */
     locked: (id, work) => this.locked(id, work),
+    // Recheck the admitted operation immediately before replacing the disk.
+    check: () => captureOperationCheck()(),
     // Publish only the instance owned by this domain operation.
     save: (vm) => this.save(vm.id, vm),
     /**

@@ -8,12 +8,14 @@ import { join } from 'node:path';
 import type { VMRecord } from '../../shared/contracts/vm.ts';
 import { AppError } from '../../shared/errors.ts';
 import { diskEncryptionSchema, encryptedImageOptions, plainImageOptions, qemuSecretObject } from '../disk-encryption.ts';
-import { diskReplacementBackups, vmDir } from '../paths.ts';
+import { diskEncryptionTransactionFile, diskReplacementBackups, vmDir } from '../paths.ts';
 import type { Engine } from '../runtime.ts';
 import { inspectDiskForReplacement, readQcow2Info, removeDiskBackup } from '../vm-storage.ts';
 
 /** The disk owner receives only record publication, locking, QEMU and secret capabilities. */
 export type DiskEncryptionPorts = {
+  /** Revalidate the operation before beginning work and replacing the active disk. */
+  check(): Promise<void>;
   /**
    * 签名 / Signature: DiskEncryptionPorts.engine.
    * 功能：为管理磁盘加密事务与恢复声明 engine 的输入与结果契约，所属容器为 DiskEncryptionPorts。
@@ -152,7 +154,7 @@ export class VmDiskEncryption {
       disk: join(dir, 'disk.qcow2'),
       staged: join(dir, '.disk.encrypting.qcow2'),
       backup: diskReplacementBackups(id).encryption,
-      pending: join(dir, '.disk-encryption.pending.json'),
+      pending: diskEncryptionTransactionFile(id),
     };
   }
   /** 读取当前磁盘的 QCOW2 元数据，供加密恢复与启动校验使用。
@@ -199,8 +201,8 @@ export class VmDiskEncryption {
       if (info.encrypted) {
         if (vm.diskEncryption && vm.diskEncryption.secretName !== config.secretName)
           throw new AppError(`实例 ${vm.name} 的磁盘口令引用与待恢复事务不一致`, 409);
+        await this.ports.save({ ...vm, diskEncryption: config });
         vm.diskEncryption = config;
-        await this.ports.save(vm);
       } else if (vm.diskEncryption) {
         throw new AppError(`实例 ${vm.name} 的加密标记与明文磁盘不一致，请先恢复磁盘`, 409);
       }
@@ -253,7 +255,10 @@ export class VmDiskEncryption {
      * 收尾：退出 try 区域时始终执行 `await secret.close();`; `if (!published) { await rm(paths.staged, { force: true }); await rm(paths.backup, { force: true }); await rm(paths.pending, {…`；这些步骤也适用于异常退出。
      * Finalization: Leaving the try region always executes `await secret.close();`; `if (!published) { await rm(paths.staged, { force: true }); await rm(paths.backup, { force: true }); await rm(paths.pending, {…`; these steps also apply to exceptional exits.
      */
-    return this.ports.locked(id, async () => {
+    // Keep the named secret stable until the converted image and its catalogue are published.
+    return this.ports.locked(id, () => this.ports.locked(`secrets:${id}`, async () => {
+      await this.ports.check();
+      signal?.throwIfAborted();
       const vm = this.ports.get(id);
       this.ports.requireStopped(id);
       if (vm.diskEncryption) throw new AppError('实例磁盘已经加密', 409);
@@ -272,7 +277,7 @@ export class VmDiskEncryption {
       const secret = await this.ports.openSecret(id, config.secretName);
       let published = false;
       try {
-        await writeFile(paths.pending, JSON.stringify(config), { flag: 'wx', mode: 0o600 });
+        await writeFile(paths.pending, JSON.stringify(config), { flag: 'wx', mode: 0o600, flush: true });
         signal?.throwIfAborted();
         const object = ['--object', qemuSecretObject(secret.file)];
         await this.ports.engine().run('sakura-img', [
@@ -295,10 +300,12 @@ export class VmDiskEncryption {
         signal?.throwIfAborted();
         await inspectDiskForReplacement(this.ports.engine(), id, signal);
         await link(paths.disk, paths.backup);
+        await this.ports.check();
+        signal?.throwIfAborted();
         await rename(paths.staged, paths.disk);
         published = true;
+        await this.ports.save({ ...vm, diskEncryption: config });
         vm.diskEncryption = config;
-        await this.ports.save(vm);
         await this.finishCleanup(id, 'committed');
         this.ports.changed();
         return this.status(id);
@@ -309,6 +316,6 @@ export class VmDiskEncryption {
           await this.finishCleanup(id, 'unconfirmed');
         }
       }
-    });
+    }));
   }
 }

@@ -7,7 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { AppError } from '../shared/errors.ts';
-import { DATA } from './paths.ts';
+import { DATA, diskEncryptionTransactionFile } from './paths.ts';
 import { checkedId } from '../shared/paths.ts';
 import type { VmAccess as Machines } from './vm-access.ts';
 import { readStore, writeStore } from './local-store.ts';
@@ -117,6 +117,14 @@ export class Secrets {
   private records(id: string) {
     return readStore<SecretRecord[]>(this.file(id), () => []);
   }
+
+  // The conversion lock is released on failure, but the published disk can
+  // still depend on this exact value until recovery commits its catalogue.
+  private async requireMutableSecret(id: string, name: string) {
+    const pending = await readStore<unknown>(diskEncryptionTransactionFile(id), () => undefined);
+    if (pending !== undefined && z.object({ secretName }).parse(pending).secretName === name)
+      throw new AppError('磁盘加密尚待恢复，请重启服务完成恢复后再修改该私密配置', 409);
+  }
   /**
    * 入口 / Entry: Secrets.list.
    * 功能：在使用 Windows 用户保护保存私密配置中，读取或核对领域状态并构造调用方可消费的结果；本入口产生 `(await this.records(id)).map(({ name, updatedAt }) => ({ name, updatedAt }))` 供上层消费（`Secrets`）。
@@ -203,6 +211,7 @@ export class Secrets {
      */
     return this.machines.locked(`secrets:${id}`, async () => {
       const records = await this.records(id);
+      await this.requireMutableSecret(id, value.name);
       if (records.length >= 64 && !records.some((item) => item.name === value.name))
         throw new AppError('最多保存 64 个私密配置');
       const previous = records.find((item) => item.name === value.name);
@@ -240,9 +249,11 @@ export class Secrets {
   async remove(id: string, name: string) {
     secretName.parse(name);
     return this.machines.locked(`secrets:${id}`, async () => {
+      const records = await this.records(id);
+      await this.requireMutableSecret(id, name);
       await writeStore(
         this.file(id),
-        (await this.records(id)).filter((item) => item.name !== name),
+        records.filter((item) => item.name !== name),
       );
       return this.list(id);
     });

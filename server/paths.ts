@@ -54,6 +54,10 @@ export function snapshotTransactionFile(vmId: string) {
   return join(vmDir(vmId), 'snapshot-transaction.json');
 }
 
+export function diskEncryptionTransactionFile(vmId: string) {
+  return join(vmDir(vmId), '.disk-encryption.pending.json');
+}
+
 export function diskReplacementBackups(vmId: string) {
   const dir = vmDir(vmId);
   return { compact: join(dir, 'disk.qcow2.before-compact'), encryption: join(dir, '.disk.before-encrypt.qcow2') };

@@ -21,13 +21,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { processSupervisor, type ManagedHelper } from './process-supervisor.ts';
 import { z } from 'zod';
-import { trustedSnapshotFile } from './paths.ts';
+import { trustedSnapshotFile, vmDir } from './paths.ts';
 import type { BootAttachment } from './machines.ts';
 import type { VmAccess as Machines } from './vm-access.ts';
 import { AppError } from '../shared/errors.ts';
-import { DATA, vmDir } from './paths.ts';
 import { type VMRecord } from '../shared/contracts/vm.ts';
-import { readStore, regularDirectory, writeStore } from './local-store.ts';
+import { regularDirectory, writeStore } from './local-store.ts';
+import { readTrustedBootPolicies, trustedBootPolicy as policySchema, trustedBootPolicyFile } from './trusted-boot-policy.ts';
 import { inspectTrustedBoot, probeTrustedBootHost, trustedBootPaths } from './trusted-boot.ts';
 import {
   MAX_TRUSTED_BOOT_FILE,
@@ -38,7 +38,6 @@ import {
   type TrustedBootFiles,
 } from './trusted-boot-archive.ts';
 
-const policySchema = z.object({ enabled: z.boolean() }).strict();
 type Policy = z.infer<typeof policySchema>;
 export const trustedBootRequest = z.discriminatedUnion('operation', [
   z.object({ operation: z.literal('configure'), policy: policySchema }).strict(),
@@ -122,9 +121,7 @@ export class TrustedBootService {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   async init() {
-    this.policies = z
-      .record(z.uuid(), policySchema)
-      .parse(await readStore(join(DATA, 'trusted-boot.json'), () => ({})));
+    this.policies = await readTrustedBootPolicies();
     this.unregisterBoot = registerVmBootProvider(this.machines, 'trusted-boot', { allowInitialReset: true,
     /**
      * 入口 / Entry: TrustedBootService.init.firmware.
@@ -230,7 +227,7 @@ export class TrustedBootService {
       .catch(() => {})
       .then(async () => {
         const next = { ...this.policies, [id]: policy };
-        await writeStore(join(DATA, 'trusted-boot.json'), next);
+        await writeStore(trustedBootPolicyFile, next);
         this.policies = next;
       });
     this.writes = operation;
