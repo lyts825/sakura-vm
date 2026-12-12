@@ -20,7 +20,7 @@ import {
   desktopProjectEnvironment,
   desktopProjectPrepare,
   desktopProjectVersionProbe,
-  desktopProjectWaylandPrepare,
+  desktopProjectRefresh,
   desktopUidCommand,
   desktopCommands,
   desktopProjectImePrepare,
@@ -271,10 +271,20 @@ export class ProjectDesktops {
     this.assertLive(id, live);
     return next;
   }
-  /** 返回自动模式会选择的桌面类型，未安装或依赖不完整时返回 null。 */
-  private async installed(id: string, signal?: AbortSignal) {
+  /** 在修改现有会话之前核对请求的启动入口。自动模式仅在没有 X11 时选择 Wayland。 */
+  private async installed(id: string, signal?: AbortSignal, requested: DesktopPreferences['sessionType'] = 'auto') {
     const result = await this.machines.exec(id, desktopProjectVersionProbe, 10000, signal);
-    return result.code !== 0 ? null : result.stdout.trim() === 'wayland-only' ? 'wayland' : 'x11';
+    if (result.code !== 0) return null;
+    const flags = new Set(result.stdout.trim().split(/\s+/).filter(Boolean));
+    if ([...flags].some(flag => !['x11-only', 'wayland-only', 'dbus-stopped'].includes(flag)) ||
+        (flags.has('x11-only') && flags.has('wayland-only')))
+      throw new AppError('无法核对客户机的桌面会话类型', 409, 'DESKTOP_SESSION_UNAVAILABLE');
+    if (requested === 'x11' && flags.has('wayland-only'))
+      throw new AppError('客户机没有 Plasma X11 会话入口，请选择自动或 Wayland', 409, 'DESKTOP_SESSION_UNAVAILABLE');
+    if (requested === 'wayland' && flags.has('x11-only'))
+      throw new AppError('客户机没有 Plasma Wayland 会话入口，请选择自动或 X11', 409, 'DESKTOP_SESSION_UNAVAILABLE');
+    return { wayland: requested === 'wayland' || (requested === 'auto' && flags.has('wayland-only')),
+      startBus: flags.has('dbus-stopped') };
   }
   /**
    * 入口 / Entry: ProjectDesktops.beforeChange.
@@ -372,7 +382,7 @@ export class ProjectDesktops {
    * 停止原项目的完整桌面会话，确认运行域和守护规则清理后返回停止记录。
    * 自动恢复与回滚必须带上原绑定。所属实例或绑定已变化时不得接管后续会话。
    */
-  async stop(id: string, expected?: { binding: ProjectDesktopBinding; current: () => boolean }) {
+  async stop(id: string, expected?: { binding: ProjectDesktopBinding; current: () => boolean; replacement?: PendingStart }) {
     const live = this.machines.live.get(id);
     if (!live || this.machines.state(id) !== 'running') throw changed();
     const startedAt = live.startedAt;
@@ -381,7 +391,7 @@ export class ProjectDesktops {
       if (live.startedAt !== startedAt) throw changed();
     };
     const pending = this.pending.get(id);
-    if (expected && (!expected.current() || (pending && pending.runId !== expected.binding.execution.record.runId))) return;
+    if (expected && (!expected.current() || (pending && pending !== expected.replacement && pending.runId !== expected.binding.execution.record.runId))) return;
     if (pending?.adminCleanup) await pending.adminCleanup();
     let binding = await this.bindings.read(id);
     checkBoot();
@@ -563,23 +573,36 @@ export class ProjectDesktops {
             const old = await this.machines.exec(id, desktopCommands(this.machines.get(id).distro).probe, 10000, executionSignal);
             if (old.code !== 0 || ['ready', 'starting'].includes(old.stdout.trim())) throw legacy();
           }
-          if (prior && prior.state !== 'stopped') {
-            if (['configure', 'ime'].includes(action) && prior.projectId === pins.projectId) { await this.stop(id); prior = await this.bindings.read(id); }
-            else if (prior.state === 'running' && prior.projectId === pins.projectId && prior.configVersion === version && capturedInput === undefined) {
+          const restart = action === 'configure' || action === 'ime';
+          if (prior && prior.state !== 'stopped' && (!restart || prior.projectId !== pins.projectId)) {
+            if (prior.state === 'running' && prior.projectId === pins.projectId && prior.configVersion === version && capturedInput === undefined) {
               await this.verified(id, prior, executionSignal); captured(prior, []); return { code: 0, stdout: '', stderr: '' };
-            } else throw new AppError('请先核对并停止实例中的原 Desktop 完整会话，再启动此项目', 409, 'DESKTOP_SCOPE_CHANGED');
+            }
+            throw new AppError('请先核对并停止实例中的原 Desktop 完整会话，再启动此项目', 409, 'DESKTOP_SCOPE_CHANGED');
           }
           const preferences = capturedInput === undefined && prior?.version === 2 ? prior.preferences
             : desktopPreferencesSchema.parse(action === 'configure' && prior?.version === 2 ? { ...prior.preferences, ...capturedInput } : capturedInput || {});
           const distro = this.machines.get(id).distro || 'alpine';
-          const installed = action === 'install' ? null : await this.installed(id, executionSignal);
-          if (['configure', 'ime'].includes(action) && !installed) throw new AppError('请先安装 KDE Desktop', 409);
-          const wayland = preferences.sessionType === 'wayland' || (preferences.sessionType === 'auto' && installed === 'wayland');
-          if (!installed || wayland) {
-            // Refresh the project-only adapter after a distro update without reinstalling the desktop packages.
-            const script = installed ? desktopProjectWaylandPrepare : desktopProjectPrepare(distro, preferences);
+          const installed = action === 'install' ? null : await this.installed(id, executionSignal, preferences.sessionType);
+          if (restart && !installed) throw new AppError('请先安装 KDE Desktop', 409);
+          // Recheck the original binding after checking the guest's session entry. Never retire a replacement session.
+          if (prior && prior.state !== 'stopped') {
+            await assertCurrent(); executionSignal.throwIfAborted();
+            const current = () => this.pending.get(id) === pending && !signal.aborted && !executionSignal.aborted &&
+              this.machines.live.get(id) === pins.live && pins.live.startedAt === startedAt;
+            const stopped = await this.stop(id, { binding: prior, current, replacement: pending });
+            if (!stopped) throw changed();
+            prior = stopped;
+          }
+          const script = installed ? desktopProjectRefresh(distro, installed.wayland, installed.startBus)
+            : desktopProjectPrepare(distro, preferences);
+          if (script) {
             const result = await this.packages(id, script, pending!, pins.live, executionSignal, log);
             if (result.code !== 0) return result;
+            if (!installed || installed.startBus) {
+              const ready = await this.installed(id, executionSignal, preferences.sessionType);
+              if (!ready || ready.startBus) throw new AppError('客户机桌面依赖或系统 D-Bus 尚未就绪，请检查服务后重试', 409, 'DESKTOP_RUNTIME_UNAVAILABLE');
+            }
           }
           if (action === 'ime') {
             const packages = await this.packages(id, desktopProjectImePrepare(distro), pending!, pins.live, executionSignal, log);

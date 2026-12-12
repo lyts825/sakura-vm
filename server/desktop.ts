@@ -31,6 +31,7 @@ type DesktopBoot = { live: DesktopStartPins['live']; startedAt: string };
 type DesktopRequest = DesktopBoot & { abort: AbortController; stopping?: boolean };
 type Operation = DesktopRequest & {
   view: DesktopView;
+  sessionRejected?: boolean;
   privateValues?: string[];
   done?: Promise<void>;
 };
@@ -302,7 +303,15 @@ export class Desktops {
     const vm = this.machines.get(id);
     if (this.machines.state(id) !== 'running')
       return { status: 'unavailable', log: '', preferences: defaultDesktopPreferences };
-    const operation = this.operations.get(id);
+    let operation = this.operations.get(id);
+    if (operation?.sessionRejected && this.projectDesktop && this.sameBoot(id, operation)) {
+      // A rejected preference must not hide a still-running desktop or its stop button.
+      const active = await this.projectDesktop.view(id, bound);
+      if (this.operations.get(id) === operation && this.sameBoot(id, operation) &&
+          active.status === 'ready' && active.projectId === operation.view.projectId)
+        return { ...active, error: operation.view.error };
+      operation = this.operations.get(id);
+    }
     if (operation) return { ...operation.view, ...(this.workspaces && !bound ? {
       bindingMismatch: operation.view.projectId !== this.workspaces.projects.current(id) } : {}) };
     if (this.projectDesktop) return this.projectDesktop.view(id, bound);
@@ -418,6 +427,7 @@ export class Desktops {
     if (error && !superseded && (!operation.abort.signal.aborted || cleanupPending)) {
       operation.view.status = 'error';
       operation.view.error = redactValues(error.message, operation.privateValues || []);
+      operation.sessionRejected = error instanceof AppError && error.code === 'DESKTOP_SESSION_UNAVAILABLE';
       operation.view.cleanupPending = cleanupPending;
       return;
     }

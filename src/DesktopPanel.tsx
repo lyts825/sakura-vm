@@ -510,9 +510,9 @@ export function DesktopPanel({ vm, token, start, busy, configure, request }: Pro
           </div>
         )}
       </div>
-      {(error || statusError) && (
+      {(error || statusError || (ready && desktop?.error)) && (
         <div className="machine-error" role="alert">
-          {error || statusError}
+          {error || statusError || desktop?.error}
         </div>
       )}
       {showRecording && <DesktopRecording vm={vm} connected={connected} screen={screen} />}

@@ -770,17 +770,42 @@ publish(Path('/etc/sakura-desktop-project-version'), b'1\n', 0o644)
 `;
 const projectAdminEnvironment = 'env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/ LANG=C LC_ALL=C';
 export const desktopProjectWaylandPrepare = projectAdminEnvironment + ' /usr/bin/python3 -I -S -c ' + quote(projectAdapter);
+const projectBusStart = (distro: string) => (distro === 'alpine'
+  ? 'rc-service dbus status >/dev/null 2>&1 || rc-service dbus start'
+  : 'systemctl start dbus') + `
+sakura_bus_wait=0
+until test -S /run/dbus/system_bus_socket; do
+  if [ "$sakura_bus_wait" -ge 50 ]; then echo 'System D-Bus socket did not become ready.' >&2; exit 1; fi
+  sleep 0.1
+  sakura_bus_wait=$((sakura_bus_wait + 1))
+done`;
+
+/** OpenRC 的 dbus 包不保证加入默认运行级，冷启动后只恢复本次所需的服务。 */
+export function desktopProjectRefresh(distro: string, wayland: boolean, startBus: boolean) {
+  if (!startBus) return wayland ? desktopProjectWaylandPrepare : null;
+  const script = 'set -eu\ncd /\n' + projectBusStart(distro) + (wayland ? '\n' + desktopProjectWaylandPrepare : '');
+  return projectAdminEnvironment + ' /bin/sh -c ' + quote(script);
+}
 
 /** 项目环境与项目路径不进入系统安装脚本。Keep the package manager independent of project hooks. */
 export function desktopProjectPrepare(distro: string, input: DesktopPreferences) {
   desktopPreferencesSchema.parse(input);
   const packages = distro === 'alpine' ? apkPrepare([...desktopAlpinePackages, 'tmux', 'iptables'], true)
     : aptPrepare([...desktopDebianPackages, 'tmux', 'iptables']);
-  const script = 'set -eu\ncd /\n' + packages + '\n' + desktopProjectWaylandPrepare + '\n' +
-    (distro === 'alpine' ? 'rc-service dbus start' : 'systemctl start dbus');
+  const script = 'set -eu\ncd /\n' + packages + '\n' + projectBusStart(distro) + '\n' + desktopProjectWaylandPrepare;
   return projectAdminEnvironment + ' /bin/sh -c ' + quote(script);
 }
 
-export const desktopProjectVersionProbe = projectAdminEnvironment + ' /bin/sh -c ' +
-  quote("grep -qx '1' /etc/sakura-desktop-project-version && test -x /usr/bin/tmux && command -v iptables >/dev/null && " +
-    "(command -v startplasma-x11 >/dev/null || (command -v startplasma-wayland >/dev/null && echo wayland-only))");
+export const desktopProjectVersionProbe = projectAdminEnvironment + ' /bin/sh -c ' + quote(`set -eu
+grep -qx '1' /etc/sakura-desktop-project-version
+test -x /usr/bin/tmux && test -x /usr/bin/python3 || exit 1
+test -x /usr/bin/Xvnc || test -x /usr/bin/Xtigervnc
+for tool in iptables xauth xdpyinfo xrandr dbus-run-session; do command -v "$tool" >/dev/null || exit 1; done
+if command -v startplasma-x11 >/dev/null; then
+  command -v startplasma-wayland >/dev/null || echo x11-only
+elif command -v startplasma-wayland >/dev/null; then
+  echo wayland-only
+else
+  exit 1
+fi
+test -S /run/dbus/system_bus_socket || echo dbus-stopped`);
