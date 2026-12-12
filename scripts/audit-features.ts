@@ -28,8 +28,8 @@ const acceptance = [
   {
     id: 'network-isolation',
     scope: '项目独立网络命名空间、持久 UID 出站限制、托管入口归属和清理、重启恢复，以及完整只读状态检查。客户机管理员、其他 UID 和特权代理不在项目账号限制范围内。',
-    verified: '[2.12.17](release-2.12.17.md) 的真实 Alpine 和 Ubuntu 24.04 客户机分别通过 5 项和 6 项检查，包括持久 UID、主目录、禁止执行挂载下的项目入口、取消清理、网络规则和冷启动。',
-    pending: 'Debian 新项目入口和冷启动。仍需在禁止执行挂载环境联测新项目 UID 桌面、单应用窗口、RFB 与剪贴板。',
+    verified: '[2.12.17](release-2.12.17.md) 的真实 Alpine 和 Ubuntu 24.04 客户机分别通过 5 项和 6 项检查，包括持久 UID、主目录、禁止执行挂载下的项目入口、取消清理、网络规则和冷启动。[2.12.18](release-2.12.18.md) 在 Debian 12 的 `/run` 禁止执行挂载下验证了项目桌面、X11 冷启动恢复、跨项目拒绝、独立窗口的 RFB 认证和清理。',
+    pending: 'Alpine 和 Ubuntu 的新项目 UID 桌面及单应用窗口仍需联测。Debian 的一次身份校验拒绝尚未查明原因。',
     guide: 'project-network-isolation.md',
   },
   {
@@ -41,8 +41,8 @@ const acceptance = [
   {
     id: 'clipboard-policy',
     scope: '网页和 noVNC、Windows x64/x86 Win32/OLE 及受控普通后代、显式启动的 Linux X11/Wayland 应用；支持方向、格式、大小、敏感文本和规则更新。既有未接入程序、受保护或打包应用与任意底层绕过不属于受管入口。',
-    verified: '[2.12.16](release-2.12.16.md) 的 Windows x64 和 x86 原生组件在私有窗口站各通过 60 项 Win32/OLE 检查。[2.12.17](release-2.12.17.md) 在独立 Xvfb 和 Weston 环境分别通过 15 项和 21 项检查，另用受控传输验证规则乱序、重试和并发保存。',
-    pending: 'Windows 商业应用及完整桌面集成。Linux 仍需从新项目 UID 的真实 Plasma 桌面启动应用，联测剪贴板规则更新、子进程、停止清理和 Wayland 项目目录映射。',
+    verified: '[2.12.16](release-2.12.16.md) 的 Windows x64 和 x86 原生组件在私有窗口站各通过 60 项 Win32/OLE 检查。[2.12.17](release-2.12.17.md) 在独立 Xvfb 和 Weston 环境分别通过 15 项和 21 项检查，另用受控传输验证规则乱序、重试和并发保存。[2.12.18](release-2.12.18.md) 从 Debian 12 项目桌面启动 X11 和 Wayland 应用，验证规则更新、停止清理、Wayland 目录映射和旧版资源升级。',
+    pending: 'Windows 商业应用及完整桌面集成。Linux 仍需在 Alpine 和 Ubuntu 实测新项目桌面下的应用、规则更新与退出清理。',
     guide: 'clipboard-policy.md',
   },
 ];

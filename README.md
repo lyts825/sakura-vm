@@ -2,7 +2,7 @@
 
 一个从基础终端开始、通过插件扩展的本地 Linux 工作空间。
 
-应用与内置包版本：**2.12.17**；宿主插件 API：**5**。
+应用与内置包版本为 **2.12.18**，宿主插件 API 为 **5**。
 
 Sakura 使用 [QEMU](https://www.qemu.org/) 运行 Linux 内核，由 [PosixLoom](https://github.com/lyts825/posixloom) 负责命令编排、会话与 Windows 进程树管理。它不依赖已有的 WSL 发行版，当前也不作为 WSL 的替代实现。
 
@@ -186,7 +186,7 @@ Windows 的 TCG 使用单线程和自动指令时钟，处理本机测试中出�
 
 ## Linux 图形桌面（实验性）
 
-KDE 桌面的「原生应用剪贴板」入口可按完整 ELF 路径与摘要启动 Linux X11 应用，执行复制、粘贴、格式与敏感文本规则，支持热更新、服务重载及子进程清理。客户机需要 cgroup v2；现有应用、原生 Wayland 和底层协议路径仍未覆盖。用法和验证见 [Linux X11 应用剪贴板策略](docs/x11-clipboard.md)。
+在 KDE 桌面的「原生应用剪贴板」中，按 ELF 文件路径和摘要登记应用，再从该入口启动。可分别限制复制、粘贴、文本格式、大小和敏感内容，运行中也能更新规则。客户机需要 cgroup v2。策略只约束受管应用，无法接管已在运行的其他程序。两种协议的适用范围见 [X11](docs/x11-clipboard.md) 和 [Wayland](docs/wayland-clipboard.md)。
 
 先在插件中心启用 `desktop` 插件或「图形桌面」整合包，并重启服务。
 
@@ -194,9 +194,11 @@ KDE 桌面的「原生应用剪贴板」入口可按完整 ELF 路径与摘要�
 
 安装完成后自动连接桌面，重启实例时桌面服务也会自动启动。浏览器关闭或切换标签后，客户机中的桌面会话继续运行，再次打开即可连接。短暂断线会自动重连，最多尝试 5 次；认证失败会停止重试并显示提示，也可手动点击「重新连接」。支持鼠标、键盘、自适应分辨率和全屏；浏览器保留的系统快捷键仍由浏览器处理。
 
-桌面以独立的普通用户 `sakura-desktop` 运行，文件保存在 `/home/sakura-desktop`；普通网页终端、tmux 与专属项目 SSH 使用各自持久项目 UID/GID 和独立 home，显式实例管理 SSH 仍使用 root。桌面使用 noVNC，经已有鉴权的 WebSocket 和 SSH 隧道连接客户机回环地址，无需添加 VNC 端口转发。图形组件保存在该实例的增量磁盘中，可随离线快照恢复；恢复安装前的快照后，需要重新安装。
+启用项目工作区后，桌面、网页终端、tmux 和专属项目 SSH 沿用所选项目的持久 UID/GID 与独立主目录。请先核对并[迁移项目目录](docs/project-directory-migration.md)。每个实例同时运行一个项目桌面，切换项目不会转移已有会话。实例管理 SSH 仍使用 root。桌面通过 noVNC、已鉴权的 WebSocket 和 SSH 隧道访问客户机回环地址，无需转发 VNC 端口。图形组件保存在实例的增量磁盘中。恢复安装前的快照后，需要重新安装。
 
-提供 Alpine / Debian / Ubuntu 的 KDE Plasma 软件渲染桌面；Alpine 在 TigerVNC 的 X11 画布中运行嵌套 KWin/Wayland，Debian / Ubuntu 使用发行版可用的 Plasma 会话入口。桌面支持文本剪贴板互通和可选中文输入法；「外观与布局」支持分辨率、缩放、主题、壁纸、强调色、面板位置、自动隐藏和动画偏好，配置写入实例并在重启后恢复。仍不包含 GPU/3D 加速、声音转发和 WSLg 的单应用窗口集成。TCG 下桌面响应较慢，建议使用可用的硬件加速。Alpine 客户机诊断命令：`rc-service sakura-desktop status`；Debian / Ubuntu 使用 `systemctl status sakura-desktop`，日志：`/var/log/sakura-desktop.log`。安装中断后如提示锁仍被占用，请等待原安装结束或重启实例后重试。
+Alpine 在 TigerVNC 的 X11 画布中运行嵌套 KWin/Wayland，Debian 和 Ubuntu 使用发行版提供的 Plasma 会话。桌面支持文本剪贴板互通、可选中文输入法和可保存的外观与布局偏好。当前使用软件渲染，暂不支持 GPU/3D 加速、声音转发或 WSLg 单应用集成。TCG 下响应较慢，建议启用可用的硬件加速。
+
+若安装中断后提示锁被占用，请等待原安装结束或重启实例。项目桌面提示清理未确认时，先保存工作，再点「重试停止桌面」。旧版 `sakura-desktop` 系统服务的状态只反映旧共享账号会话。
 
 已修复并发连接时短暂拒绝连接导致的直接失败，并加入桌面自动重连、显式网卡 MSI-X 配置。此前本机 WHPX 曾出现 SSH 与桌面同时长时间失联，此前验证未复现该现象，仍不能认定其根因已解决；详细验证与限制见 [图形桌面验证记录](docs/linux-desktop.md)。
 

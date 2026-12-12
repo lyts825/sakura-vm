@@ -24,7 +24,11 @@
 
 ## 生命周期与范围
 
-停止来源桌面先以完整原证明退休匹配的应用和代理域；失败保留原归属及准备租约供停止重试。2026-10-03 当前目录视图在自有 WSL/ext4 namespace 通过 8 个真实场景：0700/0600 读写、私人父目录路由、直接合成器拒绝、procfs 不支持映射的拒绝，以及取消/EOF/超时清理。两个正例另验证项目私有 0700 ELF：旧挂载 FD 执行实际返回 EACCES，当前固定引导程序重新打开映射 FD 后执行成功，实际应用读取 0600 文件并确认管理描述符关闭、NoNewPrivileges=1、有效 capabilities 为空；原 owner/mode/ACL 与 ELF 摘要不变。当前 20 资产构建为 `d3f26de18d95089f26883e2258d189743e1eaf0def5c4a9a853e7857613b87e5`，32 项相关回归零失败，原 58 项目录视图回归保留。这不替代新 UID 桌面的真实 Wayland 联测。此前真实 Qt/GTK 结果继续作为历史协议验证保留。
+停止桌面时，系统先核对原始运行记录，逐个停止匹配的应用和代理。若清理未确认，原记录和租约会保留供重试。升级后首次停止可单独补齐控制器。下一次识别应用时，系统会检查发布清单并按需补齐其他资源。旧资源、历史会话和已保存的规则不会被覆盖。
+
+[2.12.18](release-2.12.18.md) 在 Debian 12 的项目桌面验证了 Qt 和 GTK 之间的双向 Unicode 传输、禁止复制和粘贴、恢复规则及原项目目录映射。10 个新会话停止后，20 个应用和代理 cgroup 均已清理。升级前的 12 份会话记录和策略摘要保持不变。
+
+2026-10-03 的目录视图在自有 WSL/ext4 namespace 通过 8 个真实场景，涵盖0700/0600 读写、私人父目录路由、直接合成器拒绝、procfs 不支持映射的拒绝，以及取消/EOF/超时清理。两个正例另验证项目私有 0700 ELF。旧挂载 FD 执行实际返回 EACCES，当前固定引导程序重新打开映射 FD 后执行成功，实际应用读取 0600 文件并确认管理描述符关闭、NoNewPrivileges=1、有效 capabilities 为空；原 owner/mode/ACL 与 ELF 摘要不变。当时 20 项资源的构建摘要为 `d3f26de18d95089f26883e2258d189743e1eaf0def5c4a9a853e7857613b87e5`，32 项相关回归零失败，原 58 项目录视图回归保留。
 
 应用、私有 D-Bus 及普通子进程进入应用专属 cgroup；根用户代理进入另一个专属 cgroup。目录视图票据绑定原 Desktop run/boot、项目与应用 UID/GID、原目录 dev/inode/mode、挂载标志和 mount namespace dev/inode。接入、状态和停止同时核对实际 UID、创建时间、网络、cgroup 及原 namespace；替换或迁出的活进程会拒绝。准确原 cgroup 已空时仍可完成停止和记录清理，不因 namespace 已释放而失去清理入口。
 
@@ -32,6 +36,6 @@
 
 协议定义固定来自 Wayland 1.24.0 与 wayland-protocols 1.45。17 个官方 XML 保留原字节和许可证，连同两个 Python 源文件及来源清单组成 20 个打包资产，构建、上传和启动均核对摘要。未知接口、`ext/wlr data-control` 及 KDE 特权剪贴板管理接口隐藏，直接绑定同样拒绝；新工具包依赖的图形扩展可能需要显式适配。
 
-这仍不是系统级 DLP，不接管已运行的普通程序、其他用户或客户机管理员，也不限制其他文件、网络或人工输入方式。项目目录共享不等于文件内容隔离。总目录状态继续保持部分实现。真实 Qt/GTK、规则更新及原生桌面入口的最终验证范围见本轮实现记录，不能用协议单元测试替代真实桌面验证。
+策略仅覆盖受管入口。其他程序和客户机管理员仍可通过文件、网络或手工输入交换数据。项目目录中的内容可供获准的应用读写。其他发行版和更多工具包版本仍需验证。
 
 依据：[Wayland 消息、对象与 FD 队列](https://wayland.freedesktop.org/docs/book/Protocol.html)，[固定来源清单](../native/wayland-clipboard/sources.json)，[Linux idmapped mount](https://docs.kernel.org/filesystems/idmappings.html)，[Linux cgroup v2](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html)。

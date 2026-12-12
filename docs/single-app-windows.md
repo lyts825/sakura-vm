@@ -20,4 +20,6 @@
 
 接口：`GET /api/vms/:vmId/single-app` 查看会话；`POST` 使用 `{ "action": "start", "program": "xterm", "args": [], "resolution": "1024x768", "clipboard": { "copy": false, "paste": true } }` 启动，或 `{ "action": "stop", "id": "..." }` 停止。省略 `clipboard` 时双向均允许。图形 WebSocket 为 `/ws/:vmId/desktop?app=:sessionId&token=:ownerToken`，仅实例拥有者可连接。
 
-当前专项覆盖原生票据与权限模型、主机启动/取消/应答失联/重载/关闭生命周期，以及新自有 Linux namespace 中真实的 0700 目录、0600 文件和映射 ELF、永久 UID/capability 清除、管理 FD 关闭与管道 EOF/超长/超时行为。`scripts/smoke-single-app-native-linux.py` 只验证这些启动原语，不验证 Xvnc、RFB、普通 SSH 或发行版安装。`npm run test:single-app-windows` 使用新的严格桌面 smoke，默认仅描述方案；显式添加 `-- --run-cow x11` 或 `-- --run-cow wayland` 才在新自有 Debian KDE COW 上验证当前生产路径的公共 API、RFB 认证与字节流、自然退出和精确 detached stop。仅 describe 成功不算 GUI 通过。旧 `scripts/smoke-single-app-windows.ts` 作为历史保留，不能作为新路径的当前证明，也不能替代其他发行版的新验证。
+[2.12.18](release-2.12.18.md) 在 Debian 12 项目桌面上启动了独立的 xterm 窗口。错误的 RFB 口令被拒绝，正确口令可读取 1024×768 画面。应用可用相对路径和绝对路径读写映射目录，原目录与文件保留 `0700` 和 `0600` 权限。停止后，脱离原会话的子进程也已退出。
+
+专项检查还覆盖原生票据与权限模型、主机启动/取消/应答失联/重载/关闭生命周期，以及新自有 Linux namespace 中真实的 0700 目录、0600 文件和映射 ELF、永久 UID/capability 清除、管理 FD 关闭与管道 EOF/超长/超时行为。`scripts/smoke-single-app-native-linux.py` 只验证这些启动原语，不验证 Xvnc、RFB、普通 SSH 或发行版安装。`npm run test:single-app-windows` 使用新的严格桌面 smoke，默认仅描述方案；显式添加 `-- --run-cow x11` 或 `-- --run-cow wayland` 才在新自有 Debian KDE COW 上验证当前生产路径的公共 API、RFB 认证与字节流、自然退出和精确 detached stop。仅 describe 成功不算 GUI 通过。旧 `scripts/smoke-single-app-windows.ts` 作为历史保留，不能作为新路径的当前证明，也不能替代其他发行版的新验证。
