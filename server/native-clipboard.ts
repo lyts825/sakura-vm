@@ -1267,25 +1267,22 @@ export class NativeClipboard {
         if (digest !== (source ? owned!.sha256 : desired.sha256))
           throw new AppError('应用文件已变化，请重新选择应用并保存规则');
         if (libraryError) throw new AppError(libraryError);
-        if (
-          !observed.present ||
-          !observed.ready ||
-          !observed.active ||
-          observed.flags !== flags(desired.rule) ||
-          observed.maximum !== desired.rule.maxTextBytes
-        ) {
-          if ((this.failed.get(key(item)) || 0) > Date.now())
-            throw new AppError('等待重试原生附加；可刷新立即重试');
-          if (!this.state.managed.some((entry) => key(entry) === key(item))) {
-            if (this.state.managed.length >= 256) throw new AppError('受管进程已达到 256 个上限');
-            // Persist ownership before attaching, including failed/pending calls.
-            await mutate(() =>
-              this.saveManaged((items) =>
-                current() ? [...items, { ...item, sha256: desired.sha256 }] : items,
-              ),
-            );
-            if (!current()) continue;
-          }
+        const needsApply = !observed.present ||
+          !observed.ready || !observed.active ||
+          observed.flags !== flags(desired.rule) || observed.maximum !== desired.rule.maxTextBytes;
+        if (needsApply && (this.failed.get(id) || 0) > Date.now())
+          throw new AppError('等待重试原生附加；可刷新立即重试');
+        // 重启后也可能读到已生效的同一策略。先恢复持久登记，后续停用才能找到它。
+        // A matching live policy still needs a durable owner before it can be reported as enforced.
+        if (!owned && (needsApply || (observed.present && observed.compatible))) {
+          await mutate(() => this.saveManaged((items) => {
+            if (!current() || items.some(entry => key(entry) === id)) return items;
+            if (items.length >= 256) throw new AppError('受管进程已达到 256 个上限');
+            return [...items, { ...item, sha256: desired.sha256 }];
+          }));
+          if (!current()) continue;
+        }
+        if (needsApply) {
           observed = await mutate(() => this.apply(item, desired.rule, true));
           if (!current()) continue;
         }

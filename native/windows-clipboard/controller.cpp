@@ -211,7 +211,14 @@ static void state(const wchar_t* owner,DWORD pid,uint64_t created,bool newline=t
   const bool reserved=descendantCreationPending(owner,pid,created);
   const auto name=mapping(owner,pid,created);
   Handle object(OpenFileMappingW(FILE_MAP_READ,FALSE,name.c_str()));
-  if (!object.value) { std::cout<<"{\"present\":false,\"reserved\":"<<(reserved?"true":"false")<<'}'<<(newline?"\n":""); return; }
+  if (!object.value) {
+    // Only an absent mapping confirms that there is no policy to disable.
+    const DWORD error=GetLastError();
+    if (error!=ERROR_FILE_NOT_FOUND)
+      throw std::runtime_error("policy status unavailable (Win32 "+std::to_string(error)+")");
+    std::cout<<"{\"present\":false,\"reserved\":"<<(reserved?"true":"false")<<'}'<<(newline?"\n":"");
+    return;
+  }
   const auto data=static_cast<const SakuraClipboardPolicy*>(MapViewOfFile(object.value,FILE_MAP_READ,0,0,sizeof(SakuraClipboardPolicy)));
   if (!data) throw std::runtime_error("policy section unavailable");
   SakuraClipboardPolicy value{};
