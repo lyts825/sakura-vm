@@ -73,7 +73,11 @@ const cloneProject = (project: Project) => {
   Object.defineProperty(value, '_workspace', { value: project._workspace, enumerable: false });
   return value;
 };
-export type DesktopStartPins = { projectId: string; live: NonNullable<ReturnType<Machines['live']['get']>> };
+export type DesktopStartPins = {
+  projectId: string;
+  live: NonNullable<ReturnType<Machines['live']['get']>>;
+  restoreBinding?: ProjectDesktopBinding;
+};
 type Control = typeof desktopProjectControl;
 type PendingStart = { runId: string | null; retained: boolean;
 /**
@@ -143,22 +147,15 @@ export class ProjectDesktops {
     if (!pendingStarts.has(machines)) pendingStarts.set(machines, new Map());
     this.pending = pendingStarts.get(machines)!;
   }
-  /**
-   * 入口 / Entry: ProjectDesktops.releasePending.
-   * 功能：在管理项目桌面的启动、恢复与停止中，结束、撤销或清理本次拥有的领域资源；本入口产生 `void` 供上层消费（`ProjectDesktops`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `ProjectDesktops`; this entry produces `void` for its caller. Module context: Owns project desktop startup, recovery and stopping, retaining legacy or unconfirmed cleanup tickets for inspection.
-   * 处理：通过 `this.pending.get`, `pending.release`, `this.pending.delete` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.pending.get`, `pending.release`, `this.pending.delete`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `!pending || pending.runId !== runId || pending.adminCleanup`; `this.pending.get(id) === pending`.
-   * 输入 / Inputs: id: string; runId: string | null
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: `pending.release`; `this.pending.delete`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
-  private async releasePending(id: string, runId: string | null) {
-    const pending = this.pending.get(id);
-    if (!pending || pending.runId !== runId || pending.adminCleanup) return;
-    await pending.release();
+  /** 只释放仍由当前启动持有的准备租约。未收到释放确认时保留原对象供停止重试。 */
+  private async releasePending(id: string, pending: PendingStart | undefined, runId: string | null) {
+    if (!pending || this.pending.get(id) !== pending || pending.runId !== runId || pending.adminCleanup) return;
+    try {
+      await pending.release();
+    } catch {
+      pending.retained = true;
+      throw new AppError('Desktop 准备租约释放未确认，请重试停止', 503, 'DESKTOP_CLEANUP_FAILED');
+    }
     if (this.pending.get(id) === pending) this.pending.delete(id);
   }
   /**
@@ -321,8 +318,10 @@ export class ProjectDesktops {
    * 拒绝 / Refusals: 条件 / conditions `!live || binding.state !== 'running' || !binding.execution.run || !binding.execution.endpoint`; `status.status !== 'running' || !same(status.record, binding.execution.record)`; `!await this.scopes.readonlyActive(id, binding.projectId, binding.execution.record.runId, signal)`; 异常 / errors `changed()`.
    */
   async verified(id: string, binding: ProjectDesktopBinding, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const live = this.machines.live.get(id);
     if (!live || binding.state !== 'running' || !binding.execution.run || !binding.execution.endpoint) throw changed();
+    const startedAt = live.startedAt;
     this.assertLive(id, live);
     const status = await this.process(id, binding).status(signal, binding.execution.sha256);
     if (status.status !== 'running' || !same(status.record, binding.execution.record)) throw changed();
@@ -330,8 +329,10 @@ export class ProjectDesktops {
     const run = await this.identities.runReadonly(id, binding.execution.identity, binding.execution.record.runId, signal);
     if (!same(run, binding.execution.run)) throw changed();
     await this.control(id, 'probe', binding, signal);
+    signal?.throwIfAborted();
+    if (!same(await this.bindings.read(id), binding) || live.startedAt !== startedAt) throw changed();
     this.assertLive(id, live);
-    if (!same(await this.bindings.read(id), binding)) throw changed();
+    signal?.throwIfAborted();
     return binding;
   }
   /**
@@ -351,6 +352,13 @@ export class ProjectDesktops {
     const binding = await this.bindings.read(id);
     if (binding?.version === 1) return { status: 'error', log: '', error: legacy().message, preferences: defaultDesktopPreferences,
       projectId: binding.projectId, directory: binding.directory, networkIsolation: binding.networkIsolation };
+    const pending = this.pending.get(id);
+    if (pending?.retained) {
+      const original = pending.binding || binding;
+      return { status: 'error', log: '', cleanupPending: true, error: 'Desktop 原操作清理未确认，请重试停止',
+        preferences: original?.preferences || defaultDesktopPreferences,
+        ...(original ? { projectId: original.projectId, directory: original.directory, networkIsolation: original.networkIsolation } : {}) };
+    }
     if (!binding) {
       // Observe the previous instance service only to reject an unknown owner.
       const observed = await this.machines.exec(id, desktopCommands(this.machines.get(id).distro).probe, 10000);
@@ -368,25 +376,24 @@ export class ProjectDesktops {
         error: 'Desktop 原完整票据尚未完成清理，请重试停止；没有接管其他会话' } : {}) };
   }
   /**
-   * 入口 / Entry: ProjectDesktops.stop.
-   * 功能：在管理项目桌面的启动、恢复与停止中，结束、撤销或清理本次拥有的领域资源；本入口产生 `void` 供上层消费（`ProjectDesktops`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `ProjectDesktops`; this entry produces `void` for its caller. Module context: Owns project desktop startup, recovery and stopping, retaining legacy or unconfirmed cleanup tickets for inspection.
-   * 处理：通过 `this.machines.live.get`, `this.machines.state`, `changed`, `this.pending.get` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.machines.live.get`, `this.machines.state`, `changed`, `this.pending.get`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `pending?.adminCleanup`; `!binding && pending?.retained && pending.binding`; `pending?.retained`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: `this.bindings.save`; `this.machines.exec`; `observed.stdout.trim`; `this.releasePending`; `this.save`; 更新 / updates `binding`, `current`.
-   * 拒绝 / Refusals: 条件 / conditions `!live || this.machines.state(id) !== 'running'`; `!binding`; `observed.code !== 0 || ['ready', 'starting'].includes(observed.stdout.trim())`; 异常 / errors `changed()`; `legacy()`.
-   * 失败处理：catch 分支执行 `if (error instanceof AppError && error.status === 503) throw error;`; `throw new AppError('Desktop 原完整域清理未确认；已保留原票据：' + (error as Error).message, 503, 'DESKTOP_CLEANUP_FAILED');`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `if (error instanceof AppError && error.status === 503) throw error;`; `throw new AppError('Desktop 原完整域清理未确认；已保留原票据：' + (error as Error).message, 503, 'DESKTOP_CLEANUP_FAILED');`; these statements determine whether a failure is absorbed or rejected again.
+   * 停止原项目的完整桌面会话，确认运行域和守护规则清理后返回停止记录。
+   * 自动恢复与回滚必须带上原绑定。所属实例或绑定已变化时不得接管后续会话。
    */
-  async stop(id: string) {
+  async stop(id: string, expected?: { binding: ProjectDesktopBinding; current: () => boolean }) {
     const live = this.machines.live.get(id);
     if (!live || this.machines.state(id) !== 'running') throw changed();
+    const startedAt = live.startedAt;
+    const checkBoot = () => {
+      this.assertLive(id, live);
+      if (live.startedAt !== startedAt) throw changed();
+    };
     const pending = this.pending.get(id);
+    if (expected && (!expected.current() || (pending && pending.runId !== expected.binding.execution.record.runId))) return;
     if (pending?.adminCleanup) await pending.adminCleanup();
     let binding = await this.bindings.read(id);
+    checkBoot();
+    // A delayed boot probe or rollback may only retire the exact binding it inspected, under the VM lock.
+    if (expected && (!expected.current() || !same(binding, expected.binding))) return;
     if (!binding && pending?.retained && pending.binding) {
       await this.bindings.save(id, pending.binding, null);
       binding = pending.binding;
@@ -394,7 +401,7 @@ export class ProjectDesktops {
     if (!binding) {
       const observed = await this.machines.exec(id, desktopCommands(this.machines.get(id).distro).probe, 10000);
       if (observed.code !== 0 || ['ready', 'starting'].includes(observed.stdout.trim())) throw legacy();
-      if (pending?.retained) await this.releasePending(id, null);
+      if (pending?.retained) await this.releasePending(id, pending, null);
       return;
     }
     if (binding.version === 1) throw legacy();
@@ -404,71 +411,60 @@ export class ProjectDesktops {
     try {
       // Exact original scope cleanup remains available after config corruption,
       // lost native ACKs, a pane exit, reload, or a true kernel reboot.
+      checkBoot();
       const process = this.process(id, current);
       await this.options.beforeRetire?.(id, this.proof(current));
+      checkBoot();
       if (!await process.metadata() && current.execution.record.phase === 'intent')
         await process.persistIntent(current.execution.record);
+      checkBoot();
       await process.stop(current.execution.record);
-      this.assertLive(id, live);
+      checkBoot();
       await this.control(id, 'unguard', current);
       const record = await this.process(id, current).metadata();
+      checkBoot();
       if (!record || record.phase !== 'stopped' || record.runId !== current.execution.record.runId) throw changed();
-      await this.save(id, current, { ...current, state: 'stopped', enabled: false,
+      const stopped = await this.save(id, current, { ...current, state: 'stopped', enabled: false,
         execution: { ...current.execution, record } }, live);
-      await this.releasePending(id, current.execution.record.runId);
+      await this.releasePending(id, pending, current.execution.record.runId);
       // Package cleanup may fail after the prior GUI was retired but before
       // a new intent exists. Only an explicitly retained retry may release
       // that null-run reservation after rechecking the original full proof.
-      if (pending?.retained && pending.runId === null) await this.releasePending(id, null);
+      if (pending?.retained && pending.runId === null) await this.releasePending(id, pending, null);
+      return stopped;
     } catch (error) {
       if (error instanceof AppError && error.status === 503) throw error;
       throw new AppError('Desktop 原完整域清理未确认；已保留原票据：' + (error as Error).message, 503, 'DESKTOP_CLEANUP_FAILED');
     }
   }
-  /**
-   * 入口 / Entry: ProjectDesktops.restore.
-   * 功能：在管理项目桌面的启动、恢复与停止中，执行此领域的具体处理步骤并返回其结果；本入口产生 `null` / `this.workspaces.projects.with(id, binding.projectId, async () => { const captured = await this.workspaces.config(id); this.as…` 供上层消费（`ProjectDesktops`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `ProjectDesktops`; this entry produces `null` / `this.workspaces.projects.with(id, binding.projectId, async () => { const captured = await this.workspaces.config(id); this.as…` for its caller. Module context: Owns project desktop startup, recovery and stopping, retaining legacy or unconfirmed cleanup tickets for inspection.
-   * 处理：通过 `this.bindings.read`, `legacy`, `this.machines.live.get`, `changed` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.bindings.read`, `legacy`, `this.machines.live.get`, `changed`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `!binding?.enabled`; `binding.state === 'running'`; `binding.state !== 'stopped'`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `null`; `this.workspaces.projects.with(id, binding.projectId, async () => { const captured = await this.workspaces.config(id); this.as…`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 拒绝 / Refusals: 条件 / conditions `binding.version === 1`; `!live`; 异常 / errors `legacy()`; `changed()`.
-   * 失败处理：catch 分支执行 `this.assertLive(id, live);`; `await this.machines.locked(id, () => this.stop(id));`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `this.assertLive(id, live);`; `await this.machines.locked(id, () => this.stop(id));`; these statements determine whether a failure is absorbed or rejected again.
-   */
-  async restore(id: string) {
-    const binding = await this.bindings.read(id);
-    if (!binding?.enabled) return null;
-    if (binding.version === 1) throw legacy();
+  /** 仅恢复同一次启动中仍与探测结果一致的项目桌面。 */
+  async restore(id: string, signal?: AbortSignal) {
     const live = this.machines.live.get(id);
-    if (!live) throw changed();
+    if (!live) return null;
+    const startedAt = live.startedAt;
+    const current = () => !signal?.aborted && this.machines.live.get(id) === live &&
+      live.startedAt === startedAt && live.status === 'running' && !this.machines.closing && !this.machines.incidentLocked?.(id);
+    if (!current() || this.pending.has(id)) return null;
+    const binding = await this.bindings.read(id);
+    if (!current() || !binding?.enabled) return null;
+    if (binding.version === 1) throw legacy();
     if (binding.state === 'running') {
-      try { await this.verified(id, binding); return null; }
-      catch {
-        this.assertLive(id, live);
-        // Restart is authorized by the existing enabled preference only after
-        // the exact old domain and native ticket have been retired.
-        await this.machines.locked(id, () => this.stop(id));
+      try {
+        await this.verified(id, binding, signal);
+        return null;
+      } catch {
+        if (!current()) return null;
       }
-    } else if (binding.state !== 'stopped') await this.machines.locked(id, () => this.stop(id));
-    /**
-     * 入口 / Entry: ProjectDesktops.restore.callback@224.
-     * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（this.workspaces.projects.with）。
-     * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (this.workspaces.projects.with).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `null`; `{ projectId: binding.projectId, preferences: binding.preferences }`.
-     * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
+    }
+    const stopped = binding.state === 'stopped' ? binding :
+      await this.machines.locked(id, () => this.stop(id, { binding, current }));
+    if (!current() || !stopped) return null;
     return this.workspaces.projects.with(id, binding.projectId, async () => {
       const captured = await this.workspaces.config(id);
-      this.assertLive(id, live);
-      if (projectVersion(captured) !== binding.configVersion || captured.directory !== binding.directory ||
+      if (!current() || projectVersion(captured) !== binding.configVersion || captured.directory !== binding.directory ||
           (captured.networkIsolation || 'host') !== binding.networkIsolation) return null;
-      return { projectId: binding.projectId, preferences: binding.preferences };
+      if (!same(await this.bindings.read(id), stopped) || !current()) return null;
+      return { projectId: binding.projectId, preferences: binding.preferences, binding: stopped };
     });
   }
   /**
@@ -485,6 +481,7 @@ export class ProjectDesktops {
   async start(id: string, action: 'install' | 'start' | 'configure' | 'ime', input: Partial<DesktopPreferences> | undefined,
     pins: DesktopStartPins, signal: AbortSignal, log: (line: string) => void,
     captured: (binding: ProjectDesktopBinding, values: string[]) => void) {
+    const startedAt = pins.live.startedAt;
     const capturedInput = input === undefined ? undefined : structuredClone(input);
     /**
      * 入口 / Entry: ProjectDesktops.start.callback@236.
@@ -502,7 +499,9 @@ export class ProjectDesktops {
     return this.workspaces.projects.inScope(id, pins.projectId, async () => {
       signal.throwIfAborted(); this.assertLive(id, pins.live);
       const original = cloneProject(await this.workspaces.config(id)), version = projectVersion(original);
-      if ((original._workspace || 'default') !== pins.projectId) throw changed();
+      signal.throwIfAborted(); this.assertLive(id, pins.live);
+      if ((original._workspace || 'default') !== pins.projectId ||
+          (pins.restoreBinding && version !== pins.restoreBinding.configVersion)) throw changed();
       /**
        * 入口 / Entry: ProjectDesktops.start.assertCurrent.
        * 功能：在管理项目桌面的启动、恢复与停止中，核对调用资格、输入或资源归属；完成下述调用及状态处理（`ProjectDesktops`）。
@@ -518,7 +517,7 @@ export class ProjectDesktops {
         signal.throwIfAborted(); this.assertLive(id, pins.live);
         const current = await this.workspaces.config(id);
         if ((current._workspace || 'default') !== pins.projectId || projectVersion(current) !== version) throw changed();
-        this.assertLive(id, pins.live);
+        signal.throwIfAborted(); this.assertLive(id, pins.live);
       };
       const terminals = projectTerminalsFor(this.machines, this.workspaces);
       let prepared: Awaited<ReturnType<ProjectTerminals['prepare']>> | undefined;
@@ -564,6 +563,8 @@ export class ProjectDesktops {
         return await this.machines.locked(id, async () => {
           await assertCurrent();
           let prior = await this.bindings.read(id);
+          signal.throwIfAborted(); this.assertLive(id, pins.live);
+          if (pins.restoreBinding && !same(prior, pins.restoreBinding)) throw changed();
           if (prior?.version === 1) throw legacy();
           if (!prior) {
             const old = await this.machines.exec(id, desktopCommands(this.machines.get(id).distro).probe, 10000, executionSignal);
@@ -632,6 +633,8 @@ export class ProjectDesktops {
                 try {
                   const probe = await this.control(id, 'probe', binding, executionSignal);
                   if (!('endpoint' in probe)) throw changed();
+                  executionSignal.throwIfAborted();
+                  if (this.pending.get(id) !== pending || pins.live.startedAt !== startedAt) throw changed();
                   binding = await this.save(id, binding, { ...binding, state: 'running', enabled: true,
                     execution: { ...binding.execution, endpoint: probe.endpoint } }, pins.live);
                   ready = true; break;
@@ -648,8 +651,14 @@ export class ProjectDesktops {
             output.write('KDE Desktop 已在原项目 UID 和完整会话域中就绪。\n');
             return { code: 0, stdout: '', stderr: '' };
           } catch (error) {
-            try { await this.stop(id); }
-            catch (cleanup) {
+            // Cancellation still needs cleanup, but only the original owner may use the original guest.
+            if (this.pending.get(id) !== pending)
+              throw new AppError('本次桌面启动已由后续操作结束', 409, 'DESKTOP_START_SUPERSEDED');
+            const current = () => this.pending.get(id) === pending && this.machines.live.get(id) === pins.live &&
+              pins.live.status === 'running' && pins.live.startedAt === startedAt;
+            try {
+              if (!current() || !await this.stop(id, { binding, current })) throw changed();
+            } catch (cleanup) {
               if (cleanup instanceof AppError && cleanup.status === 503) throw cleanup;
               throw new AppError('Desktop 启动回滚未确认，原完整票据保留', 503, 'DESKTOP_CLEANUP_FAILED');
             }
@@ -665,31 +674,23 @@ export class ProjectDesktops {
         if (pending?.retained) {
           // Keep both the original reservation and its configuration guard.
           // close() would wait for this task lease, so it also waits for retry.
-        } else if (pending) await this.releasePending(id, pending.runId);
+        } else if (pending) await this.releasePending(id, pending, pending.runId);
         else { try { await prepared?.release(); } finally { await terminals.close(); } }
       }
     });
   }
-  /**
-   * 入口 / Entry: ProjectDesktops.command.
-   * 功能：在管理项目桌面的启动、恢复与停止中，执行此领域的具体处理步骤并返回其结果；本入口产生 `desktopProjectCommand('stream', this.proof(binding))` 供上层消费（`ProjectDesktops`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `ProjectDesktops`; this entry produces `desktopProjectCommand('stream', this.proof(binding))` for its caller. Module context: Owns project desktop startup, recovery and stopping, retaining legacy or unconfirmed cleanup tickets for inspection.
-   * 处理：通过 `this.bindings.read`, `legacy`, `this.workspaces.projects.current`, `changed` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.bindings.read`, `legacy`, `this.workspaces.projects.current`, `changed`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; requestedProject: string | null optional; readOnly: default=false
-   * 输出 / Returns: `desktopProjectCommand('stream', this.proof(binding))`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 拒绝 / Refusals: 条件 / conditions `!binding || binding.version !== 2`; `selected !== binding.projectId`; 异常 / errors `legacy()`; `changed()`.
-   */
-  async command(id: string, requestedProject?: string | null, readOnly = false) {
+  /** 只在项目配置和桌面运行身份都通过检查后生成 RFB 命令，浏览器断开会取消检查。 */
+  async command(id: string, requestedProject?: string | null, readOnly = false, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const binding = await this.bindings.read(id);
     if (!binding || binding.version !== 2) throw legacy();
     const selected = readOnly && !requestedProject ? binding.projectId : requestedProject || this.workspaces.projects.current(id);
     if (selected !== binding.projectId) throw changed();
     await this.workspaces.projects.with(id, selected, async () => {
       if (projectVersion(await this.workspaces.config(id)) !== binding.configVersion) throw changed();
-      await this.verified(id, binding);
+      await this.verified(id, binding, signal);
     });
+    signal?.throwIfAborted();
     return desktopProjectCommand('stream', this.proof(binding));
   }
   /**

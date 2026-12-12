@@ -20,22 +20,47 @@ import { guestTask } from './guest-task.ts';
 import { ReadOnlyRfb } from './readonly-rfb.ts';
 import { closeSocket, SOCKET_CLIENT_BYTES, SOCKET_SERVER_BYTES } from '../shared/contracts/websocket.ts';
 import { SingleAppWindows } from './single-app-windows.ts';
-import { projectPrivateValues } from './workspaces.ts';
-import { DesktopBindings, desktopServiceStop, type DesktopBinding } from './desktop-binding.ts';
+import { desktopServiceStop } from './desktop-binding.ts';
 import { redactValues } from './secrets.ts';
 import { uidCleanupScript } from './single-app-sandbox.ts';
 import { X11Clipboard } from './x11-clipboard.ts';
 import { WaylandClipboard } from './wayland-clipboard.ts';
 import { ProjectDesktops, type DesktopStartPins } from './desktop-project.ts';
 
-type Operation = {
-  startedAt: string;
-  live?: DesktopStartPins['live'];
-  abort: AbortController;
+type DesktopBoot = { live: DesktopStartPins['live']; startedAt: string };
+type DesktopRequest = DesktopBoot & { abort: AbortController; stopping?: boolean };
+type Operation = DesktopRequest & {
   view: DesktopView;
   privateValues?: string[];
   done?: Promise<void>;
 };
+
+type DesktopClient = Awaited<ReturnType<Machines['connect']>>;
+
+function openDesktopChannel(ssh: DesktopClient, command: string, signal: AbortSignal) {
+  return new Promise<ClientChannel>((resolve, reject) => {
+    signal.throwIfAborted();
+    let settled = false;
+    const finish = (error?: unknown, stream?: ClientChannel) => {
+      if (settled) {
+        stream?.destroy();
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      if (error || !stream) {
+        stream?.destroy();
+        reject(error || new Error('桌面通道不可用'));
+      } else resolve(stream);
+    };
+    const cancel = () => finish(signal.reason);
+    const timer = setTimeout(() => finish(new Error('桌面连接超时')), 10000);
+    signal.addEventListener('abort', cancel, { once: true });
+    try { ssh.exec(command, finish); }
+    catch (error) { finish(error); }
+  });
+}
 
 export class Desktops {
   readonly apps: SingleAppWindows;
@@ -44,7 +69,6 @@ export class Desktops {
   private operations = new Map<string, Operation>();
   private pending = new Set<Promise<void>>();
   private closed = false;
-  private bindings: DesktopBindings;
   private projectDesktop?: ProjectDesktops;
   /**
    * 签名 / Signature: Desktops.unguard.
@@ -56,16 +80,8 @@ export class Desktops {
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
   private unguard?: () => void;
-  private watchers = new Map<string, { startedAt: string; listeners: Set<
-  /**
-   * 中文功能：为 Desktops.watchers.listeners 登记事件、状态变化或阶段结束通知，接收本声明规定的事件数据。
-   * English: Registers event/state-change/phase-completion notification for Desktops.watchers.listeners using its declared event data.
-   * 所属 / Owner: Desktops.watchers.listeners.
-   * 输入 / Inputs: 无显式参数 / no explicit parameters.
-   * 结果 / Result: `void`.
-   */
-  () => void> }>();
-  private recovery = new Map<string, string>();
+  private watchers = new Map<string, DesktopBoot & { listeners: Set<() => void> }>();
+  private requests = new Map<string, DesktopRequest>();
   private installed = new Set<string>();
   private initialized = false;
   /**
@@ -80,7 +96,6 @@ export class Desktops {
   constructor(private machines: Machines, private workspaces?: WorkspacesV1,
     options?: ConstructorParameters<typeof ProjectDesktops>[2] & { deferInitialization?: boolean }) {
     this.apps = new SingleAppWindows(machines, workspaces, { deferInitialization: true });
-    this.bindings = new DesktopBindings(machines);
     this.projectDesktop = workspaces ? new ProjectDesktops(machines, workspaces, { ...options,
       /**
        * 入口 / Entry: Desktops.constructor.beforeRetire.
@@ -149,52 +164,60 @@ export class Desktops {
     }
     if (this.workspaces) queueMicrotask(() => { if (!this.closed) this.onChange(); });
   }
-  /**
-   * 入口 / Entry: Desktops.invalidate.
-   * 功能：在管理桌面服务及 RFB 通道中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`Desktops`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `Desktops`; the calls and state transitions below complete the operation. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-   * 处理：通过 `this.watchers.get`, `this.watchers.delete`, `listener` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.watchers.get`, `this.watchers.delete`, `listener`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: `this.watchers.delete`; `listener`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+  /** 撤销应急锁定前发起的操作和桌面连接。 */
   private invalidate = (id: string) => {
+    this.requests.get(id)?.abort.abort();
+    this.disconnect(id);
+  };
+
+  private disconnect(id: string) {
     const watchers = this.watchers.get(id);
     this.watchers.delete(id);
     for (const listener of watchers?.listeners || []) listener();
-  };
-  /**
-   * 入口 / Entry: Desktops.onChange.
-   * 功能：在管理桌面服务及 RFB 通道中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`Desktops`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `Desktops`; the calls and state transitions below complete the operation. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-   * 处理：通过 `this.machines.live.get`, `operation.abort.abort`, `this.operations.delete`, `this.invalidate` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.machines.live.get`, `operation.abort.abort`, `this.operations.delete`, `this.invalidate`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `live?.status !== 'running' || live.startedAt !== operation.startedAt`; `live?.status !== 'running' || live.startedAt !== watchers.startedAt`; `live.status !== 'running' || this.recovery.get(id) === live.startedAt`.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: `operation.abort.abort`; `this.operations.delete`; `this.recovery.set`; `this.pending.add`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+  }
+
+  private sameBoot(id: string, boot: DesktopBoot) {
+    const live = this.machines.live.get(id);
+    return live === boot.live && live.startedAt === boot.startedAt && live.status === 'running';
+  }
+
+  // A manual request supersedes any queued boot probe, including one still waiting for the VM lock.
+  private claim(id: string, live: DesktopBoot['live'], stopping = false): DesktopRequest {
+    const previous = this.requests.get(id);
+    if (previous?.stopping && this.sameBoot(id, previous))
+      throw new AppError('正在停止桌面，请等待原操作完成', 409);
+    const request = { live, startedAt: live.startedAt, abort: new AbortController(), stopping };
+    this.requests.set(id, request);
+    previous?.abort.abort();
+    return request;
+  }
+
+  private current(id: string, request: DesktopRequest) {
+    return !request.abort.signal.aborted && !this.closed && !this.machines.closing &&
+      this.requests.get(id) === request && this.sameBoot(id, request);
+  }
+
   private onChange = () => {
+    for (const [id, request] of this.requests) {
+      if (!this.sameBoot(id, request)) request.abort.abort();
+      if (!this.machines.live.has(id)) this.requests.delete(id);
+    }
     for (const [id, operation] of this.operations) {
-      const live = this.machines.live.get(id);
-      if (live?.status !== 'running' || live.startedAt !== operation.startedAt) {
+      if (!this.sameBoot(id, operation)) {
         operation.abort.abort();
         this.operations.delete(id);
       }
     }
-    for (const [id, watchers] of this.watchers) {
-      const live = this.machines.live.get(id);
-      if (live?.status !== 'running' || live.startedAt !== watchers.startedAt) this.invalidate(id);
-    }
+    for (const [id, watchers] of this.watchers)
+      if (!this.sameBoot(id, watchers)) this.disconnect(id);
+    if (this.closed || this.machines.closing) return;
     for (const [id, live] of this.machines.live) {
-      if (live.status !== 'running' || this.recovery.get(id) === live.startedAt) continue;
-      this.recovery.set(id, live.startedAt);
-      const recovered = this.restore(id).catch((error: Error) => {
-        if (!this.closed && this.machines.live.get(id) === live && !this.operations.has(id))
-          this.operations.set(id, { startedAt: live.startedAt, abort: new AbortController(),
+      const previous = this.requests.get(id);
+      if (live.status !== 'running' || (previous && this.sameBoot(id, previous)) || this.machines.incidentLocked?.(id)) continue;
+      const request = this.claim(id, live);
+      const recovered = this.restore(id, request).catch((error: Error) => {
+        if (this.current(id, request) && !this.operations.has(id))
+          this.operations.set(id, { ...request,
             view: { status: 'error', log: '', error: `桌面自动恢复失败：${error.message}`,
               ...(error instanceof AppError && error.status === 503 ? { cleanupPending: true } : {}),
               preferences: defaultDesktopPreferences } });
@@ -204,128 +227,75 @@ export class Desktops {
     }
   };
 
-  /**
-   * 入口 / Entry: Desktops.restore.
-   * 功能：在管理桌面服务及 RFB 通道中，执行此领域的具体处理步骤并返回其结果；本入口产生 `void` 供上层消费（`Desktops`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `Desktops`; this entry produces `void` for its caller. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-   * 处理：通过 `this.operations.has`, `this.installed.has`, `this.start`, `inline.restore` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.operations.has`, `this.installed.has`, `this.start`, `inline.restore`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `this.closed || this.operations.has(id)`; `!this.workspaces`; `this.installed.has(id)`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: `this.installed.has`; `this.start`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
-  private async restore(id: string) {
-    if (this.closed || this.operations.has(id)) return;
+  private async restore(id: string, request: DesktopRequest) {
+    if (!this.current(id, request) || this.operations.has(id)) return;
     if (!this.workspaces) {
       if (this.installed.has(id)) this.start(id, 'start');
       return;
     }
-    const restored = await this.projectDesktop!.restore(id);
-    if (!restored || this.closed || this.operations.has(id)) return;
+    const restored = await this.projectDesktop!.restore(id, request.abort.signal);
+    if (!restored || !this.current(id, request)) return;
     await this.workspaces.projects.with(id, restored.projectId, async () => {
-      if (!this.closed && this.machines.state(id) === 'running') this.start(id, 'start', restored.preferences);
+      if (this.current(id, request) && !this.operations.has(id))
+        this.launch(id, 'start', restored.preferences, restored.binding);
     });
   }
-  /**
-   * 入口 / Entry: Desktops.close.
-   * 功能：在管理桌面服务及 RFB 通道中，结束、撤销或清理本次拥有的领域资源；处理结果记录到 `this.closed`（`Desktops`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `Desktops`; the outcome is recorded in `this.closed`. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-   * 处理：通过 `this.machines.off`, `this.watchers.keys`, `this.invalidate`, `this.operations.values` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.machines.off`, `this.watchers.keys`, `this.invalidate`, `this.operations.values`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: `operation.abort.abort`; `this.apps.close`; `this.clipboard.close`; `this.waylandClipboard.close`; `this.operations.clear`; 更新 / updates `this.closed`.
-   * 拒绝 / Refusals: 条件 / conditions `failures.length`; 异常 / errors `new AggregateError(failures.map(result => result.reason), '桌面与应用原运行清理未确认；保留原记录并重试关闭')`.
-   */
+  /** 先撤销恢复与连接，再等待应用、剪贴板和在途操作结束。清理失败时保留重试所需记录。 */
   async close() {
     this.closed = true;
     this.machines.off('change', this.onChange);
     this.machines.off('incident-lockdown', this.invalidate);
-    for (const id of this.watchers.keys()) this.invalidate(id);
+    for (const request of this.requests.values()) request.abort.abort();
+    for (const id of this.watchers.keys()) this.disconnect(id);
     for (const operation of this.operations.values()) operation.abort.abort();
     const results = await Promise.allSettled([this.apps.close(), this.clipboard.close(), this.waylandClipboard.close(), ...this.pending]);
     const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
     if (failures.length) throw new AggregateError(failures.map(result => result.reason),
       '桌面与应用原运行清理未确认；保留原记录并重试关闭');
     this.operations.clear();
-    this.recovery.clear();
+    this.requests.clear();
     this.unguard?.();
   }
 
-  /**
-   * 入口 / Entry: Desktops.stopService.
-   * 功能：在管理桌面服务及 RFB 通道中，结束、撤销或清理本次拥有的领域资源；本入口产生 `this.projectDesktop.stop(id)` 供上层消费（`Desktops`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `Desktops`; this entry produces `this.projectDesktop.stop(id)` for its caller. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-   * 处理：通过 `this.invalidate`, `this.projectDesktop.stop`, `this.bindings.read().catch`, `this.bindings.read` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.invalidate`, `this.projectDesktop.stop`, `this.bindings.read().catch`, `this.bindings.read`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `this.projectDesktop`; `binding?.enabled`; `corrupted`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `this.projectDesktop.stop(id)`.
-   * 副作用 / Effects: `this.projectDesktop.stop`; `this.machines.exec`; `this.bindings.clear`.
-   * 拒绝 / Refusals: 条件 / conditions `result.code !== 0`; 异常 / errors `new AppError('无法停止 KDE 桌面及自动启动服务', 409)`.
-   */
+  /** 项目桌面自行核对并更新绑定，未启用工作区的旧桌面只停止客户机服务。 */
   private async stopService(id: string) {
-    this.invalidate(id);
+    this.disconnect(id);
     if (this.projectDesktop) return this.projectDesktop.stop(id);
-    let corrupted = false;
-    const binding = this.workspaces ? await this.bindings.read(id).catch(() => { corrupted = true; return null; }) : null;
-    if (binding?.enabled) await this.bindings.enable(id, binding, false);
     const result = await this.machines.exec(id, `set -eu\n${desktopServiceStop(this.machines.get(id).distro)}\n` +
       `if id sakura-desktop >/dev/null 2>&1; then\n` +
       `export SAKURA_DESKTOP_UID="$(id -u sakura-desktop)"\n` +
       `${uidCleanupScript(1000, 'SAKURA_DESKTOP_UID')}\nfi`, 30000);
     if (result.code !== 0) throw new AppError('无法停止 KDE 桌面及自动启动服务', 409);
-    if (corrupted) await this.bindings.clear(id);
   }
 
-  /**
-   * 入口 / Entry: Desktops.stop.
-   * 功能：在管理桌面服务及 RFB 通道中，结束、撤销或清理本次拥有的领域资源；本入口产生 `this.machines.locked(id, async () => { if (this.machines.state(id) !== 'running') throw new AppError('请先恢复或启动实例，再停止桌面', 409);…` 供上层消费（`Desktops`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `Desktops`; this entry produces `this.machines.locked(id, async () => { if (this.machines.state(id) !== 'running') throw new AppError('请先恢复或启动实例，再停止桌面', 409);…` for its caller. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-   * 处理：通过 `this.operations.get`, `operation.abort.abort`, `this.machines.locked` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.operations.get`, `operation.abort.abort`, `this.machines.locked`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `this.machines.locked(id, async () => { if (this.machines.state(id) !== 'running') throw new AppError('请先恢复或启动实例，再停止桌面', 409);…`.
-   * 副作用 / Effects: `operation.abort.abort`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+  /** 拒绝并发停止，锁内再次核对请求，避免过期操作停止接替它的实例。 */
   async stop(id: string) {
+    const live = this.machines.live.get(id);
+    if (this.closed || this.machines.closing || live?.status !== 'running')
+      throw new AppError('请先恢复或启动实例，再停止桌面', 409);
     const operation = this.operations.get(id);
-    operation?.abort.abort();
-    await operation?.done;
-    /**
-     * 入口 / Entry: Desktops.stop.callback@166.
-     * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.machines.locked）。
-     * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.machines.locked).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `{ stopped: true }`.
-     * 副作用 / Effects: `this.stopService`; `this.operations.delete`.
-     * 拒绝 / Refusals: 条件 / conditions `this.machines.state(id) !== 'running'`; 异常 / errors `new AppError('请先恢复或启动实例，再停止桌面', 409)`.
-     */
-    return this.machines.locked(id, async () => {
-      if (this.machines.state(id) !== 'running') throw new AppError('请先恢复或启动实例，再停止桌面', 409);
-      await this.stopService(id);
-      this.operations.delete(id);
-      return { stopped: true };
-    });
+    const request = this.claim(id, live, true);
+    const check = () => {
+      if (!this.current(id, request)) throw new AppError('原桌面操作或实例已变更，停止请求已取消', 409, 'DESKTOP_SCOPE_CHANGED');
+    };
+    try {
+      operation?.abort.abort();
+      await operation?.done;
+      check();
+      return await this.machines.locked(id, async () => {
+        check();
+        await this.stopService(id);
+        check();
+        if (this.operations.get(id) === operation) this.operations.delete(id);
+        this.installed.delete(id);
+        return { stopped: true };
+      });
+    } finally {
+      request.stopping = false;
+    }
   }
 
-  /**
-   * 入口 / Entry: Desktops.view.
-   * 功能：在管理桌面服务及 RFB 通道中，读取或核对领域状态并构造调用方可消费的结果；本入口产生 `{ status: 'unavailable', log: '', preferences: defaultDesktopPreferences }` / `{ ...operation.view, ...(this.workspaces && !bound ? { bindingMismatch: operation.view.projectId !== this.workspaces.projects…` 供上层消费（`Desktops`）。
-   * Purpose: Reads/verifies domain state and constructs a caller-facing result in `Desktops`; this entry produces `{ status: 'unavailable', log: '', preferences: defaultDesktopPreferences }` / `{ ...operation.view, ...(this.workspaces && !bound ? { bindingMismatch: operation.view.projectId !== this.workspaces.projects…` for its caller. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-   * 处理：通过 `this.machines.get`, `this.machines.state`, `this.operations.get`, `this.workspaces.projects.current` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.machines.get`, `this.machines.state`, `this.operations.get`, `this.workspaces.projects.current`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `this.machines.state(id) !== 'running'`; `operation`; `this.projectDesktop`.
-   * 输入 / Inputs: id: string; bound: default=false
-   * 输出 / Returns: Promise<DesktopView>；结果来自 / values from `{ status: 'unavailable', log: '', preferences: defaultDesktopPreferences }`; `{ ...operation.view, ...(this.workspaces && !bound ? { bindingMismatch: operation.view.projectId !== this.workspaces.projects…`; `this.projectDesktop.view(id, bound)`.
-   * 副作用 / Effects: `this.machines.exec`; 更新 / updates `preferences`.
-   * 拒绝 / Refusals: 条件 / conditions `result.code !== 0 || !['not-installed', 'starting', 'ready', 'stopped'].includes(status)`; 异常 / errors `new AppError('无法检查桌面状态，请重试', 502)`.
-   * 失败处理：catch 分支执行 ，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute ; these statements determine whether a failure is absorbed or rejected again.
-   */
+  /** 优先展示本次启动的进行中操作或错误，否则读取已确认的桌面绑定或旧版客户机状态。 */
   async view(id: string, bound = false): Promise<DesktopView> {
     const vm = this.machines.get(id);
     if (this.machines.state(id) !== 'running')
@@ -334,7 +304,6 @@ export class Desktops {
     if (operation) return { ...operation.view, ...(this.workspaces && !bound ? {
       bindingMismatch: operation.view.projectId !== this.workspaces.projects.current(id) } : {}) };
     if (this.projectDesktop) return this.projectDesktop.view(id, bound);
-    const binding: DesktopBinding | null = null;
     const commands = desktopCommands(vm.distro, defaultDesktopPreferences);
     const result = await this.machines.exec(id, commands.probe, 10000);
     const status = result.stdout.trim();
@@ -366,12 +335,18 @@ export class Desktops {
     action: 'install' | 'start' | 'configure',
     input?: Partial<DesktopPreferences>,
   ): DesktopView {
+    return this.launch(id, action, input);
+  }
+
+  private launch(id: string, action: 'install' | 'start' | 'configure', input?: Partial<DesktopPreferences>,
+    restoreBinding?: DesktopStartPins['restoreBinding']): DesktopView {
     const vm = this.machines.get(id);
     const live = this.machines.live.get(id);
     if (this.closed || this.machines.closing || live?.status !== 'running')
       throw new AppError('请等待发行版启动完成，再启用桌面', 409);
     const previous = this.operations.get(id);
     if (previous && ['installing', 'starting'].includes(previous.view.status)) {
+      if (previous.abort.signal.aborted) throw new AppError('正在取消桌面操作，请等待清理完成', 409);
       if (this.workspaces && previous.view.projectId !== this.workspaces.projects.current(id))
         throw new AppError('另一项目的桌面操作正在进行', 409);
       return { ...previous.view };
@@ -383,9 +358,7 @@ export class Desktops {
     const commands = desktopCommands(vm.distro, preferences);
     const status = action === 'install' ? 'installing' : 'starting';
     const operation: Operation = {
-      startedAt: live.startedAt,
-      live,
-      abort: new AbortController(),
+      ...this.claim(id, live),
       view: {
         status,
         preferences,
@@ -423,38 +396,37 @@ export class Desktops {
           operation.view.log = (operation.view.log + data).slice(-16384);
         },
       );
-    const pending = (this.workspaces ? this.scopedStart(id, action, capturedInput, operation) : execute())
+    const pending = (this.workspaces ? this.scopedStart(id, action, capturedInput, operation, restoreBinding) : execute())
       .then((result) => {
         if (result.code !== 0)
           throw new Error(result.stderr.trim() || `桌面操作失败（退出码 ${result.code}）`);
-        if (this.operations.get(id) === operation) this.operations.delete(id);
-        this.installed.add(id);
+        this.finish(id, operation);
       })
-      .catch((error: Error) => {
-        if (!operation.abort.signal.aborted || error instanceof AppError && error.status === 503) {
-          operation.view.status = 'error';
-          operation.view.error = redactValues(error.message, operation.privateValues || []);
-          operation.view.cleanupPending = error instanceof AppError && error.status === 503;
-        }
-      });
+      .catch((error: Error) => this.finish(id, operation, error));
     this.pending.add(pending);
     operation.done = pending;
     void pending.finally(() => this.pending.delete(pending));
     return { ...operation.view };
   }
 
-  /**
-   * 入口 / Entry: Desktops.scopedStart.
-   * 功能：把本层请求转交 `inline.start`，沿用该实现的结果与失败路径。
-   * Purpose: Delegates this request to `inline.start` and propagates the provider result or rejection.
-   * 输入 / Inputs: id: string; action: 'install' | 'start' | 'configure'; input: Partial<DesktopPreferences> | undefined; operation: Operation
-   * 输出 / Returns: `this.projectDesktop!.start(id, action, input, { projectId: operation.view.projectId!, live: operation.live! }, operation.abor…`.
-   * 副作用 / Effects: `inline.start`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+  private finish(id: string, operation: Operation, error?: Error) {
+    if (this.operations.get(id) !== operation) return;
+    const cleanupPending = error instanceof AppError && error.status === 503;
+    const superseded = error instanceof AppError && error.code === 'DESKTOP_START_SUPERSEDED';
+    if (error && !superseded && (!operation.abort.signal.aborted || cleanupPending)) {
+      operation.view.status = 'error';
+      operation.view.error = redactValues(error.message, operation.privateValues || []);
+      operation.view.cleanupPending = cleanupPending;
+      return;
+    }
+    this.operations.delete(id);
+    if (!error && !operation.abort.signal.aborted && this.sameBoot(id, operation)) this.installed.add(id);
+  }
+
+  /** 自动恢复额外携带上次确认已停止的完整绑定。 */
   private scopedStart(id: string, action: 'install' | 'start' | 'configure', input: Partial<DesktopPreferences> | undefined,
-    operation: Operation) {
-    return this.projectDesktop!.start(id, action, input, { projectId: operation.view.projectId!, live: operation.live! },
+    operation: Operation, restoreBinding?: DesktopStartPins['restoreBinding']) {
+    return this.projectDesktop!.start(id, action, input, { projectId: operation.view.projectId!, live: operation.live, restoreBinding },
       operation.abort.signal, (data) => { operation.view.log = (operation.view.log + data).slice(-16384); },
       (binding, values) => {
         operation.privateValues = values;
@@ -483,7 +455,7 @@ export class Desktops {
     const previous = this.operations.get(id);
     if (previous && ['installing', 'starting'].includes(previous.view.status))
       throw new AppError('桌面操作正在进行，请等待原操作完成', 409);
-    const operation: Operation = { startedAt: live.startedAt, live, abort: new AbortController(),
+    const operation: Operation = { ...this.claim(id, live),
       view: { status: 'installing', log: '', preferences: defaultDesktopPreferences, ...(projectId ? { projectId } : {}) } };
     this.operations.set(id, operation);
     /**
@@ -531,14 +503,10 @@ export class Desktops {
       : guestTask(this.machines, id, imeInstall(vm.distro), operation.abort.signal, output))
       .then(result => {
         if (result.code !== 0) throw new AppError(result.stderr.trim() || '输入法安装失败（退出码 ' + result.code + '）', 409);
-        if (this.operations.get(id) === operation) this.operations.delete(id);
-        this.installed.add(id);
+        this.finish(id, operation);
         return result;
       }).catch((error: Error) => {
-        if (!operation.abort.signal.aborted || error instanceof AppError && error.status === 503) {
-          operation.view.status = 'error'; operation.view.error = redactValues(error.message, operation.privateValues || []);
-          operation.view.cleanupPending = error instanceof AppError && error.status === 503;
-        }
+        this.finish(id, operation, error);
         throw error;
       }).finally(() => signal.removeEventListener('abort', abort));
     const completion = running.then(() => {}, () => {});
@@ -547,178 +515,129 @@ export class Desktops {
     return running;
   }
 
-  /**
-   * 入口 / Entry: Desktops.desktopCommand.
-   * 功能：在管理桌面服务及 RFB 通道中，执行此领域的具体处理步骤并返回其结果；本入口产生 `'exec nc 127.0.0.1 5901'` / `this.projectDesktop.command(id, requestedProject, readOnly)` 供上层消费（`Desktops`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `Desktops`; this entry produces `'exec nc 127.0.0.1 5901'` / `this.projectDesktop.command(id, requestedProject, readOnly)` for its caller. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-   * 处理：通过 `this.projectDesktop.command` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.projectDesktop.command`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `!this.projectDesktop`.
-   * 输入 / Inputs: id: string; requestedProject: string | null optional; readOnly: default=false
-   * 输出 / Returns: `'exec nc 127.0.0.1 5901'`; `this.projectDesktop.command(id, requestedProject, readOnly)`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
-  private async desktopCommand(id: string, requestedProject?: string | null, readOnly = false) {
+  /** 浏览器断开时取消身份探测，旧版仅允许固定的 VNC 回环端口。 */
+  private async desktopCommand(id: string, requestedProject?: string | null, readOnly = false, signal?: AbortSignal) {
     if (!this.projectDesktop) return 'exec nc 127.0.0.1 5901';
-    return this.projectDesktop.command(id, requestedProject, readOnly);
+    return this.projectDesktop.command(id, requestedProject, readOnly, signal);
   }
 
-  /**
-   * 入口 / Entry: Desktops.attach.
-   * 功能：通过受控 SSH 通道连接桌面 RFB 与 WebSocket，按只读模式过滤客户机输入。
-   * Purpose: Bridges desktop RFB and WebSocket over controlled SSH, filtering input for read-only access.
-   * 设计：断开及会话失效回收两端资源；拒绝消息在进入 SSH 前销毁，旧 SSH 不支持转发时使用固定 netcat 传输。
-   * Design: Disconnect/session invalidation close both ends; rejected bytes are destroyed before SSH, with fixed netcat fallback for unsupported forwarding.
-   * 输入 / Inputs: id: string; socket: WebSocket; readOnly: default=false; port: default=5901; appSession: string optional; projectId: string | null optional
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: `this.apps.connectionCommand`; `this.machines.connect`; `close`; `channel.destroy`; `createWebSocketStream`; 更新 / updates `browser`.
-   * 拒绝 / Refusals: 条件 / conditions `!Number.isInteger(port) || port < 5901 || port > 5917 || (!appSession && port !== 5901)`; `this.machines.state(id) !== 'running'`; 异常 / errors `new AppError('无效的桌面端口', 400)`; `new AppError('发行版尚未就绪', 409)`.
-   * 失败处理：catch 分支执行 `close();`; `throw error;`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `close();`; `throw error;`; these statements determine whether a failure is absorbed or rejected again.
-   */
+  /** Bind one browser to one boot. The caller supplies the protocol close reason on setup failure. */
   async attach(id: string, socket: WebSocket, readOnly = false, port = 5901,
     appSession?: string, projectId?: string | null) {
     if (!Number.isInteger(port) || port < 5901 || port > 5917 || (!appSession && port !== 5901))
       throw new AppError('无效的桌面端口', 400);
-    const abort = new AbortController();
     if (socket.readyState !== WebSocket.OPEN) return;
+    const live = this.machines.live.get(id);
+    if (!live) throw new AppError('发行版尚未就绪', 409);
+    const boot = { live, startedAt: live.startedAt };
+    const abort = new AbortController();
+    let stopWatching: (() => void) | undefined;
+    let ssh: DesktopClient | undefined;
+    let channel: ClientChannel | undefined;
     let browser: ReturnType<typeof createWebSocketStream> | undefined;
-    /**
-     * 入口 / Entry: Desktops.attach.binaryFrame.
-     * 功能：在管理桌面服务及 RFB 通道中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`Desktops`）。
-     * Purpose: Executes the domain-specific processing steps and returns their outcome in `Desktops`; the calls and state transitions below complete the operation. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-     * 处理：通过 `raw.reduce`, `browser.destroy`, `closeSocket` 协调依赖；下列分支决定是否继续、返回或拒绝。
-     * Processing: Coordinates its dependencies through `raw.reduce`, `browser.destroy`, `closeSocket`; the branches below determine continuation, return or refusal.
-     * 分支 / Branches: `!binary || bytes > SOCKET_CLIENT_BYTES`.
-     * 输入 / Inputs: raw: import('ws').RawData; binary: boolean
-     * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-     * 副作用 / Effects: `browser.destroy`; `closeSocket`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
+    let frames: Transform | undefined;
+    let filter: ReadOnlyRfb | undefined;
+
+    const check = () => {
+      abort.signal.throwIfAborted();
+      if (this.closed || this.machines.closing || socket.readyState !== WebSocket.OPEN ||
+          !this.sameBoot(id, boot) || this.machines.incidentLocked?.(id))
+        throw new AppError('桌面连接已失效', 409);
+    };
+    const dispose = () => {
+      // A pending connection or exec may still hand us a resource after the first cancellation.
+      if (!abort.signal.aborted) {
+        abort.abort();
+        stopWatching?.();
+        socket.off('message', binaryFrame);
+        socket.off('close', dispose);
+        browser?.unpipe();
+        frames?.destroy();
+        filter?.destroy();
+        if (browser && !browser.destroyed) {
+          const stream = browser;
+          if (socket.readyState === WebSocket.CLOSING) {
+            // The ws adapter can still receive this event after unpipe. Drain it so the close reply is readable.
+            stream.resume();
+            socket.once('close', () => stream.destroy());
+          } else stream.destroy();
+        }
+      }
+      const stream = channel, client = ssh;
+      channel = undefined;
+      ssh = undefined;
+      stream?.destroy();
+      if (client) {
+        client.off('close', remoteClosed);
+        client.off('error', remoteClosed);
+        client.destroy();
+      }
+    };
+    const remoteClosed = () => {
+      if (abort.signal.aborted) return;
+      if (socket.readyState === WebSocket.OPEN) {
+        if (browser) socket.close();
+        else closeSocket(socket, 'desktopUnavailable');
+      }
+      dispose();
+    };
+    const revoke = () => {
+      socket.terminate();
+      dispose();
+    };
     const binaryFrame = (raw: import('ws').RawData, binary: boolean) => {
       const bytes = Array.isArray(raw) ? raw.reduce((sum, part) => sum + part.byteLength, 0) : raw.byteLength;
       if (!binary || bytes > SOCKET_CLIENT_BYTES) {
-        // Destroy before ws's stream listener sees this message; rejected bytes never reach SSH.
-        browser?.destroy();
         closeSocket(socket, binary ? 'messageTooLarge' : 'binaryRfbRequired');
+        dispose();
       }
     };
-    socket.prependListener('message', binaryFrame);
-    socket.once('close', () => socket.off('message', binaryFrame));
-    /**
-     * 入口 / Entry: Desktops.attach.callback@349.
-     * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（inline）。
-     * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (inline).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `() => { watchers.listeners.delete(listener); if (!watchers.listeners.size && this.watchers.get(id) === watchers) this.watcher…`.
-     * 副作用 / Effects: `watchers.listeners.add`; `this.watchers.set`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
-    const stopWatching = appSession
-      ? this.apps.onSessionInvalidated(id, appSession, () => socket.terminate()) : (() => {
-        const watchers = this.watchers.get(id) || { startedAt: this.machines.live.get(id)?.startedAt || '', listeners: new Set<
-        /**
-         * 中文功能：为 Desktops.attach.stopWatching.watchers.listeners 登记事件、状态变化或阶段结束通知，接收本声明规定的事件数据。
-         * English: Registers event/state-change/phase-completion notification for Desktops.attach.stopWatching.watchers.listeners using its declared event data.
-         * 所属 / Owner: Desktops.attach.stopWatching.watchers.listeners.
-         * 输入 / Inputs: 无显式参数 / no explicit parameters.
-         * 结果 / Result: `void`.
-         */
-        () => void>() };
-        /**
-         * 入口 / Entry: Desktops.attach.listener.
-         * 功能：把本层请求转交 `socket.terminate`，沿用该实现的结果与失败路径。
-         * Purpose: Delegates this request to `socket.terminate` and propagates the provider result or rejection.
-         * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-         * 输出 / Returns: `socket.terminate()`.
-         * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-         * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-         */
-        const listener = () => socket.terminate();
-        watchers.listeners.add(listener); this.watchers.set(id, watchers);
-        return () => { watchers.listeners.delete(listener); if (!watchers.listeners.size && this.watchers.get(id) === watchers) this.watchers.delete(id); };
-      })();
-    socket.once('close', () => { abort.abort(); stopWatching?.(); });
-    if (this.machines.state(id) !== 'running') throw new AppError('发行版尚未就绪', 409);
-    const command = appSession
-      ? await this.apps.connectionCommand(id, appSession, port) : await this.desktopCommand(id, projectId, readOnly);
-    const ssh = await this.machines.connect(id, 10000, abort.signal);
-    /**
-     * 入口 / Entry: Desktops.attach.close.
-     * 功能：在管理桌面服务及 RFB 通道中，结束、撤销或清理本次拥有的领域资源；完成下述调用及状态处理（`Desktops`）。
-     * Purpose: Ends, revokes or cleans resources owned by this domain action in `Desktops`; the calls and state transitions below complete the operation. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-     * 处理：通过 `ssh.destroy`, `socket.close` 协调依赖；下列分支决定是否继续、返回或拒绝。
-     * Processing: Coordinates its dependencies through `ssh.destroy`, `socket.close`; the branches below determine continuation, return or refusal.
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-     * 副作用 / Effects: `ssh.destroy`; `socket.close`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
-    const close = () => {
-      ssh.destroy();
-      socket.close();
-    };
-    socket.once('close', close);
-    ssh.once('close', () => socket.close());
-    ssh.on('error', close);
-    if (socket.readyState !== WebSocket.OPEN) {
-      close();
-      return;
-    }
+
     try {
-      const channel = await new Promise<ClientChannel>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('桌面连接超时')), 10000);
-        // Alpine Tiny Cloud disables TCP forwarding. An exec channel to its
-        // built-in netcat carries the same binary stream without changing sshd.
-        ssh.exec(command, (error, stream) => {
-          clearTimeout(timer);
-          if (error) reject(error);
-          else resolve(stream);
-        });
-      });
-      if (socket.readyState !== WebSocket.OPEN) {
-        channel.destroy();
-        close();
-        return;
+      check();
+      socket.prependListener('message', binaryFrame);
+      socket.once('close', dispose);
+      if (appSession) stopWatching = this.apps.onSessionInvalidated(id, appSession, revoke);
+      else {
+        const previous = this.watchers.get(id);
+        if (previous && !this.sameBoot(id, previous)) this.disconnect(id);
+        const watchers = this.watchers.get(id) || { ...boot, listeners: new Set<() => void>() };
+        watchers.listeners.add(revoke);
+        this.watchers.set(id, watchers);
+        stopWatching = () => {
+          watchers.listeners.delete(revoke);
+          if (!watchers.listeners.size && this.watchers.get(id) === watchers) this.watchers.delete(id);
+        };
       }
-      // Duplex streams enforce backpressure for both graphics and input. The target
-      // is fixed to the guest loopback; this endpoint is not an arbitrary TCP proxy.
+      const command = appSession ? await this.apps.connectionCommand(id, appSession, port)
+        : await this.desktopCommand(id, projectId, readOnly, abort.signal);
+      check();
+      ssh = await this.machines.connect(id, 10000, abort.signal);
+      check();
+      ssh.once('close', remoteClosed);
+      ssh.on('error', remoteClosed);
+      channel = await openDesktopChannel(ssh, command, abort.signal);
+      check();
+
       browser = createWebSocketStream(socket);
-      const frames = new Transform({
-      /**
-       * 入口 / Entry: Desktops.attach.transform.
-       * 功能：在管理桌面服务及 RFB 通道中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`Desktops`）。
-       * Purpose: Executes the domain-specific processing steps and returns their outcome in `Desktops`; the calls and state transitions below complete the operation. Module context: Owns desktop services and RFB channels, coordinating project desktops, single applications and clipboard shutdown.
-       * 处理：通过 `this.push`, `chunk.subarray`, `done` 协调依赖；下列分支决定是否继续、返回或拒绝。
-       * Processing: Coordinates its dependencies through `this.push`, `chunk.subarray`, `done`; the branches below determine continuation, return or refusal.
-       * 输入 / Inputs: chunk: Buffer; _encoding; done
-       * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-       * 副作用 / Effects: `this.push`; 更新 / updates `offset`.
-       * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-       */
-      transform(chunk: Buffer, _encoding, done) {
-        for (let offset = 0; offset < chunk.length; offset += SOCKET_SERVER_BYTES)
-          this.push(chunk.subarray(offset, offset + SOCKET_SERVER_BYTES));
-        done();
-      } });
-      browser.on('error', close);
-      frames.on('error', close);
-      channel.on('error', close);
-      browser.once('close', () => {
-        frames.destroy();
-        channel.destroy();
-        close();
+      frames = new Transform({
+        transform(chunk: Buffer, _encoding, done) {
+          for (let offset = 0; offset < chunk.length; offset += SOCKET_SERVER_BYTES)
+            this.push(chunk.subarray(offset, offset + SOCKET_SERVER_BYTES));
+          done();
+        },
       });
-      channel.once('close', () => { frames.destroy(); browser?.destroy(); });
+      for (const stream of [browser, frames, channel]) stream.on('error', remoteClosed);
+      browser.once('close', remoteClosed);
+      channel.once('close', remoteClosed);
       channel.pipe(frames).pipe(browser);
       if (readOnly) {
-        const filter = new ReadOnlyRfb();
-        filter.on('error', close);
+        filter = new ReadOnlyRfb();
+        filter.on('error', remoteClosed);
         browser.pipe(filter).pipe(channel);
       } else browser.pipe(channel);
     } catch (error) {
-      close();
+      dispose();
       throw error;
     }
   }
