@@ -12,6 +12,39 @@ const legacyReleaseEntries = [
 ];
 export const releaseEntries = [...legacyReleaseEntries, '.sakura-witness'];
 
+// 构建、离线核验和打包共用同一份清单，历史版本说明随运行包保留。
+const guideFiles = Object.freeze([
+  'seventh-tool-images.md',
+  'seventh-plugin-packs.md',
+  'seventh-plugin-members.md',
+  'cold-migration.md',
+  'self-update.md',
+  'release-2.12.0.md',
+  'release-2.12.1.md',
+  'release-2.12.2.md',
+  'release-2.12.3.md',
+  'release-2.12.4.md',
+  'release-2.12.5.md',
+  'release-2.12.6.md',
+  'release-2.12.7.md',
+  'release-2.12.8.md',
+  'release-2.12.9.md',
+  'release-2.12.10.md',
+  'release-2.12.11.md',
+  'release-2.12.12.md',
+  'release-2.12.13.md',
+  'release-2.12.14.md',
+  'release-2.12.15.md',
+  'release-2.12.16.md',
+  'release-2.12.17.md',
+]);
+
+export function seventhGuideFiles(version) {
+  if (!guideFiles.includes(`release-${version}.md`))
+    throw new Error('发行指南清单缺少当前版本说明：' + version);
+  return guideFiles;
+}
+
 /** 从构建清单确定目标及原生能力。 / Derive the target and native requirements from the build. */
 export function releaseTarget(metadata, declared) {
   const { platform, architecture, native } = metadata;

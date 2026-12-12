@@ -6,7 +6,9 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {copySeventhNative} from './seventh-runtime-assets.mjs';
 import {BUILD_TARGETS} from './build-targets.mjs';
+import {seventhGuideFiles} from './release-manifest.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url)),output=join(root,'.sakura-server');
+const guides = seventhGuideFiles(JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version);
 for(const target of BUILD_TARGETS.filter(target=>target.group==='seventh'))await build({root,build:{ssr:target.entry,outDir:join(root,target.outDir),emptyOutDir:target.emptyOutDir}});
 await mkdir(join(output,'assets'),{recursive:true});
 for(const file of ['seventh-worker.mjs','seventh-engineering-worker.py','seventh-creation-native-worker.py']){
@@ -14,7 +16,7 @@ for(const file of ['seventh-worker.mjs','seventh-engineering-worker.py','seventh
 }
 await cp(join(root,'shared/seventh-catalog.json'),join(output,'seventh-catalog.json'));
 await mkdir(join(output,'docs'),{recursive:true});
-for(const name of ['seventh-tool-images.md','seventh-plugin-packs.md','seventh-plugin-members.md','cold-migration.md','self-update.md','release-2.12.0.md','release-2.12.1.md','release-2.12.2.md','release-2.12.3.md','release-2.12.4.md','release-2.12.5.md','release-2.12.6.md','release-2.12.7.md','release-2.12.8.md','release-2.12.9.md','release-2.12.10.md','release-2.12.11.md','release-2.12.12.md','release-2.12.13.md','release-2.12.14.md','release-2.12.15.md','release-2.12.16.md','release-2.12.17.md'])await cp(join(root,'docs',name),join(output,'docs',name));
+for (const name of guides) await cp(join(root, 'docs', name), join(output, 'docs', name));
 await mkdir(join(output,'native/seventh-creation-sandbox'),{recursive:true});
 for(const name of ['README.md','requirements.txt'])await cp(join(root,'native/seventh-creation-sandbox',name),join(output,'native/seventh-creation-sandbox',name));
 const base=process.argv.includes('--base');

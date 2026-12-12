@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { releaseTarget, supportsControllerIpc, writeReleaseManifest } from './release-manifest.mjs';
+import { releaseTarget, seventhGuideFiles, supportsControllerIpc, writeReleaseManifest } from './release-manifest.mjs';
 import {checkSeventhDistribution} from './check-seventh-distribution.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -148,28 +148,7 @@ for (const file of [
   'localization-studio.md',
   'incident-desk.md',
   'suite-capacity.md',
-  'seventh-tool-images.md',
-  'seventh-plugin-packs.md',
-  'cold-migration.md',
-  'self-update.md',
-  'release-2.12.0.md',
-  'release-2.12.1.md',
-  'release-2.12.2.md',
-  'release-2.12.3.md',
-  'release-2.12.4.md',
-  'release-2.12.5.md',
-  'release-2.12.6.md',
-  'release-2.12.7.md',
-  'release-2.12.8.md',
-  'release-2.12.9.md',
-  'release-2.12.10.md',
-  'release-2.12.11.md',
-  'release-2.12.12.md',
-  'release-2.12.13.md',
-  'release-2.12.14.md',
-  'release-2.12.15.md',
-  'release-2.12.16.md',
-  'release-2.12.17.md',
+  ...seventhGuideFiles(manifest.version),
 ]) {
   const destination = join(output, '.sakura-server', 'docs', file);
   if (file === 'release-2.12.12.md') {

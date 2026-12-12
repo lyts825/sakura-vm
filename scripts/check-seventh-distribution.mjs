@@ -6,7 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {Worker} from 'node:worker_threads';
 import {verifySeventhNative} from './seventh-runtime-assets.mjs';
-import {releaseTarget} from './release-manifest.mjs';
+import {releaseTarget, seventhGuideFiles} from './release-manifest.mjs';
 export async function checkSeventhWorkerLoaders(root){
  for(const file of ['seventh-worker.mjs','assets/seventh-worker.mjs']){
   const worker=new Worker(pathToFileURL(join(resolve(root),'.sakura-server',file)),{execArgv:[],workerData:{packId:'schedule-semantics-lab',action:'clocks.resolve',input:{local:'2026-01-01T00:00:00',timeZone:'UTC'}},resourceLimits:{maxOldGenerationSizeMb:192,maxYoungGenerationSizeMb:32,stackSizeMb:4}});
@@ -20,6 +20,7 @@ export async function checkSeventhDistribution(root,{sourceRoot}={}){
  root=resolve(root);const server=join(root,'.sakura-server');
  const metadata=JSON.parse(await readFile(join(server,'assets/seventh-runtime.json'),'utf8'));
  const pkg=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
+ const guides = seventhGuideFiles(pkg.version);
  const target=releaseTarget(metadata,pkg.sakuraTarget);
  const expected=['seventh-worker-task.js','seventh-offline.js','seventh-catalog.json',...['seventh-worker.mjs','seventh-engineering-worker.py','seventh-creation-native-worker.py'].flatMap(f=>[f,'assets/'+f])];
  if(metadata.schemaVersion!==1||!Array.isArray(metadata.files)||metadata.files.map(f=>f.file).join(',')!==expected.join(','))throw new Error('第七批运行资源清单无效');
@@ -37,7 +38,12 @@ export async function checkSeventhDistribution(root,{sourceRoot}={}){
   throw new Error('非 Windows 运行包混入 Windows 原生资源：'+name);
  }
  if(sourceRoot)for(const file of ['seventh-worker.mjs','seventh-engineering-worker.py','seventh-creation-native-worker.py'])if(!(await readFile(join(sourceRoot,'server',file))).equals(await readFile(join(server,file))))throw new Error('第七批 worker 与源码不符：'+file);
- for(const name of ['seventh-tool-images.md','seventh-plugin-packs.md','seventh-plugin-members.md','cold-migration.md','self-update.md','release-2.12.0.md','release-2.12.1.md','release-2.12.2.md','release-2.12.3.md','release-2.12.4.md','release-2.12.5.md','release-2.12.6.md','release-2.12.7.md','release-2.12.8.md','release-2.12.9.md','release-2.12.10.md','release-2.12.11.md','release-2.12.12.md','release-2.12.13.md','release-2.12.14.md','release-2.12.15.md','release-2.12.16.md','release-2.12.17.md']){const path=join(server,'docs',name),info=await lstat(path);if(!info.isFile()||info.isSymbolicLink())throw new Error('发行指南不是普通文件：'+name);if(sourceRoot&&!(await readFile(join(sourceRoot,'docs',name))).equals(await readFile(path)))throw new Error('发行指南与源码不符：'+name);}
+ for (const name of guides) {
+   const path = join(server, 'docs', name), info = await lstat(path);
+   if (!info.isFile() || info.isSymbolicLink()) throw new Error('发行指南不是普通文件：' + name);
+   if (sourceRoot && !(await readFile(join(sourceRoot, 'docs', name))).equals(await readFile(path)))
+     throw new Error('发行指南与源码不符：' + name);
+ }
  for(const name of ['README.md','requirements.txt']){const path=join(server,'native/seventh-creation-sandbox',name),info=await lstat(path);if(!info.isFile()||info.isSymbolicLink())throw new Error('发行工具说明不是普通文件：'+name);if(sourceRoot&&!(await readFile(join(sourceRoot,'native/seventh-creation-sandbox',name))).equals(await readFile(path)))throw new Error('发行工具说明与源码不符：'+name);}
  const workerLoaders=await checkSeventhWorkerLoaders(root);
  return {verified:true,target,packs:20,plugins:285,files:metadata.files.length,native,workerLoaders};
