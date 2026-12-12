@@ -12,7 +12,12 @@ export const peerActivationInput = z.object({
 }).strict();
 export const peerReplicaActivationInput = peerActivationInput.safeExtend({
   sourceVmId: z.uuid(), snapshotId: z.uuid(), verifyDisk: z.literal(true).optional(),
+  activateBefore: z.iso.datetime().optional(),
 });
+/** 首次启动的截止时间以来源快照创建时间为准，网络和验盘耗时也计入上限。 */
+export function replicaActivationDeadline(snapshotAt: string, maxReplicaAgeMinutes: number) {
+  return new Date(Date.parse(snapshotAt) + maxReplicaAgeMinutes * 60_000).toISOString();
+}
 export const peerActivationResult = z.object({
   id: z.uuid(), status: z.enum(['stopped', 'starting', 'running', 'paused', 'stopping', 'error']),
 }).strict();

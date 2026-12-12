@@ -4,7 +4,8 @@
  */
 import type { HaFailureMonitorV1, HostPeersV1, SnapshotReplicationsV1 } from './service-contracts/v1.ts';
 import { AppError } from '../shared/errors.ts';
-import { checkHaFailover, haFailoverOptions } from './ha-failover.ts';
+import { captureHaSource, checkHaFailover, currentHaReplica, haFailoverOptions, haReplicaAgeMinutes } from './ha-failover.ts';
+import { replicaActivationDeadline } from '../shared/contracts/peer-transfer.ts';
 
 import type { VmAccess as Machines } from './vm-access.ts';
 
@@ -108,6 +109,7 @@ export class HaLocalFailovers {
     )
       throw new AppError('来源实例故障状态已变化，取消接管', 409);
     this.machines.requireStopped(id);
+    return parsed.data;
   }
 
   /**
@@ -297,6 +299,7 @@ export class HaLocalFailovers {
     if (!promotion) {
       if (!this.observedLive.has(id) || !this.monitor.view(id)?.suspected) return;
       this.machines.requireUnlocked(id);
+      const source = captureHaSource(this.machines, id);
       const checked = await checkHaFailover(
         this.machines,
         this.peers,
@@ -311,6 +314,11 @@ export class HaLocalFailovers {
       const replica = checked.replica;
       if (!checked.localProcessReady || !replica?.remoteVmId || !replica.sha256) return;
       if (this.closed || !this.allowed()) return;
+      const checkCandidate = async () => {
+        const latest = await this.requireAttemptAuthority(id, checked.policy.targetHostId!, true);
+        if (!source.current() || !currentHaReplica(this.machines, this.peers, this.replications, id, latest, replica))
+          throw new AppError('来源、快照时效或目标副本已变化，取消接管', 409);
+      };
       const at = new Date().toISOString();
       promotion = await this.machines.fenceForHa(
         id,
@@ -326,9 +334,9 @@ export class HaLocalFailovers {
           updatedAt: at,
         },
         async () => {
-          await this.requireAttemptAuthority(id, checked.policy.targetHostId!, true);
+          await checkCandidate();
           await this.disarmWitness(id);
-          await this.requireAttemptAuthority(id, checked.policy.targetHostId!, true);
+          await checkCandidate();
         },
       );
     }
@@ -348,11 +356,25 @@ export class HaLocalFailovers {
           throw new AppError('来源实例接管栅栏已变化，取消接管', 409);
       }
       const target = await this.peers.checkReplicaActivation(promotion.peerId, input, this.abort.signal);
-      await this.requireAttemptAuthority(id, promotion.targetHostId);
-      if (this.machines.get(id).haPromotion?.transferId !== promotion.transferId)
+      const latest = await this.requireAttemptAuthority(id, promotion.targetHostId);
+      const current = this.machines.get(id), saved = current.haPromotion;
+      if (!saved || saved.transferId !== promotion.transferId || saved.peerId !== promotion.peerId ||
+          saved.remoteVmId !== promotion.remoteVmId || saved.targetHostId !== promotion.targetHostId ||
+          saved.snapshotId !== promotion.snapshotId || saved.sha256 !== promotion.sha256)
         throw new AppError('来源实例接管栅栏已变化，取消接管', 409);
-      const result =
-        target.status === 'stopped' ? await this.peers.activateReplica(promotion.peerId, input, this.abort.signal) : target;
+      if (!target.ready || target.id !== promotion.remoteVmId ||
+          !this.peers.view().outbound.some((peer) => peer.id === saved.peerId && peer.remoteId === saved.targetHostId))
+        throw new AppError('目标配对或副本预检回执已变化，取消接管', 409);
+      let result: { id: string; status: string } = target;
+      if (target.status === 'stopped') {
+        const snapshotAt = current.snapshots.find((item) => item.id === saved.snapshotId)?.createdAt;
+        const age = haReplicaAgeMinutes(snapshotAt);
+        if (!snapshotAt || age === null || age > latest.maxReplicaAgeMinutes)
+          throw new AppError('来源快照缺失或副本已超过时效上限，保持来源封锁', 409);
+        result = await this.peers.activateReplica(promotion.peerId,
+          { ...input, activateBefore: replicaActivationDeadline(snapshotAt, latest.maxReplicaAgeMinutes) }, this.abort.signal);
+        if (result.id !== promotion.remoteVmId) throw new AppError('目标副本启动回执与接管记录不一致', 409);
+      }
       if (result.status === 'starting') {
         if (promotion.error)
           await this.machines.updateHaPromotion(id, promotion.transferId, {

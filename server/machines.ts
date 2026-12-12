@@ -1405,8 +1405,8 @@ export class Machines extends EventEmitter {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   async startHaReplica(id: string, identity: { sourceHostId: string;
-    transferId: string; sourceVmId: string; snapshotId: string; sha256: string }, signal?: AbortSignal) {
-    return this.startInternal(id, undefined, false, identity, signal);
+    transferId: string; sourceVmId: string; snapshotId: string; sha256: string }, signal?: AbortSignal, activateBefore?: string) {
+    return this.startInternal(id, undefined, false, identity, signal, activateBefore);
   }
   private readonly haAuthority = new VmHaAuthority({
     /**
@@ -1919,7 +1919,7 @@ export class Machines extends EventEmitter {
    */
   private async startInternal(id: string, rescueOf?: string, incoming = false,
     haActivation?: { sourceHostId: string; transferId: string;
-      sourceVmId: string; snapshotId: string; sha256: string }, signal?: AbortSignal) {
+      sourceVmId: string; snapshotId: string; sha256: string }, signal?: AbortSignal, activateBefore?: string) {
     /**
      * 入口 / Entry: Machines.startInternal.callback@854.
      * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.locked）。
@@ -1971,9 +1971,20 @@ export class Machines extends EventEmitter {
         if (incoming && this.live.has(id))
           throw new AppError('迁移目标实例必须处于停止状态', 409);
         if (this.live.has(id)) return this.view(id);
+        // A new replica is age-limited. An already authorized target may contain newer writes.
+        const firstGrant = haActivation && !replicaWriteAuthorized(vm) ? haActivation : undefined;
+        const deadline = firstGrant && activateBefore !== undefined ? Date.parse(activateBefore) : Infinity;
+        const checkDeadline = () => {
+          if (!(Date.now() <= deadline))
+            throw new AppError('故障副本已超过首次接管时效上限', 409, 'HA_REPLICA_EXPIRED');
+        };
+        checkDeadline();
         await this.snapshots.recover(vm);
         await this.snapshots.recoverLegacy(vm);
-        if (haActivation) await verifyReplicaDisk(vm, this, signal);
+        if (haActivation) {
+          await verifyReplicaDisk(vm, this, signal);
+          checkDeadline();
+        }
         if (vm.haWitnessEnrollment) {
           if (!this.haStartGuards.size)
             throw new AppError('见证启动校验不可用，拒绝启动已登记实例',
@@ -2009,6 +2020,7 @@ export class Machines extends EventEmitter {
           firmware ||= await ensureUefiFirmware(id, vm.architecture);
         }
         const [sshPort, qmpPort, serialPort, agentPort] = await Promise.all([freePort(), freePort(), freePort(), freePort()]);
+        checkDeadline();
         await recordBootAttempt(id);
         const accelerator = vm.architecture === 'aarch64' ? 'tcg'
           : vm.accelerator === 'auto' ? (this.engine.whpxAvailable ? 'whpx' : 'tcg') : vm.accelerator;
@@ -2031,26 +2043,29 @@ export class Machines extends EventEmitter {
           clients: new Set(),
         };
         signal?.throwIfAborted();
+        checkDeadline();
         const lifetime = new VmLifetime(id, live.abort);
         live.lifetime = lifetime;
         this.live.set(id, live);
-        const previousError = vm.lastError;
-        const previousUsedAt = vm.lastUsedAt;
-        const previousActivation = vm.haReplicaActivation;
-        if (haActivation && !previousActivation)
-          vm.haReplicaActivation = { ...haActivation, remoteVmId: id, writeAuthorizedAt: live.startedAt };
-        vm.lastUsedAt = live.startedAt;
-        delete vm.lastError;
         this.logs.set(id, '');
-        try {
-          await this.save(id);
-        } catch (error) {
-          this.live.delete(id);
-          await lifetime.close();
-          vm.lastUsedAt = previousUsedAt;
-          vm.haReplicaActivation = previousActivation;
-          if (previousError !== undefined) vm.lastError = previousError;
-          throw error;
+        if (!firstGrant) {
+          const previousError = vm.lastError;
+          const previousUsedAt = vm.lastUsedAt;
+          const previousActivation = vm.haReplicaActivation;
+          if (haActivation && !previousActivation)
+            vm.haReplicaActivation = { ...haActivation, remoteVmId: id, writeAuthorizedAt: live.startedAt };
+          vm.lastUsedAt = live.startedAt;
+          delete vm.lastError;
+          try {
+            await this.save(id);
+          } catch (error) {
+            this.live.delete(id);
+            await lifetime.close();
+            vm.lastUsedAt = previousUsedAt;
+            vm.haReplicaActivation = previousActivation;
+            if (previousError !== undefined) vm.lastError = previousError;
+            throw error;
+          }
         }
         const dir = vmDir(id);
         // The deadline can pass while reserving ports or persisting startup state.
@@ -2063,6 +2078,7 @@ export class Machines extends EventEmitter {
         const attachments: BootAttachment[] = [];
         try {
           signal?.throwIfAborted();
+          checkDeadline();
           live.network = await this.network.attachVm({
             vmId: id, generation: randomUUID(), isolated: vm.managedNetwork === 'isolated' || vm.sandbox?.network === 'isolated',
             ipv6: vm.hardware?.ipv6, sshPort, forwards: vm.forwards,
@@ -2117,14 +2133,23 @@ export class Machines extends EventEmitter {
             }
           }
           signal?.throwIfAborted();
+          checkDeadline();
           if (attachments.filter(value => value.machine).length > 1)
             throw new AppError('实例机器类型提供者冲突', 409);
+          // Neither lastUsedAt (legacy) nor the write grant may survive an aborted
+          // preparation. Commit both together at the last gate before engine launch.
+          if (firstGrant)
+            await this.grantReplicaWrites(vm, live, {
+              ...firstGrant, remoteVmId: id, writeAuthorizedAt: new Date().toISOString(),
+            }, checkDeadline, signal);
         } catch (error) {
           this.live.delete(id);
-          vm.lastError = (error as Error).message;
+          if (!firstGrant || live.error) vm.lastError = live.error || (error as Error).message;
           this.emit('change');
-          try { await lifetime.close(); }
-          catch (cleanup) { throw new AppError(`实例启动资源清理尚未确认：${String(cleanup)}`, 503, 'VM_CLEANUP_PENDING'); }
+          await lifetime.close().catch(reason => {
+            vm.lastError = `实例启动资源清理尚未确认：${String(reason)}`;
+            throw new AppError(vm.lastError, 503, 'VM_CLEANUP_PENDING');
+          });
           throw error;
         }
         /**
@@ -2336,6 +2361,33 @@ export class Machines extends EventEmitter {
     socket.on('close', () => { live.serialConnected = false; });
     socket.on('data', (data) => this.log(id, data));
     live.serial = socket;
+  }
+
+  private async grantReplicaWrites(vm: VMRecord, live: Live,
+    grant: NonNullable<VMRecord['haReplicaActivation']>, checkDeadline: () => void, signal?: AbortSignal) {
+    const id = vm.id;
+    const check = () => {
+      signal?.throwIfAborted();
+      live.abort.signal.throwIfAborted();
+      if (this.records.get(id) !== vm || this.live.get(id) !== live || live.status !== 'starting' ||
+          vm.haRetirement || vm.haPromotion || replicaWriteAuthorized(vm))
+        throw new AppError('首次接管期间目标实例已变化', 409);
+      checkDeadline();
+    };
+    await this.publishRecords(next => {
+      const stored = next.get(id);
+      if (!stored || stored.createdAt !== vm.createdAt || stored.haRetirement || stored.haPromotion ||
+          replicaWriteAuthorized(stored))
+        throw new AppError('首次接管期间目标记录已变化', 409);
+      const admitted = { ...stored, haReplicaActivation: grant, lastUsedAt: live.startedAt };
+      replicaWriteAuthorized(admitted);
+      delete admitted.lastError;
+      next.set(id, admitted);
+    }, { check, signal, published: () => {
+      vm.haReplicaActivation = structuredClone(grant);
+      vm.lastUsedAt = live.startedAt;
+      delete vm.lastError;
+    } });
   }
 
   private async publishGuestReadiness(vm: VMRecord, live: Live) {

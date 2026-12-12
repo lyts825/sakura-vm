@@ -499,7 +499,9 @@ test('HTTPS failback authenticates exact source health and retire identity befor
       assert.equal(req.headers.authorization, `Bearer ${targetToken}`);
       assert.deepEqual(await input(req), { transferId: plan.transferId, remoteVmId,
         sourceVmId, snapshotId: plan.snapshotId, sha256: plan.sha256,
-        ...(url.pathname === '/peer/replica-retire' ? {} : { verifyDisk: true }) });
+        ...(url.pathname === '/peer/replica-retire' ? {} : { verifyDisk: true }),
+        ...(url.pathname === '/peer/replica-activate' ?
+          { activateBefore: new Date(Date.parse(plan.snapshotAt) + 60 * 60_000).toISOString() } : {}) });
       if (url.pathname === '/peer/replica-retire') {
         if (targetRunning) { res.writeHead(409); res.end('{}'); return; }
         retired = true; res.end(JSON.stringify({ id: retirementIdentity, retired: true })); return;

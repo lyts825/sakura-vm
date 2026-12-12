@@ -1013,7 +1013,7 @@ export interface VmHaPort {
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
    * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
    */
-  startHaReplica(id: string, identity: { sourceHostId: string; transferId: string; sourceVmId: string; snapshotId: string; sha256: string }, signal?: AbortSignal): Promise<VMView>;
+  startHaReplica(id: string, identity: { sourceHostId: string; transferId: string; sourceVmId: string; snapshotId: string; sha256: string }, signal?: AbortSignal, activateBefore?: string): Promise<VMView>;
 }
 export interface VmEnginePort {
   readonly engine: Pick<Engine, 'run' | 'runStatus' | 'version' | 'aarch64Available' | 'whpxAvailable'>;

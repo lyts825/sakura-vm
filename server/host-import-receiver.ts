@@ -416,7 +416,7 @@ export function createHostImportReceiver(
     activateReplica: async (input) => {
       const current = inspectReplica(input);
       if (current.status === 'stopped')
-        await machines.startHaReplica(input.remoteVmId, replicaIdentity(input), input.signal);
+        await machines.startHaReplica(input.remoteVmId, replicaIdentity(input), input.signal, input.activateBefore);
       const status = machines.state(input.remoteVmId);
       if (status !== 'starting' && status !== 'running')
         throw new AppError(`故障副本启动未保持运行状态：${status}`, 502);

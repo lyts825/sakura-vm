@@ -21,7 +21,7 @@ import { devicePassthroughPreview } from './device-passthrough-preview.ts';
 import { firmwareSupport } from './firmware.ts';
 import { gpuComputeInput, gpuComputeStatus } from './gpu-compute.ts';
 import { guestDnsDiagnostics } from './guest-dns.ts';
-import { checkHaFailover, haFailoverOptions } from './ha-failover.ts';
+import { captureHaSource, checkHaFailover, currentHaReplica, haFailoverOptions } from './ha-failover.ts';
 import { HaFailureMonitor } from './ha-failure-monitor.ts';
 
 import { hardwareCompatibility } from './hardware-compatibility.ts';
@@ -1055,22 +1055,39 @@ export class NextFeatures {
     if (spec.id === 'ha-failover') {
       if (!this.hostPeers) return { ready: false, executed: false, adapter,
         reason: '主机配对服务尚未启动。' };
+      const source = captureHaSource(this.machines, id), settings = JSON.stringify(configured);
       const checked = await checkHaFailover(this.machines, this.hostPeers,
         this.snapshotReplications, id, merged, configured?.enabled ?? true, signal,
         this.haLocalFailovers?.hasObservedLive(id) || false,
         this.haFailureMonitor.view(id)?.suspected || false);
+      const snapshotAt = this.machines.get(id).snapshots.find((item) => item.id === checked.replica?.snapshotId)?.createdAt;
       const witness = checked.policy.autoHostFailover
         ? await this.haHostFailover?.witnessStatus(id) ||
           { configured: false, error: '宿主失联接管服务未启用' }
         : null;
+      const latest = (await this.state()).settings[id]?.[spec.id];
+      signal?.throwIfAborted();
+      const candidate = currentHaReplica(this.machines, this.hostPeers, this.snapshotReplications, id,
+        checked.policy, checked.replica);
+      const unchanged = source.current() && settings === JSON.stringify(latest) &&
+        !!candidate && candidate.snapshotAt === snapshotAt;
       const blockers = [...checked.blockers];
+      if ((checked.hostPlanReady || checked.localProcessReady) && !unchanged)
+        blockers.push('检查期间来源、接管策略或副本发生变化，或副本已超时，请重新检查。');
       if (checked.policy.autoHostFailover) {
         if (!witness?.configured) blockers.push('独立见证节点未配置。');
         else if (witness.error) blockers.push(`独立见证节点：${witness.error}`);
-        else if (witness.phase !== 'source' || !witness.armed)
+        else if (witness.phase !== 'source' || !witness.armed || witness.recoveryHeld || witness.failback?.phase === 'pending')
           blockers.push('独立见证节点尚未确认布防。');
+        else if (witness.targetHostId !== checked.policy.targetHostId || witness.targetVmId !== checked.replica?.remoteVmId ||
+                 witness.failureThreshold !== checked.policy.failureThreshold)
+          blockers.push('见证布防的主机、副本或故障阈值与当前策略不一致。');
       }
-      return { ...checked, ready: checked.hostPlanReady && blockers.length === 0,
+      return { ...checked, ready: checked.hostPlanReady && unchanged && blockers.length === 0,
+        localProcessReady: checked.localProcessReady && unchanged,
+        hostPlanReady: checked.hostPlanReady && unchanged,
+        source: { vmId: id, state: this.machines.state(id) },
+        replica: checked.replica && candidate ? { ...checked.replica, ageMinutes: candidate.ageMinutes } : checked.replica,
         blockers, reason: blockers[0],
         monitor: this.haFailureMonitor.view(id),
         promotion: this.machines.get(id).haPromotion || null,

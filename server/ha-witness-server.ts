@@ -9,6 +9,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { AppError } from '../shared/errors.ts';
+import { replicaActivationDeadline } from '../shared/contracts/peer-transfer.ts';
 import { readJsonBody } from './http.ts';
 import {
   HaWitness,
@@ -179,6 +180,10 @@ export async function createHaWitnessActions(config: HaWitnessServerConfig, sign
     { basic: { username: vm.redfish.username, password: vm.redfish.password },
       ca: ca.get(vm.sourceVmId), fingerprint: vm.redfish.fingerprint,
       timeoutMs: 10_000 });
+  const requireOff = async (vm: ConfigVm) => {
+    if (redfishPowerState(await bmc(vm, 'GET', vm.redfish.systemPath), vm.redfish.systemUuid) !== 'Off')
+      throw new AppError('来源宿主已不再确认关闭，保持隔离并停止接管推进', 409);
+  };
   /**
    * 入口 / Entry: createHaWitnessActions.target.
    * 功能：在装配独立见证 HTTPS 服务及宿主动作中，执行此领域的具体处理步骤并返回其结果；本入口产生 `haHttpsRequest(new URL(path, vm.target.baseUrl).toString(), 'POST', body, { bearer: vm.target.token, fingerprint: vm.target.f…` 供上层消费（`ha-witness-server.ts`）。
@@ -196,6 +201,8 @@ export async function createHaWitnessActions(config: HaWitnessServerConfig, sign
       version?: unknown; id?: unknown };
     if (identity?.version !== 1 || identity.id !== vm.targetHostId)
       throw new AppError('目标主机身份与见证配置不一致', 409);
+    // The remote identity request can itself outlast a previous power check.
+    if (path === '/peer/replica-activate') await requireOff(vm);
     return haHttpsRequest(new URL(path, vm.target.baseUrl).toString(), 'POST', body,
       { bearer: vm.target.token, fingerprint: vm.target.fingerprint,
         timeoutMs: path.startsWith('/peer/replica-activate') ? 600_000 : 30_000, signal });
@@ -281,12 +288,7 @@ export async function createHaWitnessActions(config: HaWitnessServerConfig, sign
      * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
      * 拒绝 / Refusals: 条件 / conditions `redfishPowerState(await bmc(vm, 'GET', vm.redfish.systemPath), vm.redfish.systemUuid) !== 'Off'`; 异常 / errors `new AppError('来源宿主已不再确认关闭，保持隔离并停止接管推进', 409)`.
      */
-    confirmFence: async (identity) => {
-      const vm = entry(identity);
-      if (redfishPowerState(await bmc(vm, 'GET', vm.redfish.systemPath),
-        vm.redfish.systemUuid) !== 'Off')
-        throw new AppError('来源宿主已不再确认关闭，保持隔离并停止接管推进', 409);
-    },
+    confirmFence: (identity) => requireOff(entry(identity)),
     /**
      * 入口 / Entry: createHaWitnessActions.targetStatus.
      * 功能：在装配独立见证 HTTPS 服务及宿主动作中，执行此领域的具体处理步骤并返回其结果；本入口产生 `result.status as 'stopped' | 'starting' | 'running'` 供上层消费（`ha-witness-server.ts`）。
@@ -319,7 +321,8 @@ export async function createHaWitnessActions(config: HaWitnessServerConfig, sign
      */
     activate: async (identity, plan) => {
       const result = await target(entry(identity), '/peer/replica-activate',
-        { ...targetInput(plan), verifyDisk: true }) as { id?: string; status?: string };
+        { ...targetInput(plan), verifyDisk: true,
+          activateBefore: replicaActivationDeadline(plan.snapshotAt, plan.maxReplicaAgeMinutes) }) as { id?: string; status?: string };
       if (result?.id !== plan.remoteVmId ||
           !['starting', 'running'].includes(result.status || ''))
         throw new AppError('目标副本启动结果不一致', 409);

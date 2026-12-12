@@ -14,6 +14,57 @@ export const haFailoverOptions = z.object({
   autoHostFailover: z.boolean().default(false),
 }).strict();
 
+/** VM catalog reads are snapshots. The live handle identifies one boot even if timestamps repeat. */
+export function captureHaSource(machines: Machines, id: string) {
+  const live = machines.live?.get(id), startedAt = live?.startedAt, state = machines.state(id);
+  const identity = () => {
+    const vm = machines.get(id), enrollment = vm.haWitnessEnrollment;
+    return JSON.stringify([vm.createdAt, vm.lastUsedAt, vm.cpus, vm.memoryMiB, vm.haPromotion?.transferId,
+      enrollment?.registeredAt, enrollment?.targetHostId, enrollment?.failureThreshold]);
+  };
+  const initial = identity();
+  return { state, current: () => machines.live?.get(id) === live && live?.startedAt === startedAt &&
+    !live?.abort?.signal?.aborted && machines.state(id) === state && identity() === initial };
+}
+
+export function haReplicaAgeMinutes(snapshotAt?: string) {
+  const elapsed = snapshotAt ? Date.now() - Date.parse(snapshotAt) : NaN;
+  return Number.isFinite(elapsed) && elapsed >= 0 ? Math.ceil(elapsed / 60_000) : null;
+}
+
+type Replica = ReturnType<SnapshotReplicationsV1['view']>['entries'][number];
+type ReplicaKey = Pick<Replica, 'peerId' | 'snapshotId' | 'transferId' | 'remoteVmId' | 'sha256'>;
+
+function selectedReplica(machines: Machines, peers: HostPeersV1, replications: SnapshotReplicationsV1 | undefined,
+  id: string, targetHostId?: string) {
+  const peer = peers.view().outbound.find((item) => item.remoteId === targetHostId);
+  const snapshots = new Map(machines.get(id).snapshots.map((item) => [item.id, item.createdAt]));
+  let latest: Replica | undefined, snapshotAt = '';
+  if (peer) for (const entry of replications?.view().entries || []) {
+    if (entry.vmId !== id || entry.peerId !== peer.id || entry.status !== 'replicated' ||
+        !entry.remoteVmId || !entry.sha256) continue;
+    const at = snapshots.get(entry.snapshotId) || '';
+    if (!latest || at > snapshotAt || (at === snapshotAt && entry.createdAt > latest.createdAt)) {
+      latest = entry;
+      snapshotAt = at;
+    }
+  }
+  return { peer, latest: latest && { ...latest }, snapshotAt };
+}
+
+/** Re-read the pairing, selected transfer and source snapshot after asynchronous checks. */
+export function currentHaReplica(machines: Machines, peers: HostPeersV1, replications: SnapshotReplicationsV1 | undefined,
+  id: string, policy: z.output<typeof haFailoverOptions>, replica: ReplicaKey | null | undefined) {
+  if (!replica) return null;
+  const { latest, snapshotAt } = selectedReplica(machines, peers, replications, id, policy.targetHostId);
+  const ageMinutes = haReplicaAgeMinutes(snapshotAt);
+  if (!latest || latest.peerId !== replica.peerId || latest.transferId !== replica.transferId ||
+      latest.snapshotId !== replica.snapshotId || latest.remoteVmId !== replica.remoteVmId ||
+      latest.sha256 !== replica.sha256 || ageMinutes === null || ageMinutes > policy.maxReplicaAgeMinutes)
+    return null;
+  return { snapshotAt, ageMinutes };
+}
+
 /**
  * 入口 / Entry: checkHaFailover.
  * 功能：核对故障接管策略、目标配对、副本及见证前提，形成可执行性报告。
@@ -33,7 +84,8 @@ export async function checkHaFailover(machines: Machines, peers: HostPeersV1,
   failureSuspected = false) {
   const policy = haFailoverOptions.parse(raw);
   const vm = machines.get(id);
-  const sourceState = machines.state(id);
+  const source = captureHaSource(machines, id), sourceState = source.state;
+  const { peer, latest, snapshotAt } = selectedReplica(machines, peers, replications, id, policy.targetHostId);
   const blockers: string[] = [];
   if (!enabled) blockers.push('接管策略已禁用。');
   if (!policy.targetHostId) blockers.push('尚未选择已配对的目标主机。');
@@ -56,27 +108,7 @@ export async function checkHaFailover(machines: Machines, peers: HostPeersV1,
   if (policy.targetHostId && !target) blockers.push('目标主机未配对或当前没有资源观测。');
   if (target && !target.eligible)
     blockers.push(...target.reasons.map((reason) => `目标主机：${reason}`));
-  const peer = peers.view().outbound.find((item) => item.remoteId === policy.targetHostId);
-  const replicas = replications?.view().entries.filter((entry) =>
-    entry.vmId === id && entry.peerId === peer?.id && entry.status === 'replicated' &&
-    !!entry.remoteVmId && !!entry.sha256) || [];
-  /**
-   * 入口 / Entry: checkHaFailover.snapshotAt.
-   * 功能：从当前输入或状态计算 `vm.snapshots.find((item) => item.id === snapshotId)?.createdAt || ''`，供调用方后续验证或使用。
-   * Purpose: Computes `vm.snapshots.find((item) => item.id === snapshotId)?.createdAt || ''` from current inputs/state for the caller to validate or consume.
-   * 输入 / Inputs: snapshotId: string
-   * 输出 / Returns: `vm.snapshots.find((item) => item.id === snapshotId)?.createdAt || ''`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
-  const snapshotAt = (snapshotId: string) =>
-    vm.snapshots.find((item) => item.id === snapshotId)?.createdAt || '';
-  const latest = replicas.sort((a, b) =>
-    snapshotAt(b.snapshotId).localeCompare(snapshotAt(a.snapshotId)) ||
-    b.createdAt.localeCompare(a.createdAt))[0];
-  const snapshot = vm.snapshots.find((item) => item.id === latest?.snapshotId);
-  const ageMinutes = snapshot ? Math.max(0,
-    Math.ceil((Date.now() - Date.parse(snapshot.createdAt)) / 60_000)) : null;
+  signal?.throwIfAborted();
   let receiptVerified = false;
   let standbyStatus: Awaited<ReturnType<HostPeersV1['checkReplicaActivation']>>['status'] | null = null;
   if (latest && peer) {
@@ -96,9 +128,6 @@ export async function checkHaFailover(machines: Machines, peers: HostPeersV1,
   }
   if (!replications) blockers.push('快照复制服务尚未启用。');
   else if (!latest) blockers.push('目标主机没有已校验的实例副本。');
-  else if (ageMinutes === null) blockers.push('来源快照已不存在，无法计算副本数据时效。');
-  else if (ageMinutes > policy.maxReplicaAgeMinutes)
-    blockers.push(`副本数据已超过 ${policy.maxReplicaAgeMinutes} 分钟时效上限。`);
   if ((policy.autoProcessFailover || policy.autoHostFailover) &&
       latest?.remoteVmId && latest.sha256 &&
       peer && receiptVerified) {
@@ -109,6 +138,8 @@ export async function checkHaFailover(machines: Machines, peers: HostPeersV1,
         sha256: latest.sha256, sourceVmId: id, snapshotId: latest.snapshotId,
       }, signal);
       signal?.throwIfAborted();
+      if (!inspected.ready || inspected.id !== latest.remoteVmId)
+        throw new Error('目标检查回执与对应副本不一致');
       standbyStatus = inspected.status;
       if (standbyStatus !== 'stopped')
         blockers.push(`故障副本当前为 ${standbyStatus}，须停机后才能自动接管。`);
@@ -117,6 +148,16 @@ export async function checkHaFailover(machines: Machines, peers: HostPeersV1,
       blockers.push(`目标故障副本启动预检失败：${(error as Error).message}`);
     }
   }
+  const ageMinutes = haReplicaAgeMinutes(snapshotAt);
+  const unchanged = source.current() && !machines.get(id).haPromotion;
+  const candidate = currentHaReplica(machines, peers, replications, id, policy, latest);
+  const valid = !!candidate && candidate.snapshotAt === snapshotAt && unchanged;
+  if (!unchanged) blockers.push('预检期间来源实例或接管登记已变化，请重新检查。');
+  if (latest && ageMinutes === null) blockers.push('来源快照缺失或时间无效，无法确认副本数据时效。');
+  else if (ageMinutes !== null && ageMinutes > policy.maxReplicaAgeMinutes)
+    blockers.push(`副本数据已超过 ${policy.maxReplicaAgeMinutes} 分钟时效上限。`);
+  else if (latest && candidate?.snapshotAt !== snapshotAt)
+    blockers.push('预检期间配对、来源快照或目标副本发生变化，请重新检查。');
   if (!policy.autoHostFailover) {
     blockers.push('未启用独立见证节点接管；宿主失联不会自动启动副本。');
     blockers.push('仅本机确认 QEMU 进程退出时可使用持久栅栏启动副本。');
@@ -126,13 +167,11 @@ export async function checkHaFailover(machines: Machines, peers: HostPeersV1,
     (sourceState === 'error' || sourceState === 'stopped') &&
     !machines.live.has(id) && !vm.haPromotion && !!target?.eligible &&
     compatible && !!latest?.remoteVmId && !!latest?.sha256 &&
-    receiptVerified && standbyStatus === 'stopped' &&
-    ageMinutes !== null && ageMinutes <= policy.maxReplicaAgeMinutes;
+    receiptVerified && standbyStatus === 'stopped' && valid;
   const hostPlanReady = enabled && policy.autoHostFailover &&
     sourceState === 'running' && !vm.haPromotion && !!target?.eligible &&
     compatible && !!latest?.remoteVmId && !!latest.sha256 &&
-    receiptVerified && standbyStatus === 'stopped' &&
-    ageMinutes !== null && ageMinutes <= policy.maxReplicaAgeMinutes;
+    receiptVerified && standbyStatus === 'stopped' && valid;
   return {
     ready: false, executed: false, checkedAt: new Date().toISOString(),
     localProcessReady, hostPlanReady, processObservedInSession: processObserved,
