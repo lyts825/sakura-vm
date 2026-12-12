@@ -173,6 +173,14 @@ export const haRetirementSchema = z
   })
   .strict();
 export type HaRetirement = z.infer<typeof haRetirementSchema>;
+
+/** 只有同一份导入副本才能复用退役回执。 */
+export function matchesHaRetirement(receipt: HaRetirement, replica: Omit<HaRetirement, 'retiredAt'>) {
+  return haRetirementSchema.safeParse(receipt).success &&
+    receipt.sourceHostId === replica.sourceHostId && receipt.sourceVmId === replica.sourceVmId &&
+    receipt.transferId === replica.transferId && receipt.snapshotId === replica.snapshotId && receipt.sha256 === replica.sha256;
+}
+
 export const haReplicaActivationSchema = haRetirementSchema.omit({ retiredAt: true }).extend({
   remoteVmId: z.uuid(), writeAuthorizedAt: z.iso.datetime(),
 }).strict();

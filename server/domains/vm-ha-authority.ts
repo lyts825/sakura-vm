@@ -3,7 +3,7 @@
  * Module purpose: Owns VM witness enrollment, fencing and promotion identity; updates must match the original registration.
  */
 import { z } from 'zod';
-import { haPromotionSchema, haRetirementSchema, haWitnessEnrollmentSchema, type HaPromotion, type VMRecord } from '../../shared/contracts/vm.ts';
+import { haPromotionSchema, haRetirementSchema, haWitnessEnrollmentSchema, matchesHaRetirement, type HaPromotion, type VMRecord } from '../../shared/contracts/vm.ts';
 import { AppError } from '../../shared/errors.ts';
 
 export type VmHaAuthorityPorts = {
@@ -182,7 +182,9 @@ export class VmHaAuthority {
       this.ports.requireStopped(id);
       await guard?.();
       if (vm.haPromotion) {
-        if (vm.haPromotion.transferId !== promotion.transferId)
+        if (vm.haPromotion.transferId !== promotion.transferId || vm.haPromotion.peerId !== promotion.peerId ||
+            vm.haPromotion.targetHostId !== promotion.targetHostId || vm.haPromotion.remoteVmId !== promotion.remoteVmId ||
+            vm.haPromotion.snapshotId !== promotion.snapshotId || vm.haPromotion.sha256 !== promotion.sha256)
           throw new AppError('来源实例已有其他故障接管栅栏', 409);
         return vm.haPromotion;
       }
@@ -293,7 +295,11 @@ export class VmHaAuthority {
           vm.migrationOrigin.snapshotId !== identity.snapshotId ||
           vm.migrationOrigin.diskSha256 !== identity.sha256)
         throw new AppError('故障副本身份与导入记录不一致', 409);
-      if (vm.haRetirement) return vm.haRetirement;
+      if (vm.haRetirement) {
+        if (!matchesHaRetirement(vm.haRetirement, identity))
+          throw new AppError('故障副本退役回执与导入记录不一致', 409);
+        return vm.haRetirement;
+      }
       vm.haRetirement = { ...identity, retiredAt: new Date().toISOString() };
       try { await this.ports.save(vm); }
       catch (error) { delete vm.haRetirement; throw error; }

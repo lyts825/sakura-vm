@@ -7,6 +7,7 @@ import type { VmAccess as Machines } from './vm-access.ts';
 
 import type { HostPeerDependencies } from './host-peers.ts';
 import { AppError } from '../shared/errors.ts';
+import { matchesHaRetirement } from '../shared/contracts/vm.ts';
 import { haWitnessReplicaInventorySchema } from './ha-witness-core.ts';
 import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -251,14 +252,7 @@ export function createHostImportReceiver(
             snapshotId: origin.snapshotId,
             sha256: origin.diskSha256,
           };
-          if (
-            vm.haRetirement &&
-            ['sourceHostId', 'sourceVmId', 'transferId', 'snapshotId', 'sha256'].some(
-              (key) =>
-                vm.haRetirement![key as keyof typeof vm.haRetirement] !==
-                identity[key as keyof typeof identity],
-            )
-          )
+          if (vm.haRetirement && !matchesHaRetirement(vm.haRetirement, identity))
             throw new AppError('历史故障副本退役证据与导入记录不一致', 409);
           return {
             identity,
