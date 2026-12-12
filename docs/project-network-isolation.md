@@ -50,6 +50,8 @@ KDE 桌面保持每实例一个会话，使用启动项目持久 UID/GID 与独�
 
 设置 `SAKURA_SINGLE_APP_PRIVATE=1` 运行 `npm run test:single-app-windows` 验证私有图形窗口的进程命名空间、共享网络中没有 RFB 监听、既有会话绑定与停止清理；设置 `SAKURA_SINGLE_APP_BROWSER=1` 额外验证真实浏览器中的 noVNC 认证。
 
+[2.12.18](release-2.12.18.md) 和 [2.12.20](release-2.12.20.md) 分别在 Debian 12、Alpine 3.23.4 和 Ubuntu 24.04.5 的私有项目中验证了桌面连接及跨项目访问拒绝。桌面使用项目账号。单应用窗口和受管 Wayland 应用使用独立账号进入项目目录视图，原目录与文件仍归项目账号所有。发行版和协议差异见[图形桌面](linux-desktop.md)。
+
 `npm run test:project-desktop -- alpine`、`-- debian`、`-- ubuntu` 曾针对旧共享桌面账号入口在真实客户机和 Chromium 中验证完整 KDE、图形方式启动的 Konsole 的命名空间、保留的显示身份、跨项目连接拒绝、只读连接、停止与脱离会话子进程清理、双屏、实例及控制服务重启、停机修改配置和切换项目。测试使用独立数据目录，需要联网安装 KDE。
 
 `npm run test:build-farm -- alpine`、`-- debian`、`-- ubuntu` 在真实客户机验证构建目录、环境、私有网络、Windows DPAPI 密钥输出遮盖、节点重载及活动项目切换后的绑定、子目录和越界目录拒绝、同节点两槽并发与分别取消后的子进程清理。测试使用独立数据目录，不同步源码。

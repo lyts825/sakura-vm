@@ -4,7 +4,13 @@ KDE Plasma 桌面通过 noVNC 显示在浏览器内。支持 Alpine 的嵌套 KW
 
 软件包与固定系统适配器由管理员任务在清空环境、HOME=/、cwd=/ 下安装；不加载项目环境、密钥或 home 钩子。实际桌面正文和环境通过有界保护帧交给原生启动器，在降为项目 UID/GID 并关闭管理描述符后执行。Xvnc 与 Plasma、图形方式打开的终端及后代属于同一个原 UUID cgroup。
 
-auto、x11、wayland 会话偏好和单屏/横向双屏/纵向双屏、分辨率、缩放、主题、壁纸、强调色、面板与动画设置继续可用。偏好随原项目桌面绑定保存；应用设置先确认停止旧完整运行域，再启动新 UUID 会话。显示与身份环境由桌面管理，项目不能替换 HOME、DISPLAY、Xauthority、Wayland 或运行目录。原生 Wayland 入口缺失时明确拒绝。
+桌面和输入法安装会逐项核对本机软件包。依赖齐全时跳过软件源更新。缺少依赖或包状态异常时，客户机仍需访问相应的软件源。冷启动后若系统 D-Bus 未运行，管理任务会启动服务，等待套接字出现并复查依赖。
+
+建议先选「自动」。项目桌面优先使用已安装的 Plasma X11，只有 Wayland 入口时自动使用嵌套 Wayland。Alpine 3.23.4 实测只有 Plasma Wayland 入口。外层 Xvnc 和内层 XWayland 都可使用 X11 协议，不能据此判断系统安装了 Plasma X11。
+
+选择特定会话类型后，系统会先检查客户机是否有对应的启动入口。若缺少入口，系统保留运行中的原桌面和已保存的偏好。界面会提示可用选项，原桌面通过复核后仍可连接或停止。确认入口可用并核对原绑定后，应用设置会停止原运行域，再用新的 UUID 启动会话。
+
+偏好随项目桌面绑定保存，包括显示器布局、分辨率、缩放、主题、壁纸、强调色、面板和动画。显示与身份环境由桌面管理，项目不能替换 HOME、DISPLAY、Xauthority、Wayland 或运行目录。
 
 宿主 desktop-binding.json 第 2 版保存准确原账号、配置摘要、boot、完整 service/native 票据、保护帧摘要、构建与实际端点。状态、恢复、图形和应用准入复核原 cgroup device/inode、进程创建身份、实际 Plasma/Xvnc、UID 网络、原运行目录及 Xauthority。只读查询不安装、不重发 native 票据或启动桌面。更换项目时关闭不匹配的图形连接，须先保存工作并停止原会话。
 
@@ -26,7 +32,9 @@ Wayland 应用现在通过自己的 mount namespace 访问原项目路径的 idm
 
 ## 项目桌面验证
 
-[2.12.18](release-2.12.18.md) 在 Debian 12 的 `/run` 禁止执行挂载环境中验证了 X11 和嵌套 Wayland。项目 UID 20000 的两个会话均返回 1280×800 的 RFB 画面。另一项目使用 UID 20001，无法连接原桌面。另验证了 X11 冷启动恢复、[单应用窗口](single-app-windows.md)认证、[X11](x11-clipboard.md) 和 [Wayland](wayland-clipboard.md) 剪贴板策略与停止清理。Alpine 和 Ubuntu 的新项目桌面仍需独立联测。
+[2.12.18](release-2.12.18.md) 在 Debian 12 的 `/run` 禁止执行挂载环境中验证了 X11 和嵌套 Wayland。项目 UID 20000 的两个会话均返回 1280×800 的 RFB 画面。另一项目使用 UID 20001，无法连接原桌面。另验证了 X11 冷启动恢复、[单应用窗口](single-app-windows.md)认证、[X11](x11-clipboard.md) 和 [Wayland](wayland-clipboard.md) 剪贴板策略与停止清理。
+
+[2.12.20](release-2.12.20.md) 在 Ubuntu 24.04.5 验证了 X11 和嵌套 Wayland，在 Alpine 3.23.4 验证了冷启动后恢复 D-Bus、嵌套 Wayland 及不支持的 X11 会话切换。两个发行版均核对了项目 UID、跨项目访问拒绝、独立窗口认证、目录权限和停止清理。
 
 一次 Wayland 探测在 `GUARD_IDENTITY` 阶段被拒绝，随后三轮安装、就绪和停止均通过。具体原因尚未确认。后续报错若有已知原生错误码，界面会显示该码，保留拒绝行为。排查时请记录操作、阶段及错误码。
 
