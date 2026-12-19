@@ -632,6 +632,7 @@
   },
   "sources": {
     "Sakura Sans": [
+      "src/app/InstanceForms.tsx",
       "src/DeliveryPanel.tsx",
       "src/delivery-*.ts",
       "server/delivery-*.ts",

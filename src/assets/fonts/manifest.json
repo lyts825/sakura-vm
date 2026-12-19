@@ -5,13 +5,13 @@
     "source": "https://raw.githubusercontent.com/google/fonts/e44c4b011a820c2cbe2fd2cfa8052037d7edb571/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
     "sourceGitBlob": "fb0637bafbcd804fe32152370a1225990745b4bc",
     "file": "sakura-sans-ui.woff2",
-    "bytes": 176408,
-    "glyphs": 820,
+    "bytes": 179208,
+    "glyphs": 830,
     "weights": [
       400,
       700
     ],
-    "sha256": "ccf2de818578f7f93f17dc9a9ac736d5a9d772a9e5109988de21876da5115225"
+    "sha256": "952e3a7f6e5d691a06ba498fdfeb33bcf2430e51bab89852854a05e98726afba"
   },
   {
     "family": "Sakura Serif",
@@ -47,12 +47,12 @@
     "source": "https://raw.githubusercontent.com/google/fonts/e44c4b011a820c2cbe2fd2cfa8052037d7edb571/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
     "sourceGitBlob": "fb0637bafbcd804fe32152370a1225990745b4bc",
     "file": "sakura-sans-packs.woff2",
-    "bytes": 38776,
-    "glyphs": 137,
+    "bytes": 36456,
+    "glyphs": 129,
     "weights": [
       400,
       700
     ],
-    "sha256": "36d7aa24d426662ac1c5d78d6c8b3105f9058f1fc5b0107518601211c1cb50ae"
+    "sha256": "a67286c7d85197ab3c874b60b28fd7cd0e01b504f57542a67994f45b4a109a8f"
   }
 ]
