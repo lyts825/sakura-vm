@@ -28,7 +28,7 @@ import { WaylandClipboard } from './wayland-clipboard.ts';
 import { ProjectDesktops, type DesktopStartPins } from './desktop-project.ts';
 
 type DesktopBoot = { live: DesktopStartPins['live']; startedAt: string };
-type DesktopRequest = DesktopBoot & { abort: AbortController; stopping?: boolean };
+type DesktopRequest = DesktopBoot & { abort: AbortController; stopping?: boolean; recovering?: boolean };
 type Operation = DesktopRequest & {
   view: DesktopView;
   sessionRejected?: boolean;
@@ -218,6 +218,7 @@ export class Desktops {
       const previous = this.requests.get(id);
       if (live.status !== 'running' || (previous && this.sameBoot(id, previous)) || this.machines.incidentLocked?.(id)) continue;
       const request = this.claim(id, live);
+      request.recovering = !!this.projectDesktop;
       const recovered = this.restore(id, request).catch((error: Error) => {
         if (this.current(id, request) && !this.operations.has(id))
           this.operations.set(id, { ...request,
@@ -226,7 +227,10 @@ export class Desktops {
               preferences: defaultDesktopPreferences } });
       });
       this.pending.add(recovered);
-      void recovered.finally(() => this.pending.delete(recovered));
+      void recovered.finally(() => {
+        request.recovering = false;
+        this.pending.delete(recovered);
+      });
     }
   };
 
@@ -314,7 +318,10 @@ export class Desktops {
     }
     if (operation) return { ...operation.view, ...(this.workspaces && !bound ? {
       bindingMismatch: operation.view.projectId !== this.workspaces.projects.current(id) } : {}) };
-    if (this.projectDesktop) return this.projectDesktop.view(id, bound);
+    if (this.projectDesktop) {
+      const request = this.requests.get(id);
+      return this.projectDesktop.view(id, bound, !!request?.recovering && this.current(id, request));
+    }
     const commands = desktopCommands(vm.distro, defaultDesktopPreferences);
     const result = await this.machines.exec(id, commands.probe, 10000);
     const status = result.stdout.trim();

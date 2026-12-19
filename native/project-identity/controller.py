@@ -1854,9 +1854,18 @@ def egress_nnp_snapshot(parent, manager):
         refuse(error.code, changed(error))
 
 
+# 只在控制器内部保存已消失的 PID 集合，不把完整进程树写入回执。
+# Keep departed PIDs within the controller. Do not include the process tree in the response.
+class ExitedSshSession(Refusal):
+    def __init__(self, manager, pid, departed):
+        super().__init__('EGRESS_NNP_PROCESS_CHANGED', dict(manager=manager, pid=pid, service='sshd',
+                         reason='ssh-session-exited', stage='session-candidate'))
+        self.departed = departed
+
+
 # 按固定映像、创建时刻和父链检查 root 服务的实际 NNP；普通 SSH 子进程需证明可信监听者归属，替代对象拒绝。
 # Verify live root services’ NNP from pinned images, births and ancestry; SSH children need trusted-listener ownership proof.
-def egress_nnp_live(value, manager):
+def egress_nnp_live(value, manager, *, departed=frozenset()):
     # Proc directory FDs pin the actual process while its start ticks, image and
     # cgroup are checked. Neither a process title alone nor a stale PID file is
     # accepted as proof that an ordinary root daemon has the required flag.
@@ -1897,6 +1906,8 @@ def egress_nnp_live(value, manager):
     systemd_descriptor = None
     try:
         processes = egress_nnp_snapshot(parent, manager)
+        if not departed.isdisjoint(processes):
+            refuse('EGRESS_NNP_PROCESS_CHANGED', {'reason': 'process-pid-reused'})
         # Only the verified controller's real, all-root ancestor chain proves
         # an already authenticated Root administration connection. A mutable
         # sshd title naming "root" is not authentication evidence. The listener
@@ -1912,16 +1923,43 @@ def egress_nnp_live(value, manager):
         if os.getpid() not in root_ancestors:
             refuse('EGRESS_NNP_PROCESS_CHANGED', {'manager': manager, 'reason': 'controller-process-not-root-or-missing',
                    'pid': os.getpid()})
-        listeners = {}
+        listeners, verified_pids = {}, set()
+        # 重新准入只允许短时 root 管理会话整组退出。任何活动后代、旧凭证或身份不明都保留拒绝。
+        # Require the entire short-lived root session to be gone. A live descendant or used identity disqualifies it.
+        def exited_session(candidate):
+            children = {}
+            for item in processes.values():
+                children.setdefault(item['parentPid'], []).append(item)
+            missing, pending = set(), [candidate]
+            while pending:
+                node = pending.pop()
+                pid = node['pid']
+                if len(missing) >= 32 or pid in missing or pid in root_ancestors or pid in verified_pids or \
+                   node['uids'] != [0] * 4 or node['nnp'] != 1 or listener_image(node) or \
+                   egress_nnp_birth(parent, pid) is not None:
+                    return
+                missing.add(pid)
+                pending.extend(children.get(pid, ()))
+            raise ExitedSshSession(manager, candidate['pid'], missing)
+
         # 重采关键身份和映像字段，发现进程消失、替换或状态漂移就拒绝。
         # Resample key process/image fields and refuse disappearance, replacement or drift.
-        def checked(process):
+        def checked(process, *, first_session_read=False):
             current = egress_nnp_process(parent, process['pid'])
             fields = ('pid', 'parentPid', 'startTicks', 'executable', 'uids', 'nnp', 'caps', 'cgroupName')
             image_fields = ('st_dev', 'st_ino', 'st_uid', 'st_mode')
-            if current is None or any(current[key] != process[key] for key in fields) or \
+            detail = {'manager': manager, 'pid': process['pid'], 'service': 'sshd'}
+            if current is None:
+                # 读取失败不等于进程已退出。只有再次核对 /proc 才能区分已消失的会话和无法读取的身份。
+                # A failed read is not proof of exit. Recheck /proc before classifying a vanished session.
+                if first_session_read:
+                    exited_session(process)
+                stage = 'session-candidate' if first_session_read else 'authority-recheck'
+                refuse('EGRESS_NNP_PROCESS_CHANGED', dict(detail, reason='ssh-process-unavailable', stage=stage))
+            if any(current[key] != process[key] for key in fields) or \
                any(getattr(current['image'], key) != getattr(process['image'], key) for key in image_fields):
-                refuse('EGRESS_NNP_PROCESS_CHANGED', {'manager': manager, 'pid': process['pid'], 'service': 'sshd'})
+                refuse('EGRESS_NNP_PROCESS_CHANGED', dict(detail, reason='ssh-process-changed'))
+            verified_pids.add(process['pid'])
             return current
         # 判断已核实映像候选中是否包含受支持 SSH 服务。
         # Determine whether verified image candidates include a supported SSH service.
@@ -1974,7 +2012,7 @@ def egress_nnp_live(value, manager):
                     if not ssh_image(current):
                         break
                     seen.add(current['pid'])
-                    current = checked(current)
+                    current = checked(current, first_session_read=not trail)
                     protected(current)
                     trail.append(current)
                     if current['pid'] == listener['pid']:
@@ -2040,7 +2078,7 @@ def egress_nnp_live(value, manager):
                     if not systemd_ssh_image(current) or current['cgroupName'] not in (scope, authority['ControlGroup']):
                         break
                     seen.add(current['pid'])
-                    current = checked(current)
+                    current = checked(current, first_session_read=not trail)
                     protected(current)
                     trail.append(current)
                     if current['pid'] == listener['pid']:
@@ -2145,10 +2183,26 @@ def egress_nnp_live(value, manager):
 # 先检查持久配置，再检查需要的 systemd 用户服务和真实进程 NNP。
 # Check durable configuration, required systemd user service and actual live-process NNP.
 def egress_nnp_check(value):
-    manager = egress_nnp_configuration()
-    if manager == 'systemd':
-        egress_systemd_nnp(('user@' + str(value['uid']) + '.service',))
-    egress_nnp_live(value, manager)
+    # 每轮均从持久配置和用户服务开始。
+    # Re-read the durable policy and user service on every admission.
+    def policy():
+        manager = egress_nnp_configuration()
+        if manager == 'systemd':
+            egress_systemd_nnp(('user@' + str(value['uid']) + '.service',))
+        return manager
+
+    manager = policy()
+    try:
+        egress_nnp_live(value, manager)
+    except ExitedSshSession as error:
+        # 不复用失败轮次的任何授权。重新读取策略和服务，完整检查新进程，且不重放调用方的写操作。
+        # Discard all prior evidence. Repeat only the read-only checks, including newly born processes.
+        deadline = time.monotonic() + 15
+        if policy() != manager or time.monotonic() >= deadline:
+            raise
+        egress_nnp_live(value, manager, departed=error.departed)
+        if time.monotonic() >= deadline:
+            refuse('EGRESS_NNP_PROCESS_CHANGED', {'manager': manager, 'reason': 'ssh-session-recheck-deadline'})
 
 
 # 为所有预留身份恢复出站防护，包括未完成账号；先检查启动守卫，再按精确记录提交规则。

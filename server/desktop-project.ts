@@ -339,18 +339,10 @@ export class ProjectDesktops {
     return binding;
   }
   /**
-   * 入口 / Entry: ProjectDesktops.view.
-   * 功能：在管理项目桌面的启动、恢复与停止中，读取或核对领域状态并构造调用方可消费的结果；本入口产生 `{ status: 'unavailable', log: '', preferences: defaultDesktopPreferences }` / `{ status: 'error', log: '', error: legacy().message, preferences: defaultDesktopPreferences, projectId: binding.projectId, di…` 供上层消费（`ProjectDesktops`）。
-   * Purpose: Reads/verifies domain state and constructs a caller-facing result in `ProjectDesktops`; this entry produces `{ status: 'unavailable', log: '', preferences: defaultDesktopPreferences }` / `{ status: 'error', log: '', error: legacy().message, preferences: defaultDesktopPreferences, projectId: binding.projectId, di…` for its caller. Module context: Owns project desktop startup, recovery and stopping, retaining legacy or unconfirmed cleanup tickets for inspection.
-   * 处理：通过 `this.machines.state`, `this.bindings.read`, `legacy`, `this.machines.exec` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.machines.state`, `this.bindings.read`, `legacy`, `this.machines.exec`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `this.machines.state(id) !== 'running'`; `binding?.version === 1`; `['ready', 'starting'].includes(observed.stdout.trim())`.
-   * 输入 / Inputs: id: string; bound: default=false
-   * 输出 / Returns: Promise<DesktopView>；结果来自 / values from `{ status: 'unavailable', log: '', preferences: defaultDesktopPreferences }`; `{ status: 'error', log: '', error: legacy().message, preferences: defaultDesktopPreferences, projectId: binding.projectId, di…`; `{ status: 'error', log: '', error: legacy().message, preferences: defaultDesktopPreferences }`.
-   * 副作用 / Effects: `this.machines.exec`; `observed.stdout.trim`; `this.installed`.
-   * 拒绝 / Refusals: 条件 / conditions `!binding`; `observed.code !== 0`; 异常 / errors `new AppError('无法审阅旧 Desktop 状态', 502)`.
+   * 冷启动时由恢复流程核验旧绑定。并发查询仅报告启动中，不能据此接入桌面。
+   * During boot, restoration owns validation of the old binding. A concurrent status read cannot grant access.
    */
-  async view(id: string, bound = false): Promise<DesktopView> {
+  async view(id: string, bound = false, recovering = false): Promise<DesktopView> {
     if (this.machines.state(id) !== 'running') return { status: 'unavailable', log: '', preferences: defaultDesktopPreferences };
     const binding = await this.bindings.read(id);
     if (binding?.version === 1) return { status: 'error', log: '', error: legacy().message, preferences: defaultDesktopPreferences,
@@ -370,12 +362,12 @@ export class ProjectDesktops {
         return { status: 'error', log: '', error: legacy().message, preferences: defaultDesktopPreferences };
       return { status: await this.installed(id) ? 'stopped' : 'not-installed', log: '', preferences: defaultDesktopPreferences };
     }
-    if (binding.state === 'running') await this.verified(id, binding);
-    const status = binding.state === 'running' ? 'ready' : binding.state === 'stopped' ? 'stopped' : binding.state === 'review' ? 'error' : 'starting';
+    if (!recovering && binding.state === 'running') await this.verified(id, binding);
+    const status = recovering ? 'starting' : binding.state === 'running' ? 'ready' : binding.state === 'stopped' ? 'stopped' : binding.state === 'review' ? 'error' : 'starting';
     return { status, log: '', preferences: binding.preferences, projectId: binding.projectId,
       directory: binding.directory, networkIsolation: binding.networkIsolation,
       ...(!bound && ['ready', 'starting'].includes(status) && binding.projectId !== this.workspaces.projects.current(id) ? { bindingMismatch: true } : {}),
-      ...(binding.state === 'review' ? { cleanupPending: true,
+      ...(!recovering && binding.state === 'review' ? { cleanupPending: true,
         error: 'Desktop 原完整票据尚未完成清理，请重试停止；没有接管其他会话' } : {}) };
   }
   /**

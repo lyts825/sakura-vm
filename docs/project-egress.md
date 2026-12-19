@@ -20,11 +20,13 @@ systemd 为系统 SSH、cron、at、用户会话及 `user@.service` 添加 Requi
 
 OpenRC 标准 SSH 若在统一 cgroup 挂载前启动，可通过受控 PIDfile 中已核对的真实 Root 监听器确认归属。接受连接和拆分的 SSH helper 必须沿真实内核父子链追溯该监听器，每个节点仍须 NNP=1，并再次核对原创建时间、父进程、映像、账号、能力及 cgroup。孤立或被重新挂接的进程、未知父节点、身份变化和错角色的 PIDfile 均拒绝，进程标题本身不会授予归属。托管 SSH 状态保留实际出站准入失败原因，状态读取不会修复配置或开放失败入口。
 
-systemd 的 PAM 登录会把 SSH 会话移入对应的 `session-*.scope`。该路径只接受仍能沿最多 128 个真实 SSH 映像节点追溯到标准 `ssh.service`/`sshd.service` 监听器的会话，包括普通账号和拆分的 session/auth helper。监听器必须符合受控 systemctl 文件描述符返回的 loaded、active/running、有效 NNP、MainPID 和准确 ControlGroup；链中每个节点仍须 NNP=1，且只能位于原会话 scope 或该服务域。准入结束前重新读取服务权威并核对所有已使用节点的原身份；未知或孤立的父链、重新挂接、UID/能力/映像变化及任何权威漂移均拒绝。scope 名称和进程标题不会单独授予归属。标准服务域的原快速路径不增加 systemctl 查询；PAM 路径缓存两种服务的查询，每个已使用服务在检查前后各一次，总计至多四次，沿用固定查询超时。
+systemd 的 PAM 登录会把 SSH 会话移入对应的 `session-*.scope`。该路径只接受仍能沿最多 128 个真实 SSH 映像节点追溯到标准 `ssh.service`/`sshd.service` 监听器的会话，包括普通账号和拆分的 session/auth helper。监听器必须符合受控 systemctl 文件描述符返回的 loaded、active/running、有效 NNP、MainPID 和准确 ControlGroup；链中每个节点仍须 NNP=1，且只能位于原会话 scope 或该服务域。准入结束前重新读取服务权威并核对所有已使用节点的原身份；未知或孤立的父链、重新挂接、UID/能力/映像变化及任何权威漂移均拒绝。scope 名称和进程标题不会单独授予归属。标准服务域的原快速路径不增加 systemctl 查询；PAM 路径缓存两种服务的查询。每轮核验对用到的服务各查询两次，分别在检查前后执行，每轮总计至多四次，沿用固定查询超时。
 
 systemd 的首次提交顺序为：保存 pending 归属、持久写入全部策略文件和启动链接、执行 `daemon-reload`、保存 applied 归属。以后只读核对仍发现管理器需要重新加载时，返回 `PROJECT_IDENTITY_EGRESS_NNP_PENDING`；管理员核对原配置并执行 `systemctl daemon-reload` 后重试原意图。恢复不初始化另一套账号或放宽原限制。
 
 准入开始时会完整采集 `/proc` 进程身份，随后最多进行三次增量 PID 列举。每次列举发现的新 PID，包括最后一次发现的 PID，都须实际读取完整身份并进入原准入检查；已记录 PID 核对内核 startTicks，拒绝 PID 复用。新增进程不会仅因程序名称、UID 或 cgroup 被视为无害。最后一次列举是本次观察边界，无法原子排除之后的进程出生。尚未用于服务或账号授权的首轮读取若遇到身份变化，最多尝试三轮完整读取；首轮保持原时限，后续读取和增量列举共用十五秒窗口，无等待，并逐个核对读取前后及列举前后的时限，宿主原四十秒总预算不变。新增 SSH 或项目 UID 仍须通过同样的 NNP、能力及归属检查。身份变化、复用或超出窗口时保留拒绝，并返回固定原因、阶段及尝试次数；已使用的服务权威或 SSH 父链变化不重试，也不会重启或终止既有进程。
+
+从 2.12.23 起，短时 SSH 会话在首次核对归属前退出时，控制器可以重新核验一次。重查仅适用于短时 root 会话。该会话及采集到的所有后代合计不得超过 32 个进程，都必须已设置 `NoNewPrivs`，且内核已逐一确认这些 PID 消失。监听器、控制器的祖先进程和已经用于核验的节点不适用。控制器丢弃上一轮结果，在 15 秒内重新核对持久策略、服务和全部进程。若原 PID 重现、服务管理器变化、进程身份无法读取或再次核验失败，控制器仍拒绝准入。整个过程不会重放上层写操作。
 
 完整进程读取缺失时，另外通过固定目录描述符读取内核 stat：只有已离开 `/proc`、状态为 Z/X 的退出进程，或 flags 含固定 PF_KTHREAD 位的内核线程可以略过。仍存活的普通进程读取不完整、stat/flags 未知或读取失败均拒绝，不能凭进程标题略过。字段和状态来自 [Linux proc 实现](https://github.com/torvalds/linux/blob/v6.1/fs/proc/array.c)，固定 PF_KTHREAD 位来自 [Linux 调度定义](https://github.com/torvalds/linux/blob/v6.1/include/linux/sched.h)。
 
