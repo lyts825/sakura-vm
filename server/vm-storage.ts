@@ -17,6 +17,7 @@ import { storageGrowth, type StorageLease } from './storage-runtime.ts';
 
 const qcow2Info = z.object({
   format: z.literal('qcow2'),
+  'virtual-size': z.number().int().nonnegative().optional(),
   encrypted: z.boolean().optional(),
   'backing-filename': z.string().optional(),
   snapshots: z.array(z.object({

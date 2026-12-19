@@ -30,6 +30,8 @@ const owners: Record<string, Domain> = {
   'server/domains/peer-migration-sessions': 'peer-sessions',
   'server/domains/peer-replica-operations': 'replication',
   'server/domains/vm-disk-encryption': 'storage',
+  'server/domains/vm-deletion': 'storage',
+  'server/domains/vm-resize': 'storage',
   'server/domains/vm-snapshots': 'storage',
   'server/domains/vm-storage-placement': 'storage',
   'server/domains/sandbox-lifetimes': 'sandbox',

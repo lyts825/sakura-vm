@@ -2,6 +2,8 @@
  * 模块职责：管理虚拟机目录、运行生命周期与领域端口，协调启动、停止、快照、迁移和资源清理。
  * Module purpose: Owns VM catalogues, lifecycles and domain ports, coordinating startup, shutdown, snapshots, migration and cleanup.
  */
+import { VmDeletion } from './domains/vm-deletion.ts';
+import { resizeRecoveryMessage, VmResize } from './domains/vm-resize.ts';
 import { VmDiskEncryption } from './domains/vm-disk-encryption.ts';
 import { snapshotRecoveryMessage, VmSnapshots } from './domains/vm-snapshots.ts';
 import { VmStoragePlacement } from './domains/vm-storage-placement.ts';
@@ -69,7 +71,6 @@ import { bootGuardStatus, recordBootAttempt, resetBootGuard } from './boot-guard
 import {
   diskEncryptionSchema,
   encryptedDriveOption,
-  encryptedImageOptions,
   openDiskSecret,
   qemuSecretObject,
   withDiskSecret,
@@ -331,32 +332,25 @@ export class Machines extends EventEmitter {
     let released = false;
     return () => { if (!released) { released = true; this.maintenance = false; } };
   }
-  /**
-   * 入口 / Entry: Machines.constructor.
-   * 功能：建立 Machines 的管理虚拟机目录、运行生命周期与领域端口上下文，绑定本实例使用的依赖、初始状态及下述字段。
-   * Purpose: Constructs the Machines context for this module's responsibility: Owns VM catalogues, lifecycles and domain ports, coordinating startup, shutdown, snapshots, migration and cleanup. Instance dependencies and initial fields are bound below.
-   * 输入 / Inputs: engine: Engine; network: Pick<NetworkRuntime, 'attachVm'> default=networkRuntime
-   * 输出 / Returns: 初始化后的实例 / initialized instance.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
   constructor(public engine: Engine, readonly network: Pick<NetworkRuntime, 'attachVm'> = networkRuntime) {
     super();
   }
-  /**
-   * 入口 / Entry: Machines.init.
-   * 功能：在管理虚拟机目录、运行生命周期与领域端口中，初始化并核对当前领域状态；处理结果记录到 `this.incidentLocks`, `r.sandbox`, `r.diskEncryption`（`Machines`）。
-   * Purpose: Initializes and verifies current domain state in `Machines`; the outcome is recorded in `this.incidentLocks`, `r.sandbox`, `r.diskEncryption`. Module context: Owns VM catalogues, lifecycles and domain ports, coordinating startup, shutdown, snapshots, migration and cleanup.
-   * 处理：通过 `mkdir`, `this.storagePools.init`, `readStore`, `join` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `mkdir`, `this.storagePools.init`, `readStore`, `join`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `r.diskEncryption !== undefined`; `r.haPromotion !== undefined`; `r.haRetirement !== undefined`.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: `mkdir`; `createSchema.parse`; `this.records.set`; `this.migrationCompletions.set`; 更新 / updates `this.incidentLocks`, `r.sandbox`, `r.diskEncryption`, `r.haPromotion`.
-   * 拒绝 / Refusals: 条件 / conditions `!Array.isArray(locks) || locks.some((id) => typeof id !== 'string')`; `r.sandbox !== undefined`; `r.forwards.length`; 异常 / errors `new Error('应急锁定状态损坏')`; `new Error('沙箱不允许额外端口转发')`.
-   * 失败处理：catch 分支执行 `if (e.code !== 'ENOENT') throw e;`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `if (e.code !== 'ENOENT') throw e;`; these statements determine whether a failure is absorbed or rejected again.
-   */
+
+  // Change notifications observe an already published state. A broken observer must
+  // neither fail the writer nor prevent the other observers from receiving it.
+  override emit(event: string | symbol, ...args: any[]): boolean {
+    if (event !== 'change') return super.emit(event, ...args);
+    const listeners = this.rawListeners(event);
+    const report = (error: unknown) => console.warn('实例变更通知失败', (error as Error)?.message);
+    for (const listener of listeners) {
+      try {
+        const result = Reflect.apply(listener, this, args);
+        if (result instanceof Promise) void result.catch(report);
+      } catch (error) { report(error); }
+    }
+    return listeners.length > 0;
+  }
+
   async init() {
     await mkdir(VM_ROOT, { recursive: true });
     await this.storagePools.init();
@@ -364,8 +358,9 @@ export class Machines extends EventEmitter {
     if (!Array.isArray(locks) || locks.some((id) => typeof id !== 'string'))
       throw new Error('应急锁定状态损坏');
     this.incidentLocks = new Set(locks);
-    try {
-      const records = JSON.parse(await readFile(join(DATA, 'machines.json'), 'utf8')) as VMRecord[];
+    const records = await readStore<VMRecord[] | undefined>(join(DATA, 'machines.json'), () => undefined);
+    if (records !== undefined) {
+      if (!Array.isArray(records)) throw new AppError('实例清单格式无效', 503);
       for (const r of records) {
         vmDir(r.id);
         createSchema.parse({
@@ -427,11 +422,13 @@ export class Machines extends EventEmitter {
         if (r.liveMigrationFence?.completion)
           this.migrationCompletions.set(r.id, migrationDigest(r.liveMigrationFence));
       }
-    } catch (e: any) {
-      if (e.code !== 'ENOENT') throw e;
+      await this.deletions.recover();
     }
     for (const vm of this.records.values()) {
       await this.disks.recover(vm);
+      // An inconclusive resize blocks this disk only. The next locked action retries it.
+      try { await this.resizes.recover(vm); }
+      catch { continue; }
       try {
         await this.snapshots.recover(vm);
         await this.snapshots.recoverLegacy(vm);
@@ -800,16 +797,7 @@ export class Machines extends EventEmitter {
      * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
      */
     busy: id => this.locks.has(id),
-    /**
-     * 入口 / Entry: Machines.remove.
-     * 功能：把本层请求转交 `this.deleteInternal`，沿用该实现的结果与失败路径。
-     * Purpose: Delegates this request to `this.deleteInternal` and propagates the provider result or rejection.
-     * 输入 / Inputs: id; allowIncident
-     * 输出 / Returns: `this.deleteInternal(id, allowIncident)`.
-     * 副作用 / Effects: `this.deleteInternal`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
-    remove: (id, allowIncident) => this.deleteInternal(id, allowIncident),
+    remove: (id, allowIncident) => this.deletions.remove(id, allowIncident),
     /**
      * 入口 / Entry: Machines.log.
      * 功能：把本层请求转交 `this.log`，沿用该实现的结果与失败路径。
@@ -966,6 +954,11 @@ export class Machines extends EventEmitter {
     this.operations.add(operation);
     try {
       const live = this.live.get(id);
+      if (this.resizes.needsRecovery(id)) {
+        if (live) throw new AppError(resizeRecoveryMessage, 409, 'DISK_RESIZE_RECOVERY_PENDING');
+        await this.resizes.recover(this.get(id));
+        if (!allowIncident) this.requireUnlocked(id);
+      }
       return await (live ? vmLifetime(id, live).exclusive(action, allowFailedExecutions) : action());
     } finally {
       this.locks.delete(id);
@@ -1022,7 +1015,7 @@ export class Machines extends EventEmitter {
    * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
    */
   state(id: string): VMStatus {
-    return this.live.get(id)?.status || (this.get(id).lastError ? 'error' : 'stopped');
+    return this.live.get(id)?.status || (this.get(id).lastError || this.resizes.needsRecovery(id) ? 'error' : 'stopped');
   }
   /**
    * 入口 / Entry: Machines.view.
@@ -1040,7 +1033,7 @@ export class Machines extends EventEmitter {
     const disk = await stat(join(vmDir(id), 'disk.qcow2')).catch(() => null);
     return {
       ...vm,
-      lastError: this.live.get(id)?.error || vm.lastError,
+      lastError: this.live.get(id)?.error || (this.resizes.needsRecovery(id) ? resizeRecoveryMessage : vm.lastError),
       status: this.state(id),
       poweredOn: this.live.has(id),
       startedAt: this.live.get(id)?.startedAt,
@@ -3191,80 +3184,27 @@ export class Machines extends EventEmitter {
       return this.view(id);
     });
   }
-  /**
-   * 入口 / Entry: Machines.resize.
-   * 功能：在管理虚拟机目录、运行生命周期与领域端口中，执行此领域的具体处理步骤并返回其结果；本入口产生 `this.locked(id, async () => { const vm = this.get(id); this.requireMutableConfig(vm); this.requireStopped(id); if (diskGiB <=…` 供上层消费（`Machines`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `Machines`; this entry produces `this.locked(id, async () => { const vm = this.get(id); this.requireMutableConfig(vm); this.requireStopped(id); if (diskGiB <=…` for its caller. Module context: Owns VM catalogues, lifecycles and domain ports, coordinating startup, shutdown, snapshots, migration and cleanup.
-   * 处理：通过 `this.locked` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.locked`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; diskGiB: number; signal: AbortSignal optional
-   * 输出 / Returns: `this.locked(id, async () => { const vm = this.get(id); this.requireMutableConfig(vm); this.requireStopped(id); if (diskGiB <=…`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 拒绝 / Refusals: 条件 / conditions `!Number.isInteger(diskGiB) || diskGiB > 128`; 异常 / errors `new AppError('磁盘容量必须是 2–128 GiB 的整数')`.
-   */
+  private readonly resizes = new VmResize({
+    get: id => this.get(id),
+    view: id => this.view(id),
+    requireMutable: vm => this.requireMutableConfig(vm),
+    requireStopped: id => this.requireStopped(id),
+    requireUnlocked: id => this.requireUnlocked(id),
+    locked: (id, work) => this.locked(id, work),
+    check: async () => captureOperationCheck()(),
+    engine: () => this.engine,
+    withDiskSecret: (vm, work) => this.withDiskSecret(vm, work),
+    backup: vm => this.createSnapshot(vm, '扩容前自动备份'),
+    save: vm => this.save(vm.id, vm),
+    changed: () => { this.emit('change'); },
+  });
+
   async resize(id: string, diskGiB: number, signal?: AbortSignal) {
-    if (!Number.isInteger(diskGiB) || diskGiB > 128) throw new AppError('磁盘容量必须是 2–128 GiB 的整数');
-    /**
-     * 入口 / Entry: Machines.resize.callback@1665.
-     * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.locked）。
-     * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.locked).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `this.view(id)`.
-     * 副作用 / Effects: `this.createSnapshot`; `this.save`; `this.emit`; 更新 / updates `shot.diskGiB`, `vm.diskGiB`, `vm.pendingResize`.
-     * 拒绝 / Refusals: 条件 / conditions `diskGiB <= vm.diskGiB`; `vm.snapshots.length >= 20`; 异常 / errors `new AppError('仅支持扩容，目标容量必须大于当前容量')`; `new AppError('请先删除一个快照，为扩容前备份留出位置')`.
-     */
-    return this.locked(id, async () => {
-      const vm = this.get(id);
-      this.requireMutableConfig(vm);
-      this.requireStopped(id);
-      if (diskGiB <= vm.diskGiB) throw new AppError('仅支持扩容，目标容量必须大于当前容量');
-      if (vm.snapshots.length >= 20) throw new AppError('请先删除一个快照，为扩容前备份留出位置');
-      signal?.throwIfAborted();
-      // Before disk growth was supported, all snapshots shared the VM's capacity.
-      // Record that size before the first expansion so legacy restores stay accurate.
-      for (const shot of vm.snapshots) shot.diskGiB ??= vm.diskGiB;
-      await this.createSnapshot(vm, '扩容前自动备份');
-      // QEMU metadata updates are allowed to finish even if the request leaves.
-      if (vm.diskEncryption)
-        await this.withDiskSecret(vm, (file) => this.engine.run('sakura-img', [
-          'resize', '--object', qemuSecretObject(file), '--image-opts',
-          encryptedImageOptions(join(vmDir(id), 'disk.qcow2')), `${diskGiB}G`,
-        ]));
-      else await this.engine.run('sakura-img', [
-        'resize', '-f', 'qcow2', join(vmDir(id), 'disk.qcow2'), `${diskGiB}G`,
-      ]);
-      vm.diskGiB = diskGiB;
-      vm.pendingResize = true;
-      await this.save(id);
-      this.emit('change');
-      return this.view(id);
-    });
+    return this.resizes.resize(id, diskGiB, signal);
   }
-  /**
-   * 入口 / Entry: Machines.completeResize.
-   * 功能：把本层请求转交 `this.locked`，沿用该实现的结果与失败路径。
-   * Purpose: Delegates this request to `this.locked` and propagates the provider result or rejection.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `this.locked(id, async () => { const vm = this.get(id); vm.pendingResize = false; await this.save(id); this.emit('change'); })`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
   async completeResize(id: string) {
-    /**
-     * 入口 / Entry: Machines.completeResize.callback@1693.
-     * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.locked）。
-     * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.locked).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-     * 副作用 / Effects: `this.save`; `this.emit`; 更新 / updates `vm.pendingResize`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
-    return this.locked(id, async () => {
-      const vm = this.get(id);
-      vm.pendingResize = false;
-      await this.save(id);
-      this.emit('change');
-    });
+    return this.resizes.complete(id);
   }
   /**
    * 入口 / Entry: Machines.requireStopped.
@@ -3328,17 +3268,6 @@ export class Machines extends EventEmitter {
     };
     this.on('incident-lockdown', lockdown);
     try {
-      /**
-       * 入口 / Entry: Machines.withRescue.callback@1726.
-       * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.locked）。
-       * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.locked).
-       * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-       * 输出 / Returns: `await work(rescueId, combined)`.
-       * 副作用 / Effects: `this.createInternal`; `this.startInternal`; `this.deleteInternal`; 更新 / updates `rescueId`.
-       * 拒绝 / Refusals: 条件 / conditions `source.sandbox`; `source.diskEncryption`; `this.state(rescueId) !== 'starting' || Date.now() >= deadline`; 异常 / errors `new AppError('救援目标必须是普通实例', 409)`; `new AppError('加密实例的只读救援尚不支持密钥挂载', 409)`.
-       * 收尾：退出 try 区域时始终执行 `if (rescueId && this.records.has(rescueId)) { phase('停止并清理临时救援系统'); await this.terminateSandbox(rescueId); // During host clo…`；这些步骤也适用于异常退出。
-       * Finalization: Leaving the try region always executes `if (rescueId && this.records.has(rescueId)) { phase('停止并清理临时救援系统'); await this.terminateSandbox(rescueId); // During host clo…`; these steps also apply to exceptional exits.
-       */
       return await this.locked(sourceId, async () => {
         const source = this.get(sourceId);
         this.requireStopped(sourceId);
@@ -3435,7 +3364,7 @@ export class Machines extends EventEmitter {
             phase('停止并清理临时救援系统');
             await this.terminateSandbox(rescueId);
             // During host close, init will clean the expired rescue record next time.
-            if (!this.closing) await this.deleteInternal(rescueId, true);
+            if (!this.closing) await this.deletions.remove(rescueId, true);
           }
         }
       });
@@ -3778,72 +3707,35 @@ export class Machines extends EventEmitter {
   async moveStoragePool(id: string, targetPoolId: string, signal?: AbortSignal, log: (text: string) => void = () => {}) {
     return this.storagePlacement.moveStoragePool(id, targetPoolId, signal, log);
   }
-  /**
-   * 入口 / Entry: Machines.delete.
-   * 功能：把本层请求转交 `this.deleteInternal`，沿用该实现的结果与失败路径。
-   * Purpose: Delegates this request to `this.deleteInternal` and propagates the provider result or rejection.
-   * 输入 / Inputs: id: string; expected: MigrationFingerprint optional
-   * 输出 / Returns: `this.deleteInternal(id, false, expected)`.
-   * 副作用 / Effects: `this.deleteInternal`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+  private readonly deletions = new VmDeletion({
+    pools: this.storagePools,
+    records: this.records,
+    get: id => this.get(id),
+    locked: (id, work, allowIncident) => this.locked(id, work, allowIncident),
+    requireStopped: id => this.requireStopped(id),
+    fingerprint: id => this.fingerprint(id),
+    commit: (vm, allowIncident) => {
+      const { id } = vm;
+      return this.publishRecords(next => { next.delete(id); }, {
+        check: () => {
+          if (this.get(id) !== vm) throw new AppError('实例已变化，请刷新后重试', 409);
+          if (!allowIncident) this.requireUnlocked(id);
+          this.requireStopped(id);
+        },
+        published: () => {
+          this.records.delete(id);
+          this.logs.delete(id);
+          this.storagePools.unbind(id);
+          this.migrationRuns.delete(id);
+          this.migrationCompletions.delete(id);
+          this.emit('change');
+        },
+      });
+    },
+  });
+
   async delete(id: string, expected?: MigrationFingerprint) {
-    return this.deleteInternal(id, false, expected);
-  }
-  /**
-   * 入口 / Entry: Machines.deleteInternal.
-   * 功能：把本层请求转交 `this.locked`，沿用该实现的结果与失败路径。
-   * Purpose: Delegates this request to `this.locked` and propagates the provider result or rejection.
-   * 输入 / Inputs: id: string; allowIncident: default=false; expected: MigrationFingerprint optional
-   * 输出 / Returns: `this.locked('storage-pools', () => this.locked( id, async () => { this.get(id); this.requireStopped(id); if (this.storagePool…`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
-  private async deleteInternal(id: string, allowIncident = false,
-    expected?: MigrationFingerprint) {
-    /**
-     * 入口 / Entry: Machines.deleteInternal.callback@2013.
-     * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.locked）。
-     * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.locked).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-     * 副作用 / Effects: `this.records.delete`; `this.logs.delete`; `this.save`; `this.migrationRuns.delete`; `this.migrationCompletions.delete`.
-     * 拒绝 / Refusals: 条件 / conditions `this.storagePools.hasPendingCleanup(id)`; `expected`; `current.recordHash !== expected.recordHash || current.diskSize !== expected.diskSize || current.diskMtimeMs !== expected.disk…`; 异常 / errors `new AppError('请先清理存储池迁移的旧副本，再删除实例', 409)`; `new AppError('源实例在迁移后已变化，保留源实例，请重新预览', 409)`.
-     */
-    return this.locked('storage-pools', () => this.locked(
-      id,
-      /**
-       * 中文功能：要求停止、无旧池清理且迁移指纹未变；见证仍登记时拒绝，删除目录并保存移除后清理运行映射。
-       * English: Requires stopped state, no old-pool cleanup and unchanged migration fingerprint; refuses enrolled witnesses, deletes storage/persists removal and clears run mappings.
-       * 所属 / Owner: Machines.deleteInternal.
-       * 输入 / Inputs: 无显式参数 / no explicit parameters.
-       */
-      async () => {
-        this.get(id);
-        this.requireStopped(id);
-        if (this.storagePools.hasPendingCleanup(id))
-          throw new AppError('请先清理存储池迁移的旧副本，再删除实例', 409);
-        if (expected) {
-          const current = await this.fingerprint(id);
-          if (current.recordHash !== expected.recordHash ||
-              current.diskSize !== expected.diskSize ||
-              current.diskMtimeMs !== expected.diskMtimeMs)
-            throw new AppError('源实例在迁移后已变化，保留源实例，请重新预览', 409);
-        }
-        const vm = this.get(id);
-        if (vm.haWitnessEnrollment)
-          throw new AppError('请先在故障接管策略中撤销见证登记，再删除实例',
-            409, 'HA_WITNESS_ENROLLED');
-        await this.removeVmDirectory(vm);
-        this.records.delete(id);
-        this.logs.delete(id);
-        await this.save(id);
-        this.storagePools.unbind(id);
-        this.migrationRuns.delete(id);
-        this.migrationCompletions.delete(id);
-      },
-      allowIncident,
-    ));
+    return this.deletions.remove(id, false, expected);
   }
   /**
    * 入口 / Entry: Machines.editSnapshot.
