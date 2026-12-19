@@ -1,4 +1,5 @@
-/** Disk growth is irreversible. Reconcile the original disk before admitting further changes. */
+/** 磁盘扩容不可逆，必须先核对原盘才能继续修改。
+ * Disk growth is irreversible. Reconcile the original disk before admitting further changes. */
 import { lstat, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -39,23 +40,31 @@ type Ports = Pick<VmLockPort, 'locked' | 'requireStopped' | 'requireUnlocked'> &
 export class VmResize {
   private readonly pending = new Set<string>();
 
+  // 通过实例服务执行快照、磁盘命令和清单提交。
+  // Delegate snapshot, disk and catalogue operations to the VM service.
   constructor(private readonly ports: Ports) {}
 
+  // 返回当前实例是否需要先恢复，再接受下一项操作。
+  // Report whether this VM needs reconciliation before another operation.
   needsRecovery(id: string) { return this.pending.has(id); }
 
+  // 先保存目标容量和客户机扩展状态，再更新共享实例对象。
+  // Persist capacity and guest growth state before changing the shared record.
   private async publish(vm: VMRecord, diskGiB: number, pendingResize: boolean) {
     await this.ports.save({ ...vm, diskGiB, pendingResize });
     vm.diskGiB = diskGiB;
     vm.pendingResize = pendingResize;
   }
 
+  // 删除恢复文件成功后才允许后续操作跳过核对。
+  // Clear the recovery flag only after removing the journal.
   private async finish(id: string) {
     await rm(journal(id), { force: true });
     this.pending.delete(id);
   }
 
-  /** Never issue a second resize to resolve a lost acknowledgement. The backup tag
-   * links the journal to this disk, even after the data directory has moved. */
+  // 核对原快照和真实容量以恢复清单，绝不重放扩容命令。
+  // Use the original snapshot and observed capacity to recover without repeating resize.
   async recover(vm: VMRecord) {
     const { id } = vm;
     const file = journal(id);
@@ -89,6 +98,8 @@ export class VmResize {
     }
   }
 
+  // 在实例锁内备份原盘并记录目标，未确认结果留待下次核对。
+  // Back up and record the target under lock and retain uncertain outcomes for reconciliation.
   async resize(id: string, target: number, signal?: AbortSignal) {
     if (!capacity.safeParse(target).success) throw new AppError('磁盘容量必须是 2–128 GiB 的整数');
     const retry = this.pending.has(id);
@@ -137,6 +148,8 @@ export class VmResize {
     });
   }
 
+  // 客户机完成扩展后持久清除待办标志。
+  // Persist completion of guest filesystem growth.
   complete(id: string) {
     return this.ports.locked(id, async () => {
       const vm = this.ports.get(id);

@@ -1,4 +1,5 @@
-/** The catalogue is the commit point. No instance files move while the VM is still registered. */
+/** 清单写入成功后才能移动或清理实例目录。
+ * The catalogue is the commit point. No instance files move while the VM is still registered. */
 import { randomUUID } from 'node:crypto';
 import { lstat, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -29,6 +30,8 @@ type Ports = Pick<VmLockPort, 'locked' | 'requireStopped'> & {
 
 const journal = (id: string) => join(DATA, '.vm-delete-' + checkedId(id) + '.json');
 
+// 只把路径不存在视为缺失，保留目录身份所需的整数精度。
+// Treat only a missing path as absent and keep full filesystem ID precision.
 async function inspect(path: string) {
   return lstat(path, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') throw error;
@@ -36,6 +39,8 @@ async function inspect(path: string) {
   });
 }
 
+// 以设备号、文件号和创建时间识别原目录，拒绝链接。
+// Identify a directory by device, inode and birth time and reject links.
 async function identity(path: string) {
   const entry = await inspect(path);
   if (!entry) return;
@@ -44,6 +49,8 @@ async function identity(path: string) {
   return [entry.dev, entry.ino, entry.birthtimeNs].join(':');
 }
 
+// 检查普通文件、记录格式和实例标识后返回删除意图。
+// Read a deletion intent only from a regular file matching the requested VM.
 async function readDeletion(id: string) {
   const file = journal(id);
   const info = await inspect(file);
@@ -55,8 +62,12 @@ async function readDeletion(id: string) {
 }
 
 export class VmDeletion {
+  // 通过注入的锁、清单和存储池操作协调删除。
+  // Coordinate removal through the supplied lock, catalogue and pool operations.
   constructor(private readonly ports: Ports) {}
 
+  // 要求目录恰好是指定存储池下该实例的直接子目录。
+  // Require the exact VM directory immediately below the selected pool.
   private async directory(id: string, poolId: string) {
     const root = await this.ports.pools.ensure(poolId);
     const dir = this.ports.pools.directory(id, poolId);
@@ -64,6 +75,8 @@ export class VmDeletion {
     return { root, dir };
   }
 
+  // 清单仍有实例时撤销删除意图，否则只清理身份匹配的原目录。
+  // Cancel an uncommitted intent or retire only the original directory after commit.
   private async finish(entry: Deletion) {
     const { vmId, poolId, transaction, directory } = entry;
     if (!this.ports.records.has(vmId)) {
@@ -86,6 +99,8 @@ export class VmDeletion {
   }
 
   // Only a successfully read catalogue can establish that deletion committed.
+  // 逐条恢复已知格式的意图，无法确认时保留原记录。
+  // Resume known intents independently and retain inconclusive records.
   async recover() {
     for (const name of await readdir(DATA)) {
       const id = /^\.vm-delete-([a-f0-9-]{36})\.json$/.exec(name)?.[1];
@@ -99,6 +114,8 @@ export class VmDeletion {
     }
   }
 
+  // 持有存储池和实例锁时复核迁移来源，依次保存意图、提交清单、清理目录。
+  // Recheck the source under both locks, persist intent, commit the catalogue and retire files.
   remove(id: string, allowIncident: boolean, expected?: MigrationFingerprint) {
     return this.ports.locked('storage-pools', () => this.ports.locked(id, async () => {
       const vm = this.ports.get(id);

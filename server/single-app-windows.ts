@@ -59,15 +59,7 @@ export const singleAppViewSchema = z.object({ id: z.uuid(), vmId: z.uuid(), prog
 }).strict();
 export type SingleAppWindowView = z.infer<typeof singleAppViewSchema>;
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
-/**
- * 入口 / Entry: callback@67.
- * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（z.object().strict().superRefine）。
- * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (z.object().strict().superRefine).
- * 输入 / Inputs: value; ctx
- * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
- * 副作用 / Effects: `ctx.addIssue`.
- * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
- */
+
 export const singleAppRunRecordSchema = z.object({ version: z.literal(1), id: z.uuid(), vmId: z.uuid(),
   program: singleAppProgram, args: singleAppInput.shape.args, resolution: singleAppInput.shape.resolution,
   clipboard: singleAppClipboard, startedAt: z.string(), projectId: z.string().regex(/^(default|[a-f0-9]{16})$/),
@@ -97,14 +89,9 @@ export const singleAppRunRecordSchema = z.object({ version: z.literal(1), id: z.
     ctx.addIssue({ code: 'custom', message: '单应用持久运行记录不完整' });
 });
 type Session = z.infer<typeof singleAppRunRecordSchema>;
-/**
- * 入口 / Entry: sessionReceipt.
- * 功能：从当前输入或状态计算 `{ runId: session.id, bootId: session.bootId, projectId: session.projectId, vmId: session.vmId, program: session.program, args…`，供调用方后续验证或使用。
- * Purpose: Computes `{ runId: session.id, bootId: session.bootId, projectId: session.projectId, vmId: session.vmId, program: session.program, args…` from current inputs/state for the caller to validate or consume.
- * 输入 / Inputs: session: Session
- * 输出 / Returns: `{ runId: session.id, bootId: session.bootId, projectId: session.projectId, vmId: session.vmId, program: session.program, args…`.
- * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
- */
+
+// 保留窗口启动时的身份和配置，供原会话释放租约时核对。
+// Capture launch identity and settings for original-session lease retirement.
 function sessionReceipt(session: Session) {
   return { runId: session.id, bootId: session.bootId, projectId: session.projectId, vmId: session.vmId,
     program: session.program, args: session.args, resolution: session.resolution, clipboard: session.clipboard,
@@ -119,47 +106,18 @@ type Preparation = Awaited<ReturnType<ProjectTerminals['prepare']>>;
 type Options = { deferInitialization?: boolean; rootDirectory?: string; terminals?: Pick<ProjectTerminals, 'prepare' | 'close'>;
   scopes?: Pick<ProjectRunScopes, 'identity'>; identities?: Pick<ProjectIdentities, 'install'>;
   control?: Pick<SingleAppControl, 'install' | 'call' | 'streamCommand' | 'recover' | 'legacy' | 'prepareRun'>;
-  /**
-   * 签名 / Signature: Options.nativeBuild.
-   * 功能：为管理单应用窗口、剪贴板策略和持久运行记录声明 nativeBuild 的输入与结果契约，所属容器为 Options。
-   * Purpose: Declares the input/result contract for nativeBuild in Options. Module responsibility: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-   * 输出 / Returns: Promise<string>.
-   * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
-   * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
-   */
   nativeBuild?: () => Promise<string>; exitPollMs?: number };
-/**
- * 入口 / Entry: same.
- * 功能：从当前输入或状态计算 `JSON.stringify(left) === JSON.stringify(right)`，供调用方后续验证或使用。
- * Purpose: Computes `JSON.stringify(left) === JSON.stringify(right)` from current inputs/state for the caller to validate or consume.
- * 输入 / Inputs: left: unknown; right: unknown
- * 输出 / Returns: `JSON.stringify(left) === JSON.stringify(right)`.
- * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
- */
+
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
-/**
- * 入口 / Entry: sameRun.
- * 功能：从当前输入或状态计算 `Object.keys(left).every(key => key === 'phase' || left[key as keyof typeof left] === right[key as keyof typeof right])`，供调用方后续验证或使用。
- * Purpose: Computes `Object.keys(left).every(key => key === 'phase' || left[key as keyof typeof left] === right[key as keyof typeof right])` from current inputs/state for the caller to validate or consume.
- * 输入 / Inputs: left: z.infer<typeof projectIdentityRunSchema>; right: z.infer<typeof projectIdentityRunSchema>
- * 输出 / Returns: `Object.keys(left).every(key => key === 'phase' || left[key as keyof typeof left] === right[key as keyof typeof right])`.
- * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
- */
+
+// 允许阶段推进，要求所有运行标识保持一致。
+// Allow phase changes while matching all run identifiers.
 function sameRun(left: z.infer<typeof projectIdentityRunSchema>, right: z.infer<typeof projectIdentityRunSchema>) {
   return Object.keys(left).every(key => key === 'phase' || left[key as keyof typeof left] === right[key as keyof typeof right]);
 }
-/**
- * 入口 / Entry: matchOriginal.
- * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`single-app-windows.ts`）。
- * Purpose: Executes the domain-specific processing steps and returns their outcome in `single-app-windows.ts`; the calls and state transitions below complete the operation. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
- * 处理：通过 `immutable.some`, `same`, `inline.some` 协调依赖；下列分支决定是否继续、返回或拒绝。
- * Processing: Coordinates its dependencies through `immutable.some`, `same`, `inline.some`; the branches below determine continuation, return or refusal.
- * 输入 / Inputs: old: Session; session: Session
- * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
- * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
- * 拒绝 / Refusals: 条件 / conditions `immutable.some(key => !same(old[key], session[key])) || (old.run && !same(old.run, session.run)) || (old.receipt && (!session…`; 异常 / errors `new AppError('单应用原持久票据已变化，保留原记录', 409, 'SINGLE_APP_HOST_CHANGED')`.
- */
+
+// 合并登记时拒绝替换启动参数、项目归属和已确认的回执。
+// Reject changes to launch arguments, project ownership or established receipt fields during merge.
 function matchOriginal(old: Session, session: Session) {
   const immutable = ['id', 'vmId', 'program', 'args', 'resolution', 'clipboard', 'startedAt', 'projectId', 'directory',
     'networkIsolation', 'configVersion', 'bootId', 'build', 'nativeBuild', 'identity'] as const;
@@ -172,17 +130,9 @@ function matchOriginal(old: Session, session: Session) {
           .some(key => old.receipt![key] !== null && !same(old.receipt![key], session.receipt![key])))))
     throw new AppError('单应用原持久票据已变化，保留原记录', 409, 'SINGLE_APP_HOST_CHANGED');
 }
-/**
- * 入口 / Entry: origin.
- * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `appOriginSchema.parse({ identity: session.identity, run: session.run, program: session.program, args: session.args, resolutio…` 供上层消费（`single-app-windows.ts`）。
- * Purpose: Executes the domain-specific processing steps and returns their outcome in `single-app-windows.ts`; this entry produces `appOriginSchema.parse({ identity: session.identity, run: session.run, program: session.program, args: session.args, resolutio…` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
- * 处理：通过 `appOriginSchema.parse` 协调依赖；下列分支决定是否继续、返回或拒绝。
- * Processing: Coordinates its dependencies through `appOriginSchema.parse`; the branches below determine continuation, return or refusal.
- * 输入 / Inputs: session: Pick<Session, 'identity' | 'run' | 'program' | 'args' | 'resolution' | 'clipboard' | …
- * 输出 / Returns: AppOrigin；结果来自 / values from `appOriginSchema.parse({ identity: session.identity, run: session.run, program: session.program, args: session.args, resolutio…`.
- * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
- * 拒绝 / Refusals: 条件 / conditions `!session.run`; 异常 / errors `new AppError('单应用原完整运行票据尚未确认', 503, 'SINGLE_APP_RUN_PENDING')`.
- */
+
+// 以完整运行票据和原启动参数构造客户机请求。
+// Build guest requests from the complete run ticket and original launch settings.
 function origin(session: Pick<Session, 'identity' | 'run' | 'program' | 'args' | 'resolution' | 'clipboard' | 'configVersion'>): AppOrigin {
   if (!session.run) throw new AppError('单应用原完整运行票据尚未确认', 503, 'SINGLE_APP_RUN_PENDING');
   return appOriginSchema.parse({ identity: session.identity, run: session.run, program: session.program, args: session.args,
@@ -196,54 +146,23 @@ const activeExitChecks = new WeakMap<object, Map<string, Promise<void>>>();
 export class SingleAppWindows {
   private sessions = new Map<string, Session>();
   private loaded = new Map<string, Promise<void>>();
-  private leases = new Map<string,
-  /**
-   * 中文功能：登记 SingleAppWindows.leases 的资源退役能力，按返回类型允许同步完成或异步等待。
-   * English: Registers resource-retirement capability for SingleAppWindows.leases, allowing synchronous completion or asynchronous waiting according to its result type.
-   * 所属 / Owner: SingleAppWindows.leases.
-   * 输入 / Inputs: 无显式参数 / no explicit parameters.
-   * 结果 / Result: `void | Promise<void>`.
-   */
-  () => void | Promise<void>>();
+  private leases = new Map<string, () => void | Promise<void>>();
   private livePins = new Map<string, Live>();
-  private sessionListeners = new Map<string, Set<
-  /**
-   * 中文功能：为 SingleAppWindows.sessionListeners 登记事件、状态变化或阶段结束通知，接收本声明规定的事件数据。
-   * English: Registers event/state-change/phase-completion notification for SingleAppWindows.sessionListeners using its declared event data.
-   * 所属 / Owner: SingleAppWindows.sessionListeners.
-   * 输入 / Inputs: 无显式参数 / no explicit parameters.
-   * 结果 / Result: `void`.
-   */
-  () => void>>();
+  private sessionListeners = new Map<string, Set<() => void>>();
   private pending = new Set<Promise<unknown>>();
   private watchers = new Map<string, NodeJS.Timeout>();
   private readonly exitChecks: Map<string, Promise<void>>;
   private closed = false;
   private closeAbort = new AbortController();
-  /**
-   * 签名 / Signature: SingleAppWindows.removeConfigGuard.
-   * 功能：为管理单应用窗口、剪贴板策略和持久运行记录声明 removeConfigGuard 的输入与结果契约，所属容器为 SingleAppWindows。
-   * Purpose: Declares the input/result contract for removeConfigGuard in SingleAppWindows. Module responsibility: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-   * 输出 / Returns: void.
-   * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
-   * Contract: Defines the call shape and performs no I/O itself; the implementation performs domain validation and effects.
-   */
   private removeConfigGuard?: () => void;
   private terminals?: Pick<ProjectTerminals, 'prepare' | 'close'>;
   private scopes: Pick<ProjectRunScopes, 'identity'>;
   private identities: Pick<ProjectIdentities, 'install'>;
   private control: Pick<SingleAppControl, 'install' | 'call' | 'streamCommand' | 'recover' | 'legacy' | 'prepareRun'>;
   private initialized = false;
-  /**
-   * 入口 / Entry: SingleAppWindows.constructor.
-   * 功能：建立 SingleAppWindows 的管理单应用窗口、剪贴板策略和持久运行记录上下文，绑定本实例使用的依赖、初始状态及下述字段。
-   * Purpose: Constructs the SingleAppWindows context for this module's responsibility: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets. Instance dependencies and initial fields are bound below.
-   * 输入 / Inputs: machines: Machines; workspaces: WorkspacesV1 optional; options: Options default={}
-   * 输出 / Returns: 初始化后的实例 / initialized instance.
-   * 副作用 / Effects: 更新 / updates `this.terminals`, `this.scopes`, `this.identities`, `this.control`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 关联实例、项目和窗口控制器，按需延后注册监听器。
+  // Bind the VM, workspace and window services and optionally defer listener registration.
   constructor(private machines: Machines, private workspaces?: WorkspacesV1, private options: Options = {}) {
     const host = vmHostIdentity(machines);
     this.exitChecks = activeExitChecks.get(host) || new Map<string, Promise<void>>();
@@ -254,33 +173,13 @@ export class SingleAppWindows {
     this.control = options.control || new SingleAppControl(machines);
     if (!options.deferInitialization) this.init();
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.init.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，初始化并核对当前领域状态；本入口产生 `void` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Initializes and verifies current domain state in `SingleAppWindows`; this entry produces `void` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.workspaces.beforeConfigChange`, `this.machines.on`, `projectTerminalsFor`, `this.machines.off` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.workspaces.beforeConfigChange`, `this.machines.on`, `projectTerminalsFor`, `this.machines.off`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `this.initialized`.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: 更新 / updates `this.removeConfigGuard`, `this.terminals`, `this.initialized`.
-   * 拒绝 / Refusals: 条件 / conditions `this.closed`; 异常 / errors `new AppError('单应用服务已关闭', 503)`; `error`.
-   * 失败处理：catch 分支执行 `this.machines.off('change', this.onChange);`; `this.machines.off('incident-lockdown', this.onLock);`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `this.machines.off('change', this.onChange);`; `this.machines.off('incident-lockdown', this.onLock);`; these statements determine whether a failure is absorbed or rejected again.
-   */
+
+  // 安装项目配置保护，防止未结束的窗口丢失原目录或网络归属。
+  // Guard project settings so active windows retain their original directory and network.
   init() {
     if (this.closed) throw new AppError('单应用服务已关闭', 503);
     if (this.initialized) return;
     try {
-      /**
-       * 入口 / Entry: SingleAppWindows.init.callback@151.
-       * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（this.workspaces.beforeConfigChange）。
-       * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (this.workspaces.beforeConfigChange).
-       * 输入 / Inputs: id; previous; next
-       * 输出 / Returns: `void`.
-       * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-       * 拒绝 / Refusals: 条件 / conditions `[...this.sessions.values()].some(session => session.vmId === id && session.projectId === (previous._workspace || 'default') &…`; 异常 / errors `new AppError('请先停止此项目的单应用窗口并确认原运行清理，再修改目录或网络隔离模式', 409, 'SINGLE_APP_RUNS_MUST_STOP')`.
-       */
       this.removeConfigGuard = this.workspaces?.beforeConfigChange(async (id, previous, next) => {
         if (previous.directory === next.directory && (previous.networkIsolation || 'host') === (next.networkIsolation || 'host')) return;
         await this.load(id);
@@ -301,31 +200,13 @@ export class SingleAppWindows {
       throw error;
     }
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.file.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `join(this.options.rootDirectory || vmDir(id), 'single-app-runs.json')` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `join(this.options.rootDirectory || vmDir(id), 'single-app-runs.json')` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `join`, `vmDir` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `join`, `vmDir`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `join(this.options.rootDirectory || vmDir(id), 'single-app-runs.json')`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 定位当前实例的单应用会话登记。
+  // Locate the VM’s single-application session register.
   private file(id: string) { return join(this.options.rootDirectory || vmDir(id), 'single-app-runs.json'); }
-  /**
-   * 入口 / Entry: SingleAppWindows.readJournal.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，读取或核对领域状态并构造调用方可消费的结果；本入口产生 `journal` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Reads/verifies domain state and constructs a caller-facing result in `SingleAppWindows`; this entry produces `journal` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `journalSchema.parse`, `readStore`, `this.file`, `journal.sessions.some` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `journalSchema.parse`, `readStore`, `this.file`, `journal.sessions.some`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `journal`.
-   * 副作用 / Effects: 更新 / updates `journal`.
-   * 拒绝 / Refusals: 条件 / conditions `journal.sessions.some(session => session.vmId !== id)`; 异常 / errors `new AppError('单应用主机登记无法核对，保留原记录', 409, 'SINGLE_APP_HOST_CHANGED')`; `new AppError('单应用登记属于其他实例', 409, 'SINGLE_APP_HOST_CHANGED')`.
-   * 失败处理：catch 分支执行 `throw new AppError('单应用主机登记无法核对，保留原记录', 409, 'SINGLE_APP_HOST_CHANGED');`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `throw new AppError('单应用主机登记无法核对，保留原记录', 409, 'SINGLE_APP_HOST_CHANGED');`; these statements determine whether a failure is absorbed or rejected again.
-   */
+
+  // 读取并核对会话所属实例，拒绝混入其他实例的记录。
+  // Read the register and reject sessions belonging to another VM.
   private async readJournal(id: string) {
     let journal: z.infer<typeof journalSchema>;
     try { journal = journalSchema.parse(await readStore(this.file(id), () => ({ version: 1, sessions: [] }))); }
@@ -359,6 +240,8 @@ export class SingleAppWindows {
 
   /** 并发首次读取共享一次结果。失败只清除本次读取，修复登记或规则后可重试。
    * Share the initial read and evict only its own rejected promise. */
+  // 合并首次加载请求，失败后允许重新读取。
+  // Share the initial load and allow a later retry on failure.
   private async load(id: string) {
     const pending = this.loaded.get(id);
     if (pending) return pending;
@@ -370,18 +253,9 @@ export class SingleAppWindows {
       throw error;
     }
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.save.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，校验并提交领域状态变更；本入口产生 `writeStore(this.file(id), journalSchema.parse({ version: 1, sessions: [...merged.values()] }))` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Validates and commits a domain state change in `SingleAppWindows`; this entry produces `writeStore(this.file(id), journalSchema.parse({ version: 1, sessions: [...merged.values()] }))` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.readJournal`, `previous.sessions.map`, `this.sessions.values`, `merged.get` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.readJournal`, `previous.sessions.map`, `this.sessions.values`, `merged.get`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `session.vmId === id`; `old`; `old.phase === 'stopped'`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `writeStore(this.file(id), journalSchema.parse({ version: 1, sessions: [...merged.values()] }))`.
-   * 副作用 / Effects: `merged.set`; `writeStore`; 更新 / updates `old.revoked`, `session.revoked`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 合并现有登记，保留已停止状态和已撤销权限。
+  // Merge with stored sessions while preserving stops and revocations.
   private async save(id: string) {
     const previous = await this.readJournal(id);
     const merged = new Map(previous.sessions.map(session => [session.id, session]));
@@ -399,6 +273,8 @@ export class SingleAppWindows {
     return writeStore(this.file(id), journalSchema.parse({ version: 1, sessions: [...merged.values()] }));
   }
 
+  // 按会话所属实例逐一清理连接和缓存，仍有租约时保留核销依据。
+  // Clean up connections and caches per VM and retain evidence for outstanding leases.
   private onChange = () => {
     for (const id of this.loaded.keys())
       if (!this.machines.records.has(id)) this.loaded.delete(id);
@@ -419,30 +295,13 @@ export class SingleAppWindows {
       if (!live || live !== this.livePins.get(id) || live.status !== 'running') this.disconnect(id);
     }
   };
-  /**
-   * 入口 / Entry: SingleAppWindows.onLock.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; the calls and state transitions below complete the operation. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.sessions.values`, `this.disconnect` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.sessions.values`, `this.disconnect`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `session.vmId === id`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 断开被封锁实例的所有窗口连接。
+  // Disconnect every window on the locked VM.
   private onLock = (id: string) => { for (const session of this.sessions.values()) if (session.vmId === id) this.disconnect(session.id); };
-  /**
-   * 入口 / Entry: SingleAppWindows.disconnect.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; the calls and state transitions below complete the operation. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.sessionListeners.get`, `this.sessionListeners.delete`, `listener` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.sessionListeners.get`, `this.sessionListeners.delete`, `listener`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: `this.sessionListeners.delete`; `listener`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 通知当前会话的连接失效并释放监听器。
+  // Invalidate the session’s connections and release listeners.
   private disconnect(id: string) {
     const listeners = this.sessionListeners.get(id); this.sessionListeners.delete(id);
     for (const listener of listeners || []) {
@@ -450,36 +309,23 @@ export class SingleAppWindows {
       catch { console.warn('单应用窗口断开通知失败', id); }
     }
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.retireLease.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，结束、撤销或清理本次拥有的领域资源；本入口产生 `ProjectSessionLifetime.retireOriginal(this.machines, session.vmId, sessionReceipt(session), () => this.retireLeaseNative(sess…` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `SingleAppWindows`; this entry produces `ProjectSessionLifetime.retireOriginal(this.machines, session.vmId, sessionReceipt(session), () => this.retireLeaseNative(sess…` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `ProjectSessionLifetime.retireOriginal`, `sessionReceipt` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `ProjectSessionLifetime.retireOriginal`, `sessionReceipt`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: session: Session
-   * 输出 / Returns: `ProjectSessionLifetime.retireOriginal(this.machines, session.vmId, sessionReceipt(session), () => this.retireLeaseNative(sess…`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 在原会话身份下发起租约核销。
+  // Retire the lease under the original session identity.
   private async retireLease(session: Session) {
     return ProjectSessionLifetime.retireOriginal(this.machines, session.vmId, sessionReceipt(session),
       () => this.retireLeaseNative(session));
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.retireLeaseNative.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，结束、撤销或清理本次拥有的领域资源；完成下述调用及状态处理（`SingleAppWindows`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `SingleAppWindows`; the calls and state transitions below complete the operation. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.disconnect`, `clearTimeout`, `this.watchers.get`, `this.watchers.delete` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.disconnect`, `clearTimeout`, `this.watchers.get`, `this.watchers.delete`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: session: Session
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: `clearTimeout`; `this.watchers.delete`; `this.leases.delete`; `this.livePins.delete`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 取消观察和连接，租约释放成功后才清除运行绑定。
+  // Cancel watches and connections and drop the live binding after successful release.
   private async retireLeaseNative(session: Session) {
     this.disconnect(session.id); clearTimeout(this.watchers.get(session.id)); this.watchers.delete(session.id);
     await this.leases.get(session.id)?.(); this.leases.delete(session.id); this.livePins.delete(session.id);
   }
+
+  // 写入前检查取消、关闭、实例封锁和预期运行身份。
+  // Check cancellation, shutdown, lockdown and the expected live VM before writing.
   private checkWrite(id: string, signal?: AbortSignal, expected?: Live) {
     signal?.throwIfAborted();
     if (this.machines.closing) throw new AppError('服务正在关闭', 503);
@@ -522,15 +368,6 @@ export class SingleAppWindows {
   /** A failed background status check must be visible to any request waiting for this lock. */
   private watch(id: string) {
     if (this.closed || this.watchers.has(id) || !this.leases.has(id) || this.sessions.get(id)?.phase !== 'running') return;
-    /**
-     * 入口 / Entry: SingleAppWindows.watch.callback@245.
-     * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（setTimeout）。
-     * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (setTimeout).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `void`.
-     * 副作用 / Effects: `this.watchers.delete`; `this.pending.add`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
     const timer = setTimeout(() => {
       this.watchers.delete(id); const known = this.sessions.get(id);
       if (!known || this.closed || !this.leases.has(id) || known.phase !== 'running') return;
@@ -562,48 +399,27 @@ export class SingleAppWindows {
     }, this.options.exitPollMs ?? 2000);
     timer.unref(); this.watchers.set(id, timer);
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.onSessionInvalidated.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `() => { listeners.delete(listener); if (!listeners.size && this.sessionListeners.get(sessionId) === listeners) this.sessionLi…` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `() => { listeners.delete(listener); if (!listeners.size && this.sessionListeners.get(sessionId) === listeners) this.sessionLi…` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.sessions.get`, `z.uuid().parse`, `z.uuid`, `this.enforcePolicy` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.sessions.get`, `z.uuid().parse`, `z.uuid`, `this.enforcePolicy`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `session`.
-   * 输入 / Inputs: id: string; sessionId: string; listener: () => void
-   * 输出 / Returns: `() => { listeners.delete(listener); if (!listeners.size && this.sessionListeners.get(sessionId) === listeners) this.sessionLi…`.
-   * 副作用 / Effects: `listeners.add`; `this.sessionListeners.set`.
-   * 拒绝 / Refusals: 条件 / conditions `!session || session.vmId !== id || session.phase !== 'running' || session.revoked || this.machines.state(id) !== 'running'`; 异常 / errors `new AppError('应用窗口会话已失效，请停止并重开', 409)`.
-   */
+
+  // 仅为仍允许连接的原窗口登记失效通知，返回取消订阅函数。
+  // Register an invalidation listener for an eligible window and return its disposer.
   onSessionInvalidated(id: string, sessionId: string, listener: () => void) {
     const session = this.sessions.get(z.uuid().parse(sessionId));
     if (session) this.enforcePolicy(session);
     if (!session || session.vmId !== id || session.phase !== 'running' || session.revoked || this.machines.state(id) !== 'running')
       throw new AppError('应用窗口会话已失效，请停止并重开', 409);
-    const listeners = this.sessionListeners.get(sessionId) || new Set<
-    /**
-     * 中文功能：为 SingleAppWindows.onSessionInvalidated.listeners 登记事件、状态变化或阶段结束通知，接收本声明规定的事件数据。
-     * English: Registers event/state-change/phase-completion notification for SingleAppWindows.onSessionInvalidated.listeners using its declared event data.
-     * 所属 / Owner: SingleAppWindows.onSessionInvalidated.listeners.
-     * 输入 / Inputs: 无显式参数 / no explicit parameters.
-     * 结果 / Result: `void`.
-     */
-    () => void>(); listeners.add(listener);
+    const listeners = this.sessionListeners.get(sessionId) || new Set<() => void>();
+    listeners.add(listener);
     this.sessionListeners.set(sessionId, listeners);
     return () => { listeners.delete(listener); if (!listeners.size && this.sessionListeners.get(sessionId) === listeners)
       this.sessionListeners.delete(sessionId); };
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.clipboardFile.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `join(vmDir(id), 'single-app-clipboard.json')` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `join(vmDir(id), 'single-app-clipboard.json')` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `join`, `vmDir` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `join`, `vmDir`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `join(vmDir(id), 'single-app-clipboard.json')`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 定位该实例的按程序剪贴板规则。
+  // Locate per-program clipboard rules for this VM.
   private clipboardFile(id: string) { return join(vmDir(id), 'single-app-clipboard.json'); }
+
+  // 同步读取该实例的全部规则，仅在文件缺失时使用空集。
+  // Read all rules synchronously and use an empty set only for a missing file.
   private policyRules(id: string): ClipboardRules {
     try { return clipboardStoreSchema.parse(JSON.parse(readFileSync(this.clipboardFile(id), 'utf8'))).rules; }
     catch (error) {
@@ -622,22 +438,16 @@ export class SingleAppWindows {
       session.revoked = true; this.disconnect(session.id);
     }
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.clipboardPolicies.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `clipboardStoreSchema.parse(await readStore(this.clipboardFile(id), () => ({ version: 1, rules: {} }))).rules` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `clipboardStoreSchema.parse(await readStore(this.clipboardFile(id), () => ({ version: 1, rules: {} }))).rules` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.machines.get`, `clipboardStoreSchema.parse`, `readStore`, `this.clipboardFile` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.machines.get`, `clipboardStoreSchema.parse`, `readStore`, `this.clipboardFile`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `clipboardStoreSchema.parse(await readStore(this.clipboardFile(id), () => ({ version: 1, rules: {} }))).rules`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 校验实例和持久化格式，返回按程序索引的规则。
+  // Validate the VM and persisted format and return rules keyed by program.
   async clipboardPolicies(id: string) {
     this.machines.get(id);
     return clipboardStoreSchema.parse(await readStore(this.clipboardFile(id), () => ({ version: 1, rules: {} }))).rules;
   }
 
+  // 先校验并提交规则，再收紧既有窗口，后续登记失败也不恢复连接。
+  // Validate and commit a rule before revoking existing connections, even if session persistence then fails.
   async saveClipboardPolicy(id: string, program: string, raw: unknown, signal?: AbortSignal) {
     singleAppProgram.parse(program);
     const clipboard = singleAppClipboard.parse(raw);
@@ -662,17 +472,9 @@ export class SingleAppWindows {
       return { program, clipboard };
     });
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.removeClipboardPolicy.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，结束、撤销或清理本次拥有的领域资源；本入口产生 `this.machines.locked(`single-app:${id}`, async () => { const rules = await this.clipboardPolicies(id), removed = Object.hasOw…` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `SingleAppWindows`; this entry produces `this.machines.locked(`single-app:${id}`, async () => { const rules = await this.clipboardPolicies(id), removed = Object.hasOw…` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `singleAppProgram.parse`, `this.machines.get`, `this.machines.requireUnlocked`, `this.machines.locked` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `singleAppProgram.parse`, `this.machines.get`, `this.machines.requireUnlocked`, `this.machines.locked`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; program: string; signal?: AbortSignal
-   * 输出 / Returns: `this.machines.locked(`single-app:${id}`, async () => { const rules = await this.clipboardPolicies(id), removed = Object.hasOw…`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 串行删除指定程序的规则，返回原规则是否存在。
+  // Serialize rule removal and report whether the program had a rule.
   async removeClipboardPolicy(id: string, program: string, signal?: AbortSignal) {
     singleAppProgram.parse(program); this.machines.get(id); this.machines.requireUnlocked(id);
     return this.foreground(id, signal, async () => {
@@ -682,50 +484,26 @@ export class SingleAppWindows {
       return { removed, program };
     });
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.live.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `live` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `live` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.machines.live.get`, `this.machines.state` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.machines.live.get`, `this.machines.state`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; expected: Live optional
-   * 输出 / Returns: `live`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 拒绝 / Refusals: 条件 / conditions `this.machines.state(id) !== 'running' || !live || (expected && live !== expected)`; 异常 / errors `new AppError('原单应用客户机运行身份已变化，请保留原票据并恢复核对', 409, 'SINGLE_APP_LIVE_CHANGED')`.
-   */
+
+  // 要求实例运行中，提供原运行对象时一并核对。
+  // Require a running VM and match the supplied live object when present.
   private live(id: string, expected?: Live) {
     const live = this.machines.live.get(id);
     if (this.machines.state(id) !== 'running' || !live || (expected && live !== expected))
       throw new AppError('原单应用客户机运行身份已变化，请保留原票据并恢复核对', 409, 'SINGLE_APP_LIVE_CHANGED');
     return live;
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.boot.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `z.uuid().parse(result.stdout.trim())` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `z.uuid().parse(result.stdout.trim())` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.live`, `this.machines.exec`, `z.uuid().parse`, `z.uuid` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.live`, `this.machines.exec`, `z.uuid().parse`, `z.uuid`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; live: Live
-   * 输出 / Returns: `z.uuid().parse(result.stdout.trim())`.
-   * 副作用 / Effects: `this.machines.exec`.
-   * 拒绝 / Refusals: 条件 / conditions `result.code !== 0`; 异常 / errors `new AppError('单应用原客户机 boot 无法核对', 409, 'SINGLE_APP_BOOT_CHANGED')`.
-   */
+
+  // 在同一次实例运行中获取客户机启动标识。
+  // Read the guest boot ID within the same live VM.
   private async boot(id: string, live: Live, signal?: AbortSignal) {
     this.live(id, live); const result = await this.machines.exec(id, 'cat /proc/sys/kernel/random/boot_id', 5000, signal); this.live(id, live);
     if (result.code !== 0) throw new AppError('单应用原客户机 boot 无法核对', 409, 'SINGLE_APP_BOOT_CHANGED');
     return z.uuid().parse(result.stdout.trim());
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.validateCapture.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，核对调用资格、输入或资源归属；完成下述调用及状态处理（`SingleAppWindows`）。
-   * Purpose: Checks admission, input or resource ownership in `SingleAppWindows`; the calls and state transitions below complete the operation. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `signal.throwIfAborted`, `this.live`, `this.machines.requireUnlocked`, `inline.projects.inScope` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `signal.throwIfAborted`, `this.live`, `this.machines.requireUnlocked`, `inline.projects.inScope`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; live: Live; projectId: string; version: string; signal: AbortSignal optional
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 拒绝 / Refusals: 条件 / conditions `projectVersion(current) !== version || (current._workspace || 'default') !== projectId`; 异常 / errors `new AppError('原单应用项目配置已变化，请按原配置重试', 409, 'SINGLE_APP_CONFIG_CHANGED')`.
-   */
+
+  // 在原项目中重读配置，拒绝运行或配置版本发生变化的请求。
+  // Reload the captured project and reject a changed live VM or configuration revision.
   private async validateCapture(id: string, live: Live, projectId: string, version: string, signal?: AbortSignal) {
     this.checkWrite(id, signal, live);
     const current = await this.workspaces!.projects.inScope(id, projectId, () => this.workspaces!.config(id));
@@ -733,18 +511,9 @@ export class SingleAppWindows {
     if (projectVersion(current) !== version || (current._workspace || 'default') !== projectId)
       throw new AppError('原单应用项目配置已变化，请按原配置重试', 409, 'SINGLE_APP_CONFIG_CHANGED');
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.matchReceipt.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `receipt` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `receipt` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `appReceiptSchema.parse`, `same`, `origin`, `matchOriginal` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `appReceiptSchema.parse`, `same`, `origin`, `matchOriginal`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `session.receipt`.
-   * 输入 / Inputs: session: Session; raw: unknown
-   * 输出 / Returns: AppReceipt；结果来自 / values from `receipt`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 拒绝 / Refusals: 条件 / conditions `receipt.id !== session.id || receipt.build !== session.build || !same(receipt.origin, origin(session))`; 异常 / errors `new AppError('单应用客户机回执不属于原运行', 409, 'SINGLE_APP_RECEIPT_CHANGED')`.
-   */
+
+  // 核对回执与原会话、控制器版本和完整启动来源。
+  // Match the receipt to the original session, controller build and launch origin.
   private matchReceipt(session: Session, raw: unknown): AppReceipt {
     const receipt = appReceiptSchema.parse(raw);
     if (receipt.id !== session.id || receipt.build !== session.build || !same(receipt.origin, origin(session)))
@@ -752,17 +521,9 @@ export class SingleAppWindows {
     if (session.receipt) matchOriginal(session, { ...session, receipt });
     return receipt;
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.status.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，读取或核对领域状态并构造调用方可消费的结果；本入口产生 `result` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Reads/verifies domain state and constructs a caller-facing result in `SingleAppWindows`; this entry produces `result` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.live`, `appStatusSchema.parse`, `this.control.call`, `origin` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.live`, `appStatusSchema.parse`, `this.control.call`, `origin`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: session: Session
-   * 输出 / Returns: `result`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 拒绝 / Refusals: 条件 / conditions `result.state === 'running' && (session.receipt?.endpoint === null || !same(result.endpoint, session.receipt?.endpoint))`; 异常 / errors `new AppError('单应用真实图形监听已变化', 409, 'SINGLE_APP_LISTENER_CHANGED')`.
-   */
+
+  // 查询客户机并核实运行身份、回执和图形监听端点。
+  // Query the guest and check live identity, receipt and display listener.
   private async status(session: Session) {
     const live = this.live(session.vmId);
     const result = appStatusSchema.parse(await this.control.call(session.vmId, session.build, 'status', origin(session)));
@@ -771,17 +532,9 @@ export class SingleAppWindows {
       throw new AppError('单应用真实图形监听已变化', 409, 'SINGLE_APP_LISTENER_CHANGED');
     return result;
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.view.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，读取或核对领域状态并构造调用方可消费的结果；本入口产生 `singleAppViewSchema.parse({ id: session.id, vmId: session.vmId, program: session.program, display: session.receipt?.display |…` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Reads/verifies domain state and constructs a caller-facing result in `SingleAppWindows`; this entry produces `singleAppViewSchema.parse({ id: session.id, vmId: session.vmId, program: session.program, display: session.receipt?.display |…` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `singleAppViewSchema.parse`, `appIdentity` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `singleAppViewSchema.parse`, `appIdentity`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: session: Session; status: SingleAppWindowView['status'] default=session.phase === 'running' ? (session.revoked ? 'relau…
-   * 输出 / Returns: SingleAppWindowView；结果来自 / values from `singleAppViewSchema.parse({ id: session.id, vmId: session.vmId, program: session.program, display: session.receipt?.display |…`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 将登记投影为公开窗口状态，区分需重开与待清理。
+  // Project a public view distinguishing relaunch from pending cleanup.
   private view(session: Session, status: SingleAppWindowView['status'] = session.phase === 'running' ?
     (session.revoked ? 'relaunch-required' : 'running') : session.phase === 'stopped' ? 'stopped' : 'cleanup-pending'): SingleAppWindowView {
     return singleAppViewSchema.parse({ id: session.id, vmId: session.vmId, program: session.program, display: session.receipt?.display || 0,
@@ -792,31 +545,11 @@ export class SingleAppWindows {
       cleanupPending: status === 'cleanup-pending' || (session.phase !== 'running' && session.phase !== 'stopped'), lastError: session.lastError,
       status });
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.list.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，读取或核对领域状态并构造调用方可消费的结果；本入口产生 `rows` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Reads/verifies domain state and constructs a caller-facing result in `SingleAppWindows`; this entry produces `rows` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.machines.get`, `this.load`, `this.sync`, `Promise.all` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.machines.get`, `this.load`, `this.sync`, `Promise.all`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `this.machines.state(id) === 'running'`; `!this.sessions.has(entry.id)`.
-   * 输入 / Inputs: id: string
-   * 输出 / Returns: `rows`.
-   * 副作用 / Effects: `rows.push`.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 逐个核对该实例的窗口，保留无法确认的清理状态。
+  // Check windows for this VM individually and preserve unresolved cleanup states.
   async list(id: string) {
     this.machines.get(id); await this.load(id); await this.sync(id);
-    /**
-     * 入口 / Entry: SingleAppWindows.list.callback@363.
-     * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（inline.filter().map）。
-     * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (inline.filter().map).
-     * 输入 / Inputs: session
-     * 输出 / Returns: `this.view(session, 'stopped')`; `{ ...this.view(session, 'cleanup-pending'), cleanupPending: true, lastError: 'SINGLE_APP_CLIPBOARD_POLICY_CHANGED' }`; `this.view(session, 'cleanup-pending')`；另有分支返回 / additional branch-specific returns.
-     * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     * 失败处理：catch 分支执行 `return { ...this.view(session, 'cleanup-pending'), cleanupPending: true, lastError: 'SINGLE_APP_CLIPBOARD_POLICY_CHANGED' };`; `return { ...this.view(session, 'cleanup-pending'), cleanupPending: true, lastError: error instanceof AppError ? error.code ||…`，是否吞掉错误或重新拒绝由这些语句决定。
-     * Failure handling: Catch paths execute `return { ...this.view(session, 'cleanup-pending'), cleanupPending: true, lastError: 'SINGLE_APP_CLIPBOARD_POLICY_CHANGED' };`; `return { ...this.view(session, 'cleanup-pending'), cleanupPending: true, lastError: error instanceof AppError ? error.code ||…`; these statements determine whether a failure is absorbed or rejected again.
-     */
     const rows = await Promise.all([...this.sessions.values()].filter(session => session.vmId === id).map(async session => {
       if (session.phase === 'stopped') return this.view(session, 'stopped');
       try { this.enforcePolicy(session); }
@@ -842,17 +575,9 @@ export class SingleAppWindows {
     }
     return rows;
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.port.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `session.receipt!.port` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `session.receipt!.port` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.load`, `this.sync`, `this.sessions.get`, `z.uuid().parse` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.load`, `this.sync`, `this.sessions.get`, `z.uuid().parse`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; sessionId: string
-   * 输出 / Returns: `session.receipt!.port`.
-   * 副作用 / Effects: `this.livePins.set`.
-   * 拒绝 / Refusals: 条件 / conditions `!session || session.vmId !== id || session.phase !== 'running'`; `session.revoked`; `status.state !== 'running' || session.revoked || this.sessions.get(sessionId) !== session || session.phase !== 'running'`; 异常 / errors `new AppError('应用窗口会话不存在或待清理', 404)`; `new AppError('剪贴板规则已收紧，请停止并重开此窗口', 409)`.
-   */
+
+  // 仅在规则和运行状态复核通过后返回原监听端口。
+  // Return the original port only after policy and liveness checks.
   async port(id: string, sessionId: string) {
     await this.load(id); await this.sync(id); const session = this.sessions.get(z.uuid().parse(sessionId));
     if (!session || session.vmId !== id || session.phase !== 'running') throw new AppError('应用窗口会话不存在或待清理', 404);
@@ -864,17 +589,9 @@ export class SingleAppWindows {
       throw new AppError('应用窗口会话已退出或变化', 409);
     this.livePins.set(session.id, this.live(id)); return session.receipt!.port;
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.connectionCommand.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `this.control.streamCommand(session.build, origin(session))` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `this.control.streamCommand(session.build, origin(session))` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.port`, `this.machines.requireUnlocked`, `this.sessions.get`, `this.control.streamCommand` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.port`, `this.machines.requireUnlocked`, `this.sessions.get`, `this.control.streamCommand`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; sessionId: string; port: number
-   * 输出 / Returns: `this.control.streamCommand(session.build, origin(session))`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 拒绝 / Refusals: 条件 / conditions `await this.port(id, sessionId) !== port`; 异常 / errors `new AppError('应用窗口端口不匹配', 409)`.
-   */
+
+  // 复核请求端口并按原启动来源生成流命令。
+  // Recheck the requested port and build the stream command for the original launch.
   async connectionCommand(id: string, sessionId: string, port: number) {
     if (await this.port(id, sessionId) !== port) throw new AppError('应用窗口端口不匹配', 409);
     this.machines.requireUnlocked(id); const session = this.sessions.get(sessionId)!;
@@ -896,19 +613,6 @@ export class SingleAppWindows {
   async start(id: string, raw: unknown, signal?: AbortSignal) {
     const input = singleAppInput.parse(raw), scope = this.workspaces?.projects.current(id), live = this.live(id);
     const abort = AbortSignal.any([this.closeAbort.signal, vmLifetime(id, live).signal, ...(signal ? [signal] : [])]);
-    /**
-     * 入口 / Entry: SingleAppWindows.start.callback@407.
-     * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.machines.locked）。
-     * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.machines.locked).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `await lifetime.perform(async abort => { const session = originalSession; const run = projectIdentityRunSchema.parse(await thi…`.
-     * 副作用 / Effects: `abort.throwIfAborted`; `this.control.install`; `this.identities.install`; `this.sessions.set`; `this.leases.set`; 更新 / updates `preparation`, `session`, `retained`, `published`.
-     * 拒绝 / Refusals: 条件 / conditions `!this.workspaces || !this.terminals || !scope`; `this.closed || this.machines.closing`; `all.filter(session => session.phase !== 'stopped').length >= 4`; 异常 / errors `new AppError('单应用窗口需要项目工作区服务', 409)`; `new AppError('应用窗口服务正在关闭', 503)`.
-     * 收尾：退出 try 区域时始终执行 `if (!retained && preparation) await preparation.release();`；这些步骤也适用于异常退出。
-     * Finalization: Leaving the try region always executes `if (!retained && preparation) await preparation.release();`; these steps also apply to exceptional exits.
-     * 失败处理：catch 分支执行 `if (session && retained && !published) { // No native prepare was issued. A failed host intent write never // authorizes crea…`; `throw error;`，是否吞掉错误或重新拒绝由这些语句决定。
-     * Failure handling: Catch paths execute `if (session && retained && !published) { // No native prepare was issued. A failed host intent write never // authorizes crea…`; `throw error;`; these statements determine whether a failure is absorbed or rejected again.
-     */
     const pending = this.foreground(id, abort, async () => {
       if (!this.workspaces || !this.terminals || !scope) throw new AppError('单应用窗口需要项目工作区服务', 409);
       if (this.closed || this.machines.closing) throw new AppError('应用窗口服务正在关闭', 503);
@@ -954,18 +658,6 @@ export class SingleAppWindows {
         const originalSession = session;
         const lifetime = await ProjectSessionLifetime.acquire({ machines: this.machines, vmId: id,
           live, kind: 'single-app', receipt: sessionReceipt(session), signal: abort,
-          /**
-           * 入口 / Entry: SingleAppWindows.start.cleanup.
-           * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，结束、撤销或清理本次拥有的领域资源；完成下述调用及状态处理（`SingleAppWindows`）。
-           * Purpose: Ends, revokes or cleans resources owned by this domain action in `SingleAppWindows`; the calls and state transitions below complete the operation. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-           * 处理：通过 `this.sync`, `this.sessions.get`, `matchOriginal`, `this.retireLeaseNative` 协调依赖；下列分支决定是否继续、返回或拒绝。
-           * Processing: Coordinates its dependencies through `this.sync`, `this.sessions.get`, `matchOriginal`, `this.retireLeaseNative`; the branches below determine continuation, return or refusal.
-           * 分支 / Branches: `saved.phase === 'stopped'`.
-           * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-           * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-           * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-           * 拒绝 / Refusals: 条件 / conditions `!saved`; 异常 / errors `new AppError('单应用原归属登记缺失', 503, 'SINGLE_APP_CLEANUP_FAILED')`.
-           */
           cleanup: async () => {
             await this.sync(id);
             const saved = this.sessions.get(originalSession.id);
@@ -974,15 +666,6 @@ export class SingleAppWindows {
             if (saved.phase === 'stopped') await this.retireLeaseNative(originalSession);
             else await this.terminateNative(originalSession);
           } });
-        /**
-         * 入口 / Entry: SingleAppWindows.start.callback@455.
-         * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（lifetime.perform）。
-         * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (lifetime.perform).
-         * 输入 / Inputs: abort
-         * 输出 / Returns: `this.view(session)`.
-         * 副作用 / Effects: `this.save`; 更新 / updates `session.run`, `session.receipt`, `session.phase`.
-         * 拒绝 / Refusals: 条件 / conditions `running.state !== 'running'`; `this.closed || this.machines.closing`; 异常 / errors `new AppError('单应用图形监听尚未确认', 409, 'SINGLE_APP_START_FAILED')`; `new AppError('应用窗口服务正在关闭', 503)`.
-         */
         return await lifetime.perform(async abort => {
         const session = originalSession;
         this.checkWrite(id, abort, live);
@@ -1019,34 +702,16 @@ export class SingleAppWindows {
     });
     this.pending.add(pending); try { return await pending; } finally { this.pending.delete(pending); }
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.terminate.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `ProjectSessionLifetime.retireOriginal(this.machines, session.vmId, sessionReceipt(session), () => this.terminateNative(sessio…` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `ProjectSessionLifetime.retireOriginal(this.machines, session.vmId, sessionReceipt(session), () => this.terminateNative(sessio…` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `ProjectSessionLifetime.retireOriginal`, `sessionReceipt` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `ProjectSessionLifetime.retireOriginal`, `sessionReceipt`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: session: Session
-   * 输出 / Returns: `ProjectSessionLifetime.retireOriginal(this.machines, session.vmId, sessionReceipt(session), () => this.terminateNative(sessio…`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 按原会话协调停止和回执清理。
+  // Coordinate termination and receipt cleanup for the original session.
   private async terminate(session: Session) {
     return ProjectSessionLifetime.retireOriginal(this.machines, session.vmId, sessionReceipt(session),
       () => this.terminateNative(session));
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.terminateNative.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；本入口产生 `void` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; this entry produces `void` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `clearTimeout`, `this.watchers.get`, `this.watchers.delete`, `this.disconnect` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `clearTimeout`, `this.watchers.get`, `this.watchers.delete`, `this.disconnect`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: session: Session
-   * 输出 / Returns: `void`.
-   * 副作用 / Effects: `clearTimeout`; `this.watchers.delete`; `this.save`; 更新 / updates `session.phase`, `session.absence`, `session.run`, `session.receipt`.
-   * 拒绝 / Refusals: 条件 / conditions `this.livePins.has(session.id) && this.livePins.get(session.id) !== live && cleanupBoot === session.bootId`; `!session.run`; `recovered.absence`; 异常 / errors `new AppError('原单应用 live 已变化且尚未证明客户机重启', 409, 'SINGLE_APP_LIVE_CHANGED')`; `new AppError('原单应用不存在证明的客户机 boot 已变化', 503, 'SINGLE_APP_CLEANUP_UNCONFIRMED')`.
-   * 失败处理：catch 分支执行 `session.phase = 'cleanup-failed';`; `session.lastError = error instanceof AppError ? error.code || 'SINGLE_APP_CLEANUP_FAILED' : 'SINGLE_APP_CLEANUP_FAILED';`，是否吞掉错误或重新拒绝由这些语句决定。
-   * Failure handling: Catch paths execute `session.phase = 'cleanup-failed';`; `session.lastError = error instanceof AppError ? error.code || 'SINGLE_APP_CLEANUP_FAILED' : 'SINGLE_APP_CLEANUP_FAILED';`; these statements determine whether a failure is absorbed or rejected again.
-   */
+
+  // 先登记停止意图，再核对启动标识并清理，失败时保留重试凭据。
+  // Save the stop intent before verifying boot and cleanup and retain evidence on failure.
   private async terminateNative(session: Session) {
     clearTimeout(this.watchers.get(session.id)); this.watchers.delete(session.id);
     this.disconnect(session.id); session.phase = 'stopping'; await this.save(session.vmId);
@@ -1088,25 +753,10 @@ export class SingleAppWindows {
       await this.save(session.vmId); throw error;
     }
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.stop.
-   * 功能：把本层请求转交 `this.machines.locked`，沿用该实现的结果与失败路径。
-   * Purpose: Delegates this request to `this.machines.locked` and propagates the provider result or rejection.
-   * 输入 / Inputs: id: string; sessionId: string; signal?: AbortSignal
-   * 输出 / Returns: `this.machines.locked(`single-app:${id}`, async () => { await this.load(id); await this.sync(id); const session = this.session…`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
+  // 串行停止指定窗口，已停止的窗口仍需核销未释放的租约。
+  // Serialize window stops and retire leftover leases even for stopped windows.
   async stop(id: string, sessionId: string, signal?: AbortSignal) {
-    /**
-     * 入口 / Entry: SingleAppWindows.stop.callback@535.
-     * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.machines.locked）。
-     * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.machines.locked).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `{ stopped: true }`.
-     * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-     * 拒绝 / Refusals: 条件 / conditions `!session || session.vmId !== id`; `this.machines.state(id) === 'paused'`; 异常 / errors `new AppError('应用窗口会话不存在', 404)`; `new AppError('请先恢复实例，再停止应用窗口', 409)`.
-     */
     return this.foreground(id, signal, async () => {
       await this.load(id); await this.sync(id); const session = this.sessions.get(z.uuid().parse(sessionId));
       this.checkWrite(id, signal);
@@ -1123,18 +773,9 @@ export class SingleAppWindows {
       await this.terminate(session); return { stopped: true };
     });
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.close.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，结束、撤销或清理本次拥有的领域资源；处理结果记录到 `this.closed`（`SingleAppWindows`）。
-   * Purpose: Ends, revokes or cleans resources owned by this domain action in `SingleAppWindows`; the outcome is recorded in `this.closed`. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.closeAbort.abort`, `this.watchers.values`, `clearTimeout`, `this.watchers.clear` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.closeAbort.abort`, `this.watchers.values`, `clearTimeout`, `this.watchers.clear`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `!this.options.terminals`.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: `this.closeAbort.abort`; `clearTimeout`; `this.watchers.clear`; `this.terminals.close`; `this.sessionListeners.clear`; 更新 / updates `this.closed`.
-   * 拒绝 / Refusals: 条件 / conditions `failed.length`; 异常 / errors `new AggregateError(failed.map(result => result.reason), '单应用原运行清理未确认；记录和配置门闩继续保留')`.
-   */
+
+  // 停止接收操作，等候在途请求并汇总各实例的清理失败。
+  // Stop admission, wait for active requests and collect per-VM cleanup failures.
   async close() {
     this.closed = true; this.closeAbort.abort();
     for (const timer of this.watchers.values()) clearTimeout(timer); this.watchers.clear();
