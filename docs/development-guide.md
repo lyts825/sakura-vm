@@ -1,8 +1,8 @@
 # 源码阅读与维护指南
 
-2026-12-12 核对。应用与内置包版本为 2.12.22，宿主插件 API 为 5。项目桌面的会话选择和单应用操作详见 [2.12.20 版本说明](release-2.12.20.md)。故障接管退出操作须传入已核对的 `rejoinKey`，详见 [2.12.19 升级说明](release-2.12.19.md)。Notebook 和 Files 另提供显式 V2。全部主题文档见 [文档索引](README.md)，当前交付状态见 [项目状态](../PROJECT_STATUS.md)，版本与维护记录见 [更新记录](../CHANGELOG.md)。
+2026-12-19 核对。应用与内置包版本为 2.12.23，宿主插件 API 为 5。项目桌面的会话选择和单应用操作详见 [2.12.20 版本说明](release-2.12.20.md)。故障接管退出操作须传入已核对的 `rejoinKey`，详见 [2.12.19 升级说明](release-2.12.19.md)。Notebook 和 Files 另提供显式 V2。全部主题文档见 [文档索引](README.md)，当前交付状态见 [项目状态](../PROJECT_STATUS.md)，版本与维护记录见 [更新记录](../CHANGELOG.md)。
 
-排查自动恢复或停用失败时，先核对原会话身份、登记文件和当前策略。恢复条件与升级步骤见 [2.12.22 版本说明](release-2.12.22.md)。
+磁盘恢复、配置并发写入和版本回滚的处理流程见 [2.12.23 版本说明](release-2.12.23.md)。排查自动恢复或停用失败时，先核对原会话身份、登记文件和当前策略。原有恢复条件与升级步骤见 [2.12.22 版本说明](release-2.12.22.md)。
 
 Windows GPG 中继的编译与资源发布由 `scripts/build-gpg-agent-host.mjs` 负责。`scripts/gpg-asset-directory.mjs` 在创建目录时设置权限，随后只读复核目录和文件。组装新包时过滤构建备份，核验旧包和更新副本时保留原清单范围。验收边界见 [2.12.21 版本说明](release-2.12.21.md)。
 
@@ -14,8 +14,10 @@ Windows GPG 中继的编译与资源发布由 `scripts/build-gpg-agent-host.mjs`
 | HTTP 与 WebSocket | `application-http.ts`、`application-websocket.ts` → `operation-gateway.ts` → `core-http-handlers.ts`、各插件 `server.ts` |
 | 插件声明和跨插件调用 | `shared/plugin-protocol.ts`、`plugin-schema.ts`、`plugin-resolver.ts` → `server/plugin-manager.ts`、`plugin-runtime.ts`、`service-broker.ts` |
 | VM 生命周期与资源 | `server/machines.ts` → `vm-ports.ts`、`domains/` → `host-runtime/`、`network/`、`storage-runtime.ts` |
-| 项目账号与执行 | `server/project-identity.ts`、`project-run-scope.ts`、`project-preparation.ts` → `native/project-identity/` 与具体任务入口 |
+| 删除与磁盘扩容恢复 | `server/domains/vm-deletion.ts`、`vm-resize.ts` → `machines.ts` 中的清单提交队列 |
+| 项目账号与执行 | `server/project-identity.ts`、`project-run-scope.ts`、`project-run-journal.ts`、`project-preparation.ts` → `native/project-identity/` 与具体任务入口 |
 | 浏览器状态 | `src/main.tsx` → `src/app/App.tsx`、`use-controller-state.ts`、`use-project-selection.ts` → 对应插件 `client.tsx` |
+| 访问控制与配置草稿 | `src/AccessControl.tsx` → `src/access/`。实例配置由 `src/app/InstanceForms.tsx` 与 `shared/vm-config.ts` 共同定义 |
 | 构建、安装与 CLI | `scripts/build.mjs`、`build-targets.mjs` → `prepare-server-assets.mjs`；安装与运行见 `setup.mjs`、`launch.mjs`、`cli.mjs` |
 
 详细依赖与资源所有权以 [架构说明](architecture.md) 和 [插件设计契约](plugin-design-contract.md) 为准。`shared/contracts/` 是浏览器与服务端共用的传输类型，`server/service-contracts/v1.ts` 是跨服务公开接口；实现类新增方法不会自动扩大公共服务能力。
