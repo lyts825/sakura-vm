@@ -39,6 +39,7 @@ export function publicApiFailure(error: unknown, correlationId: string, auditFai
     405: 'METHOD_NOT_ALLOWED',
     408: 'REQUEST_TIMEOUT',
     409: 'CONFLICT',
+    412: 'PRECONDITION_FAILED',
     413: 'PAYLOAD_TOO_LARGE',
     415: 'UNSUPPORTED_MEDIA_TYPE',
     423: 'SESSION_LOCKED',
@@ -56,6 +57,7 @@ export function publicApiFailure(error: unknown, correlationId: string, auditFai
     405: '不支持此请求方法',
     408: '请求已超时，请查询执行状态后再决定是否重试',
     409: '操作状态发生冲突，请刷新后核对',
+    412: '配置已更新，请核对最新配置后再保存',
     413: '请求内容超过限制',
     415: '请求媒体类型不符合契约',
     423: '控制面已锁定，请先解锁',
@@ -73,7 +75,9 @@ export function publicApiFailure(error: unknown, correlationId: string, auditFai
         ? '操作响应校验失败，请查询操作结果后再决定是否重试'
         : '服务操作失败');
   const dto: ApiErrorDto = {
-    error: code === 'SNAPSHOT_RECOVERY_PENDING' ? snapshotRecoveryNotice(error) : messages[status] || message,
+    error: code === 'SNAPSHOT_RECOVERY_PENDING' ? snapshotRecoveryNotice(error) :
+      code === 'DISK_RESIZE_RECOVERY_PENDING' ? '磁盘扩容结果待核对，请检查磁盘和扩容前快照后重试' :
+      messages[status] || message,
     code,
     correlationId,
     ...(auditFailed || auditFailure(error) ? { auditFailure: { code: 'AUDIT_UNAVAILABLE' as const } } : {}),

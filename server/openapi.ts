@@ -82,6 +82,9 @@ function describeOperation(entry: OperationEntry, policy: OperationDeclaration):
           } },
         }),
       }])),
+      ...(policy.id === 'core.vms.update' ? {
+        412: { description: 'If-Match 与当前实例配置不匹配。保留现有配置，重新读取后再提交。' },
+      } : {}),
       default: { description: '参数、权限、维护状态、运行身份变化或运行失败。' },
     },
   };
