@@ -61,6 +61,7 @@ import { distroName, type Request } from '../feature-shared';
 import { mayLeaveEditor } from '../file-editor-state';
 
 import type { VMView } from '../../shared/contracts/vm.ts';
+import { SakuraApiError } from '../../shared/errors';
 import { pluginSurfaceOwner, pluginSurfaceEnabled } from '../plugin-surfaces.ts';
 import { ClipboardSettings } from '../ClipboardSettings';
 import type { PaletteAction, PaletteTarget } from '../CommandPalette';
@@ -1430,12 +1431,28 @@ export function App() {
                         )}
                         {tab === 'config' && (
                           <ConfigPanel
-                            key={`${vm.id}-${vm.memoryMiB}-${vm.cpus}-${vm.accelerator}`}
+                            key={vm.id}
                             vm={vm}
                             busy={busy}
-                            save={(config) =>
+                            save={(config, revision, saved) =>
                               run(
-                                () => api(`/vms/${vm.id}`, 'PATCH', config),
+                                async () => {
+                                  try {
+                                    const result = await controllerSession.operation('core.vms.update', {
+                                      path: { vmId: vm.id },
+                                      body: config,
+                                      headers: revision ? { 'if-match': `"${revision}"` } : {},
+                                    });
+                                    upsertVm(result);
+                                    saved();
+                                  } catch (error) {
+                                    if (error instanceof SakuraApiError && error.status === 412) {
+                                      invalidate();
+                                      await refresh().catch(() => undefined);
+                                    }
+                                    throw error;
+                                  }
+                                },
                                 '资源配置已保存，下次启动时生效',
                               )
                             }

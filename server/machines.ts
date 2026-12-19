@@ -84,6 +84,7 @@ import { readStore, regularDirectory, within, writeStore } from './local-store.t
 import { atomicMetadataWrite } from './metadata-io.ts';
 import { serializedMetadata } from './metadata-queue.ts';
 import { DATA, IMAGE, VM_ROOT, vmDir } from './paths.ts';
+import { resourceConfig } from '../shared/vm-config.ts';
 import { GuestAgent, freePort, qmp, qmpSnapshotJob } from './qmp.ts';
 import { resourcePolicy, validateAdmission } from './resource-policies.ts';
 import type { Engine } from './runtime.ts';
@@ -1017,6 +1018,14 @@ export class Machines extends EventEmitter {
   state(id: string): VMStatus {
     return this.live.get(id)?.status || (this.get(id).lastError || this.resizes.needsRecovery(id) ? 'error' : 'stopped');
   }
+
+  // 状态、磁盘占用和快照的变化不影响配置草稿。
+  configRevision(vm: VMRecord) {
+    return createHash('sha256')
+      .update(JSON.stringify([vm.id, vm.createdAt, resourceConfig(vm), vm.hardware]))
+      .digest('hex');
+  }
+
   /**
    * 入口 / Entry: Machines.view.
    * 功能：在管理虚拟机目录、运行生命周期与领域端口中，读取或核对领域状态并构造调用方可消费的结果；本入口产生 `{ ...vm, lastError: this.live.get(id)?.error || vm.lastError, status: this.state(id), poweredOn: this.live.has(id), startedAt…` 供上层消费（`Machines`）。
@@ -1033,6 +1042,7 @@ export class Machines extends EventEmitter {
     const disk = await stat(join(vmDir(id), 'disk.qcow2')).catch(() => null);
     return {
       ...vm,
+      configRevision: this.configRevision(vm),
       lastError: this.live.get(id)?.error || (this.resizes.needsRecovery(id) ? resizeRecoveryMessage : vm.lastError),
       status: this.state(id),
       poweredOn: this.live.has(id),

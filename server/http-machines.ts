@@ -141,8 +141,12 @@ export function createMachineApi(context: MachineApiContext) {
         if (req.method === 'GET') return send(res, await machines.view(id));
         if (req.method === 'PATCH') {
           const input = await authorizedBody(req);
-          features.validateConfig(input, machines.get(id));
-          return send(res, await machines.update(id, input));
+          const expected = req.headers['if-match'];
+          return send(res, await machines.update(id, input, (current) => {
+            if (expected !== undefined && expected !== `"${machines.configRevision(current)}"`)
+              throw new AppError('实例配置已更新，请核对最新配置后再保存', 412);
+            features.validateConfig(input, current);
+          }));
         }
         if (req.method === 'DELETE') {
           await machines.delete(id);

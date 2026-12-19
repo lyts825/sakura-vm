@@ -19,6 +19,7 @@ import {
 import { useId, useState } from 'react';
 import type { ImageInfo } from '../../plugins/images/client';
 import type { VMConfig, VMView } from '../../shared/contracts/vm.ts';
+import { resourceConfig } from '../../shared/vm-config';
 import { api } from '../controller-session';
 import { useRemote } from '../feature-shared';
 import { usePlugin } from '../plugin-context';
@@ -352,22 +353,18 @@ export function ConfigPanel({
 }: {
   vm: VMView;
   busy: boolean;
-  save: /** 中文：提交当前编辑内容并返回保存结果，失败允许调用者保留草稿；这是 ConfigPanel 的调用契约 | English: Submit current edit content and return its save result, allowing callers to retain drafts on failure; this is the callable contract of ConfigPanel | 中文：输入：c：签名所示 VMConfig 业务值 | English: Inputs: c: the VMConfig domain value in the signature | 中文：结果：unknown；调用者依赖此类型约定 | English: Result: unknown; callers depend on this type contract */ (c: VMConfig) => unknown;
-  remove: /** 中文：异步删除对应服务端会话，成功兑现后才改变本地标签集合；这是 ConfigPanel 的调用契约 | English: Asynchronously remove the server session before success permits local tab changes; this is the callable contract of ConfigPanel | 中文：结果：void；调用者依赖此类型约定 | English: Result: void; callers depend on this type contract */ () => void;
+  save: (config: VMConfig, revision: string | undefined, saved: () => void) => Promise<void>;
+  remove: () => void;
 }) {
-  const [config, set] = useState<VMConfig>({
-    name: vm.name,
-    cpus: vm.cpus,
-    memoryMiB: vm.memoryMiB,
-    accelerator: vm.accelerator,
-    diskGiB: vm.diskGiB,
-    storagePoolId: vm.storagePoolId,
-    forwards: vm.forwards,
-    distro: vm.distro,
-    architecture: vm.architecture,
-    template: vm.template,
-    firmware: vm.firmware,
-  });
+  // 未编辑的表单直接跟随服务端。第一次编辑才固定配置和版本，保留冲突中的草稿。
+  const [draft, setDraft] = useState<{ base: VMView; value: VMConfig } | null>(null);
+  const config = draft?.value ?? resourceConfig(vm);
+  const changed = draft && (draft.base.configRevision !== vm.configRevision ||
+    JSON.stringify(resourceConfig(draft.base)) !== JSON.stringify(resourceConfig(vm)));
+  function set(value: VMConfig) {
+    const base = draft?.base ?? vm;
+    setDraft(JSON.stringify(value) === JSON.stringify(resourceConfig(base)) ? null : { base, value });
+  }
   const running = active(vm);
   const hasNetwork = usePlugin('network');
   const portsErrorId = useId();
@@ -393,11 +390,19 @@ export function ConfigPanel({
         <span><HardDrive size={16} aria-hidden="true" /><strong>{config.diskGiB} GiB</strong> 磁盘</span>
       </div>
       <p className="config-edit-state" role="status">{busy ? '正在处理配置，请稍候…' : vm.sandbox ? '沙箱配置已锁定' : running ? '运行期间配置只读' : '可编辑 · 保存后于下次启动生效'}</p>
+      {changed && (
+        <div className="config-conflict" role="alert">
+          <span>实例配置已更新。当前草稿已保留，无法覆盖新配置。</span>
+          <button type="button" className="text-button" disabled={busy} onClick={() => setDraft(null)}>
+            丢弃草稿并载入最新配置
+          </button>
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (busy || running || vm.sandbox || portConflict) return;
-          save(config);
+          if (busy || running || vm.sandbox || portConflict || changed) return;
+          void save(config, vm.configRevision, () => setDraft(null));
         }}
       >
         <ResourceFields config={config} set={set} disabled={busy || running || !!vm.sandbox} />
@@ -488,7 +493,7 @@ export function ConfigPanel({
           </>
         )}
         <div className="config-actions">
-          <button className="primary compact" disabled={busy || running || !!vm.sandbox || portConflict}>
+          <button className="primary compact" disabled={busy || running || !!vm.sandbox || portConflict || !!changed}>
             {busy ? <LoaderCircle size={14} className="spin" /> : <Save size={14} />}
             {busy ? '正在处理…' : '保存配置'}
           </button>

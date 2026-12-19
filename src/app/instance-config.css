@@ -4,6 +4,8 @@
 .config-panel .config-summary > span { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .config-panel .config-summary strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .config-panel .config-edit-state { margin-bottom: 20px; font-size: 12px; color: var(--muted); }
+.config-panel .config-conflict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; padding: 12px 16px; color: var(--ink); background: var(--danger-soft); border-radius: var(--radius-sm); }
+.config-panel .config-conflict .text-button { color: var(--danger); white-space: normal; }
 .config-panel .config-actions { flex-wrap: wrap; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
 .config-panel .config-actions > button { min-height: 40px; }
 .config-panel .config-port-count { color: var(--muted); font-size: 12px; margin-bottom: 14px; }

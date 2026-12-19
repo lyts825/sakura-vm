@@ -385,6 +385,7 @@ export function requestContract(
   const headers = z
     .object({
       ...(policy.access === 'guest' ? { 'x-sakura-guest-token': text() } : {}),
+      ...(id === 'core.vms.update' ? { 'if-match': z.string().regex(/^"[a-f0-9]{64}"$/).optional() } : {}),
       ...(policy.access === 'extension'
         ? {
             origin: method === 'GET' ? text().optional() : text(),

@@ -48,7 +48,7 @@ function describeOperation(entry: OperationEntry, policy: OperationDeclaration):
     summary: entry.title,
     description:
       policy.id === 'core.vms.update'
-        ? '需要提交完整配置；实例名称、磁盘容量、发行版不能通过此接口改变。'
+        ? '提交完整配置。建议将读取时的 configRevision 用双引号括起并放入 If-Match。配置已变化时返回 412，不写入。实例名称、磁盘容量和发行版不能通过此接口修改。'
         : '入口与资源排队后均按本操作的权限、项目和运行身份重新校验。',
     tags: [policy.owner],
     parameters,

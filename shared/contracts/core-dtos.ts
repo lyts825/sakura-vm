@@ -1624,6 +1624,7 @@ export const jobsSchema = z.array(jobViewSchema);
 export const jobSchema = jobViewSchema;
 
 export const vmViewSchema = z.object({
+  "configRevision": z.string().regex(/^[a-f0-9]{64}$/).optional(),
   "name": z.string(),
   "memoryMiB": z.number(),
   "cpus": z.number(),

@@ -243,6 +243,7 @@ export const liveMigrationOriginSchema = z
   });
 export type LiveMigrationOrigin = z.infer<typeof liveMigrationOriginSchema>;
 export type VMView = VMRecord & {
+  configRevision?: string;
   activeAccelerator?: 'tcg' | 'whpx';
   memoryTargetMiB?: number;
   status: VMStatus;
