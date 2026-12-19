@@ -337,6 +337,7 @@ export class SingleAppWindows {
    * Validate every incoming session and one policy snapshot before publishing any new session. */
   private async sync(id: string) {
     const journal = await this.readJournal(id);
+    this.machines.get(id);
     let rules: ClipboardRules | undefined;
     for (const saved of journal.sessions) {
       const current = this.sessions.get(saved.id);
@@ -397,22 +398,26 @@ export class SingleAppWindows {
     }
     return writeStore(this.file(id), journalSchema.parse({ version: 1, sessions: [...merged.values()] }));
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.onChange.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`SingleAppWindows`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `SingleAppWindows`; the calls and state transitions below complete the operation. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `this.sessions.values`, `this.machines.state`, `this.machines.live.get`, `this.livePins.get` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `this.sessions.values`, `this.machines.state`, `this.machines.live.get`, `this.livePins.get`; the branches below determine continuation, return or refusal.
-   * 分支 / Branches: `this.machines.state(session.vmId) !== 'running' || this.machines.live.get(session.vmId) !== this.liv…`.
-   * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-   * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
   private onChange = () => {
-    for (const session of this.sessions.values())
-      if (this.machines.state(session.vmId) !== 'running' || this.machines.live.get(session.vmId) !== this.livePins.get(session.id))
-        this.disconnect(session.id);
+    for (const id of this.loaded.keys())
+      if (!this.machines.records.has(id)) this.loaded.delete(id);
+    for (const session of this.sessions.values()) {
+      const { vmId, id } = session;
+      if (!this.machines.records.has(vmId)) {
+        this.disconnect(id);
+        clearTimeout(this.watchers.get(id));
+        this.watchers.delete(id);
+        // A live owner still needs its original receipt to finish releasing the lease.
+        if (!this.leases.has(id)) {
+          this.livePins.delete(id);
+          this.sessions.delete(id);
+        }
+        continue;
+      }
+      const live = this.machines.live.get(vmId);
+      if (!live || live !== this.livePins.get(id) || live.status !== 'running') this.disconnect(id);
+    }
   };
   /**
    * 入口 / Entry: SingleAppWindows.onLock.
@@ -440,7 +445,10 @@ export class SingleAppWindows {
    */
   private disconnect(id: string) {
     const listeners = this.sessionListeners.get(id); this.sessionListeners.delete(id);
-    for (const listener of listeners || []) listener();
+    for (const listener of listeners || []) {
+      try { listener(); }
+      catch { console.warn('单应用窗口断开通知失败', id); }
+    }
   }
   /**
    * 入口 / Entry: SingleAppWindows.retireLease.
@@ -629,38 +637,29 @@ export class SingleAppWindows {
     this.machines.get(id);
     return clipboardStoreSchema.parse(await readStore(this.clipboardFile(id), () => ({ version: 1, rules: {} }))).rules;
   }
-  /**
-   * 入口 / Entry: SingleAppWindows.saveClipboardPolicy.
-   * 功能：在管理单应用窗口、剪贴板策略和持久运行记录中，校验并提交领域状态变更；本入口产生 `this.machines.locked(`single-app:${id}`, async () => { await this.load(id); await this.sync(id); const rules = await this.cli…` 供上层消费（`SingleAppWindows`）。
-   * Purpose: Validates and commits a domain state change in `SingleAppWindows`; this entry produces `this.machines.locked(`single-app:${id}`, async () => { await this.load(id); await this.sync(id); const rules = await this.cli…` for its caller. Module context: Owns single-app windows, clipboard policies and durable runs; stopping verifies complete original tickets.
-   * 处理：通过 `singleAppProgram.parse`, `singleAppClipboard.parse`, `this.machines.get`, `this.machines.requireUnlocked` 协调依赖；下列分支决定是否继续、返回或拒绝。
-   * Processing: Coordinates its dependencies through `singleAppProgram.parse`, `singleAppClipboard.parse`, `this.machines.get`, `this.machines.requireUnlocked`; the branches below determine continuation, return or refusal.
-   * 输入 / Inputs: id: string; program: string; raw: unknown; signal?: AbortSignal
-   * 输出 / Returns: `this.machines.locked(`single-app:${id}`, async () => { await this.load(id); await this.sync(id); const rules = await this.cli…`.
-   * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-   * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-   */
+
   async saveClipboardPolicy(id: string, program: string, raw: unknown, signal?: AbortSignal) {
-    singleAppProgram.parse(program); const clipboard = singleAppClipboard.parse(raw);
-    this.machines.get(id); this.machines.requireUnlocked(id);
-    /**
-     * 入口 / Entry: SingleAppWindows.saveClipboardPolicy.callback@300.
-     * 功能：处理传入串行或作用域入口的状态分支，返回值由该入口按自身契约消费（this.machines.locked）。
-     * Purpose: Processes the state branch supplied to a serialized/scoped entry, whose own contract determines consumption of its return value (this.machines.locked).
-     * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-     * 输出 / Returns: `{ program, clipboard }`.
-     * 副作用 / Effects: `writeStore`; `this.save`; 更新 / updates `session.revoked`.
-     * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-     */
+    singleAppProgram.parse(program);
+    const clipboard = singleAppClipboard.parse(raw);
+    this.machines.get(id);
+    this.machines.requireUnlocked(id);
     return this.foreground(id, signal, async () => {
-      await this.load(id); await this.sync(id); const rules = await this.clipboardPolicies(id);
-      this.checkWrite(id, signal);
-      for (const session of this.sessions.values()) if (session.vmId === id && session.program === program && session.phase !== 'stopped' &&
-          ((session.clipboard.copy && !clipboard.copy) || (session.clipboard.paste && !clipboard.paste))) {
-        session.revoked = true; this.disconnect(session.id);
-      }
-      await writeStore(this.clipboardFile(id), clipboardStoreSchema.parse({ version: 1, rules: { ...rules, [program]: clipboard } }));
-      await this.save(id); return { program, clipboard };
+      await this.load(id);
+      await this.sync(id);
+      const rules = await this.clipboardPolicies(id);
+      const next = clipboardStoreSchema.parse({ version: 1, rules: { ...rules, [program]: clipboard } });
+      const check = async () => {
+        this.machines.get(id);
+        this.checkWrite(id, signal);
+      };
+      await withOperationCheck(check, () => writeStore(this.clipboardFile(id), next));
+      // Only the published rule can revoke a connection. A failed journal update
+      // must not undo a restriction already in force on disk.
+      for (const session of this.sessions.values())
+        if (session.vmId === id && session.program === program && session.phase !== 'stopped')
+          this.enforcePolicy(session, next.rules);
+      await this.save(id);
+      return { program, clipboard };
     });
   }
   /**
