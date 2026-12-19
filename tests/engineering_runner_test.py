@@ -272,13 +272,15 @@ class Engineering(unittest.TestCase):
     # Result: No explicit return value; effects are observed through model state, assertions or exceptions.
     # 协作入口 / Collaborators: `patch.dict`, `self.execute`, `self.assertEqual`, `len`.
     def test_environment_validation_never_returns_values(self):
-        with patch.dict(os.environ, {"FLAG": "maybe", "NUM": "1-2", "MODE": "prod", "URL": "ftp://bad"}):
+        # 替换 Python 映射，避免 Windows 还原环境时丢失值为空的 Git 配置。
+        # Swap the Python mapping so Windows retains empty Git settings in the process environment.
+        with patch.object(os, "environ", {"FLAG": "maybe", "NUM": "1-2", "MODE": "prod", "URL": "ftp://bad"}):
             result = self.execute("env-schema", rules={"FLAG": {"type": "boolean"}, "NUM": {"type": "integer"},
                 "MODE": {"type": "string", "choices": ["dev"]}, "URL": {"type": "url"}, "UNDEFINED_SAKURA": {"required": True}})
         self.assertEqual(len(result["issues"]), 5)
         self.assertEqual(result["code"], 1)
         self.assertNotIn("maybe", json.dumps(result))
-        with patch.dict(os.environ, {"FLAG": "false", "NUM": "-12", "MODE": "dev", "URL": "https://example.invalid"}):
+        with patch.object(os, "environ", {"FLAG": "false", "NUM": "-12", "MODE": "dev", "URL": "https://example.invalid"}):
             self.assertEqual(self.execute("env-schema", rules={"FLAG": {"type": "boolean"}, "NUM": {"type": "integer"},
                 "MODE": {"choices": ["dev"]}, "URL": {"type": "url"}})["code"], 0)
 

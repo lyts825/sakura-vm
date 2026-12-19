@@ -7,7 +7,8 @@
  */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
+import type { Engine } from '../server/runtime.ts';
+import { fakeVmNetwork } from './support/fake-vm-network.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -58,11 +59,10 @@ async function fixture() {
     ]);
   const calls: Array<{ project: string; command: string }> = [],
     runtime = new Map<string, Runtime>();
-  const m = Object.assign(new EventEmitter(), {
+  // 使用真实的操作锁和恢复状态，只模拟客户机访问。
+  // Use real operation locks and recovery state, with simulated guest access.
+  const m = Object.assign(new Machines({} as Engine, fakeVmNetwork), {
     records,
-    live: new Map(),
-    locks: new Set(),
-    operations: new Set(),
     /**
      * 中文功能：核对测试输入、权威证据或输出条件；具体判定、断言或拒绝方式由函数体规定。
      * English: Check test inputs, authority evidence or output conditions; the body defines its decision, assertion or rejection behavior.
@@ -94,7 +94,6 @@ async function fixture() {
     state: () => 'running',
   });
   const machines = m as unknown as MachinesType;
-  machines.locked = Machines.prototype.locked.bind(machines);
   await mkdir(join(directory, 'machines', id), { recursive: true });
   const workspaces = new Workspaces(machines);
   machines.exec = /**

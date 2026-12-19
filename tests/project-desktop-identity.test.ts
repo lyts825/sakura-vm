@@ -536,7 +536,7 @@ test('UID payload bounds and fixed Root package adapter keep commands/environmen
  * 检查边界 / Checked boundaries: `assert.equal(parsed.status, 0, parsed.stderr)`; `assert.match(parsed.stdout, /compiled/)`.
  */
 test('fixed adapter Python compiles and stream errors stay off binary stdout', () => {
-  const parsed = spawnSync('python', ['-c', "import ast,sys;ast.parse(sys.stdin.read());print('compiled')"], { input: desktopAdapterSource, encoding: 'utf8' });
+  const parsed = spawnSync('python', ['-X', 'utf8', '-c', "import ast,sys;ast.parse(sys.stdin.read());print('compiled')"], { input: desktopAdapterSource, encoding: 'utf8' });
   assert.equal(parsed.status, 0, parsed.stderr); assert.match(parsed.stdout, /compiled/);
   assert.match(desktopAdapterSource, /request\.get\('op'\)!='stream'/);
   assert.match(desktopAdapterSource, /desktop_authority\(proof\)/); assert.doesNotMatch(desktopAdapterSource, /eval\(.*command|killall/);
