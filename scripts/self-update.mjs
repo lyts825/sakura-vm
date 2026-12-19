@@ -59,6 +59,14 @@ export async function portAvailable() {
   return port;
 }
 
+/** 保留原退出值，并为 Windows 高位状态码补充十六进制和运行时信息。
+ * Keep the original exit value and identify high-bit Windows statuses in hex with runtime details. */
+export function formatControllerExit(code, signal) {
+  if (process.platform === 'win32' && Number.isInteger(code) && (code >>> 0) >= 0x80000000)
+    return `${code} / 0x${(code >>> 0).toString(16).toUpperCase()}，Node.js ${process.version} ${process.arch}`;
+  return String(code ?? signal ?? 'unknown');
+}
+
 /** 在总截止内检查子进程存活及连续健康窗口；启动错误、退出或超时失败，避免瞬时健康即激活。
  * Require child liveness and a continuous health window within the deadline; spawn errors, exit or timeout fail instead of accepting momentary health. */
 export async function waitForHealth(child, port, timeoutMs = 60000) {
@@ -67,7 +75,7 @@ export async function waitForHealth(child, port, timeoutMs = 60000) {
   while (Date.now() < deadline) {
     if (child.launchError) throw child.launchError;
     if (child.exitCode !== null || child.signalCode !== null)
-      throw new Error(`候选服务提前退出（${child.exitCode ?? child.signalCode}）`);
+      throw new Error(`候选服务提前退出（${formatControllerExit(child.exitCode, child.signalCode)}）`);
     try {
       const response = await fetch(`http://127.0.0.1:${port}/api/access/status`,
         { signal: AbortSignal.timeout(1000) });
@@ -147,11 +155,11 @@ export async function canary(candidate, installation = root, options = {}) {
           try { child.disconnect(); } catch (error) { failures.push(error); }
         }
         child.unref();
-      } else failures.push(Object.assign(new Error(`候选关闭超时并被强制结束，清理未确认（${result.code ?? result.signal}）；保留候选 ${candidate} 和隔离数据 ${temp}`), { code: 'CANARY_CLEANUP_UNCONFIRMED' }));
+      } else failures.push(Object.assign(new Error(`候选关闭超时并被强制结束，清理未确认（${formatControllerExit(result.code, result.signal)}）。保留候选 ${candidate} 和隔离数据 ${temp}`), { code: 'CANARY_CLEANUP_UNCONFIRMED' }));
     } else if (child.pid && (expectsControl || ready
       ? result.code !== 0 || result.signal !== null
       : result.code !== 0 && result.signal !== 'SIGTERM')) {
-      failures.push(Object.assign(new Error(`候选关闭失败（${result.code ?? result.signal}），清理未确认；保留候选 ${candidate} 和隔离数据 ${temp}`), { code: 'CANARY_CLEANUP_UNCONFIRMED' }));
+      failures.push(Object.assign(new Error(`候选关闭失败（${formatControllerExit(result.code, result.signal)}），清理未确认。保留候选 ${candidate} 和隔离数据 ${temp}`), { code: 'CANARY_CLEANUP_UNCONFIRMED' }));
     } else cleanupConfirmed = true;
   }
   // Process exit alone does not prove that the controller released its resources.
@@ -230,6 +238,8 @@ async function withOwnedUpdateFile(installation, file, handle, work) {
   }
 }
 
+// 核对请求开始时的版本选择，防止慢请求覆盖先完成的切换。
+// Match the initial selection so a delayed request cannot overwrite a newer switch.
 async function requireCurrent(installation, expected) {
   if (expected !== undefined && JSON.stringify(await pointer(installation)) !== JSON.stringify(expected))
     throw Object.assign(new Error('启动版本已变化，保留当前选择；请刷新后重试'), { code: 'UPDATE_POINTER_STALE' });
@@ -354,11 +364,14 @@ async function stagedRelease(installation, version, hostOptions) {
   return { candidate, manifest };
 }
 
+// 返回经过主机、清单和预检记录核对的暂存目录。
+// Return the staged path after host, manifest and preflight checks.
 export async function verifyStagedRelease(installation, version, hostOptions) {
   return (await stagedRelease(installation, version, hostOptions)).candidate;
 }
 
-/** Capture the selection before any candidate checks, including those made by the trusted updater. */
+/** 在检查候选版本前记录当前选择，受信更新器可以传入已记录的值。
+ * Capture the selection before candidate checks, including those made by the trusted updater. */
 export async function activateUpdate(version, installation = root, check = () => {}, expected) {
   const before = expected ?? await pointer(installation);
   const { candidate, manifest } = await stagedRelease(installation, version);
@@ -371,7 +384,8 @@ export async function activateUpdate(version, installation = root, check = () =>
   return setPointer(installation, version, before.active, check, before);
 }
 
-/** The previous target must be usable before the pointer loses its fallback.
+/** 在移除回滚记录前核对原目标。旧源码根目录允许没有暂存预检记录。
+ * The previous target must be usable before the pointer loses its fallback.
  * Source checkouts and older unmarked roots have no staged health receipt. */
 async function verifyRollbackTarget(installation, version, hostOptions) {
   const path = versionPath(installation, version);
@@ -397,6 +411,8 @@ async function verifyRollbackTarget(installation, version, hostOptions) {
   await supportsControllerIpc(path);
 }
 
+// 验证回滚目标，持锁复核原选择后再消耗上一个版本记录。
+// Validate the fallback and recheck the original selection under lock before consuming it.
 export async function rollbackUpdate(installation = root, check = () => {}, expected, hostOptions) {
   const before = expected ?? await pointer(installation);
   if (!before.previous) throw new Error('没有可回滚的上一个版本');

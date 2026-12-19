@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { access, lstat, realpath } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pointer, rollbackUpdate, validateInstallationPath, versionPath, verifyStagedRelease, waitForHealth } from './self-update.mjs';
+import { formatControllerExit, pointer, rollbackUpdate, validateInstallationPath, versionPath, verifyStagedRelease, waitForHealth } from './self-update.mjs';
 import { requireReleaseHost, supportsControllerIpc, verifyReleaseManifest } from './release-manifest.mjs';
 
 const { createServer } = networkFor('tool:launch');
@@ -57,6 +57,8 @@ async function launcherInstallation(requested) {
   return { installation, verifiedVersion: version };
 }
 
+// 只接受一次明确的原安装根目录参数，未指定时由启动器推断。
+// Accept at most one explicit installation root and otherwise let the launcher infer it.
 function installationArgument() {
   const args = process.argv.slice(2);
   let requested;
@@ -207,9 +209,11 @@ async function launch(installation, version, verifiedVersion) {
     }
     const result = await controller.done;
     if (!result.confirmed) throw child.launchError;
-    if (result.forced) console.error('控制器退出，清理未确认：code=' + result.code + ', signal=' + result.signal);
+    if (result.forced) console.error('控制器退出，清理未确认（' + formatControllerExit(result.code, result.signal) + '）');
     const exitCode = result.forced && result.code === 0 ? 1 : result.code ?? 1;
     if (startupError && !stopSignal) throw Object.assign(startupError, { exitCode: exitCode || 1 });
+    if (!result.forced && !stopSignal && exitCode !== 0)
+      console.error('控制器通过启动检查后异常退出（' + formatControllerExit(result.code, result.signal) + '）');
     return exitCode;
   } finally { active = undefined; }
 }

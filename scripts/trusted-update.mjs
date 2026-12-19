@@ -211,6 +211,8 @@ export async function stageTrustedUpdate(installation, input, options = {}) {
     return result;
   });
 }
+// 在等候信任库锁之前记录当前版本，候选检查完成后仍需匹配。
+// Capture the selected version before waiting for trust state and require it to match after validation.
 export async function activateTrustedUpdate(installation, input, check = () => {}) {
   const current = await pointer(installation);
   return locked(installation, async () => {
@@ -226,6 +228,8 @@ export async function activateTrustedUpdate(installation, input, check = () => {
     await check(); return activateUpdate(input.path, installation, check, current);
   });
 }
+// 校验信任版本和指定的回退目标，再交由统一回滚流程复核文件。
+// Check trust revision and intended target before the shared rollback flow verifies the files.
 export async function rollbackTrustedUpdate(installation, input, check = () => {}) {
   const current = await pointer(installation);
   return locked(installation, async () => {
