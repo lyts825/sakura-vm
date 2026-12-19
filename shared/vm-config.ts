@@ -1,6 +1,7 @@
 import type { VMConfig } from './contracts/vm.ts';
 
-/** 资源表单只提交这些字段。硬件设备由独立面板维护。 */
+/** 资源表单只提交这些字段。硬件设备由独立面板维护。
+ * Project only the fields submitted by the resource form. Devices have a separate editor. */
 export function resourceConfig(vm: VMConfig): VMConfig {
   return {
     name: vm.name,
