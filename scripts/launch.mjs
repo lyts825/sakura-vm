@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { access, lstat, realpath } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pointer, setPointer, validateInstallationPath, versionPath, verifyStagedRelease, waitForHealth } from './self-update.mjs';
+import { pointer, rollbackUpdate, validateInstallationPath, versionPath, verifyStagedRelease, waitForHealth } from './self-update.mjs';
 import { requireReleaseHost, supportsControllerIpc, verifyReleaseManifest } from './release-manifest.mjs';
 
 const { createServer } = networkFor('tool:launch');
@@ -238,11 +238,9 @@ async function main(requestedRoot) {
       if (error.code === 'CONTROLLER_EXIT_UNCONFIRMED') throw error;
       if (stopSignal) return;
       if (!current.previous) throw error;
-      await requireReleaseHost(versionPath(installation, current.previous), hostOptions);
-      if (stopSignal) return;
       const cancelled = new Error('启动器已收到关闭请求');
       try {
-        await setPointer(installation, current.previous, null, () => { if (stopSignal) throw cancelled; }, current);
+        await rollbackUpdate(installation, () => { if (stopSignal) throw cancelled; }, current, hostOptions);
       } catch (rollbackError) {
         if (rollbackError === cancelled) return;
         if (rollbackError.code === 'UPDATE_POINTER_STALE' || rollbackError.code === 'UPDATE_POINTER_BUSY') {

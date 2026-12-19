@@ -230,6 +230,11 @@ async function withOwnedUpdateFile(installation, file, handle, work) {
   }
 }
 
+async function requireCurrent(installation, expected) {
+  if (expected !== undefined && JSON.stringify(await pointer(installation)) !== JSON.stringify(expected))
+    throw Object.assign(new Error('启动版本已变化，保留当前选择；请刷新后重试'), { code: 'UPDATE_POINTER_STALE' });
+}
+
 /** 串行发布版本指针；带原指针的请求拒绝覆盖较新的选择。
  * Serialize pointer publication and reject stale operations before replacing a newer selection. */
 export async function setPointer(installation, active, previous, check = () => {}, expected = undefined) {
@@ -252,20 +257,21 @@ export async function setPointer(installation, active, previous, check = () => {
   return withOwnedUpdateFile(installation, lock, lockHandle, async () => {
     await lockHandle.writeFile(JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }) + '\n');
     await check();
-    if (expected !== undefined && JSON.stringify(await pointer(installation)) !== JSON.stringify(expected))
-      throw Object.assign(new Error('启动版本已变化，保留当前选择；请刷新后重试'), { code: 'UPDATE_POINTER_STALE' });
+    await requireCurrent(installation, expected);
     await validateInstallationPath(installation, join(folder, 'current.json'), true);
     const temp = join(folder, 'current-' + randomUUID() + '.tmp');
     if (!inside(folder, temp)) throw new Error('升级指针越界');
     const handle = await open(temp, 'wx', 0o600);
     return withOwnedUpdateFile(installation, temp, handle, async () => {
-      await handle.writeFile(JSON.stringify({ schemaVersion: 1, active, previous,
-        switchedAt: new Date().toISOString() }) + '\n');
+      const selected = { schemaVersion: 1, active, previous, switchedAt: new Date().toISOString() };
+      await handle.writeFile(JSON.stringify(selected) + '\n');
+      await handle.sync();
       await handle.close();
       await check(); await validateInstallationPath(installation, join(folder, 'current.json'), true);
       // Path validation yields; recheck cancellation immediately before publication.
       await check();
       await rename(temp, join(folder, 'current.json'));
+      return selected;
     });
   });
 }
@@ -352,29 +358,51 @@ export async function verifyStagedRelease(installation, version, hostOptions) {
   return (await stagedRelease(installation, version, hostOptions)).candidate;
 }
 
-/** 仅在主机和候选核验通过后切换指针。 / Switch the pointer only after verifying the candidate and host. */
-export async function activateUpdate(version, installation = root, check = () => {}) {
+/** Capture the selection before any candidate checks, including those made by the trusted updater. */
+export async function activateUpdate(version, installation = root, check = () => {}, expected) {
+  const before = expected ?? await pointer(installation);
   const { candidate, manifest } = await stagedRelease(installation, version);
-  const before = await pointer(installation);
-  if (before.active === version) return before;
   await verifyCandidateGpgAssets(candidate, manifest);
   await check();
-  await setPointer(installation, version, before.active, check, before);
-  return await pointer(installation);
+  if (before.active === version) {
+    await requireCurrent(installation, before);
+    return before;
+  }
+  return setPointer(installation, version, before.active, check, before);
 }
 
-/** 要求已记录 previous，切回该版本并清空 previous，避免重复回滚环路。
- * Require a recorded previous version, switch back and clear previous to prevent repeated rollback loops. */
-export async function rollbackUpdate(installation = root, check = () => {}) {
-  const before = await pointer(installation);
+/** The previous target must be usable before the pointer loses its fallback.
+ * Source checkouts and older unmarked roots have no staged health receipt. */
+async function verifyRollbackTarget(installation, version, hostOptions) {
+  const path = versionPath(installation, version);
+  await validateInstallationPath(installation, path);
+  if (version !== '.') {
+    const { manifest } = await stagedRelease(installation, version, hostOptions);
+    await verifyCandidateGpgAssets(path, manifest);
+  } else {
+    const target = await requireReleaseHost(installation, hostOptions);
+    const packaged = await lstat(join(path, 'sakura-release.json')).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (target || packaged) {
+      const manifest = await verifyReleaseManifest(path);
+      await verifyCandidateGpgAssets(path, manifest);
+    }
+  }
+  const entry = join(path, '.sakura-server', 'index.js');
+  await validateInstallationPath(installation, entry);
+  const info = await lstat(entry);
+  if (!info.isFile() || !info.size) throw new Error('回滚目标缺少有效的控制器入口');
+  await supportsControllerIpc(path);
+}
+
+export async function rollbackUpdate(installation = root, check = () => {}, expected, hostOptions) {
+  const before = expected ?? await pointer(installation);
   if (!before.previous) throw new Error('没有可回滚的上一个版本');
-  const previous = versionPath(installation, before.previous);
-  await validateInstallationPath(installation, previous);
-  await requireReleaseHost(installation);
-  await requireReleaseHost(previous);
+  await verifyRollbackTarget(installation, before.previous, hostOptions);
   await check();
-  await setPointer(installation, before.previous, null, check, before);
-  return await pointer(installation);
+  return setPointer(installation, before.previous, null, check, before);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

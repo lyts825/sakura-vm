@@ -212,6 +212,7 @@ export async function stageTrustedUpdate(installation, input, options = {}) {
   });
 }
 export async function activateTrustedUpdate(installation, input, check = () => {}) {
+  const current = await pointer(installation);
   return locked(installation, async () => {
     const state = await trust(installation); requireRevision(state, input.revision);
     const path = versionPath(installation, input.path);
@@ -222,20 +223,18 @@ export async function activateTrustedUpdate(installation, input, check = () => {
     const health = await describe(installation, input.path, state);
     if (!health.verified) throw new Error(health.error || '候选健康记录无效');
     await rememberAccepted(installation, state, candidate, check);
-    await check(); return activateUpdate(input.path, installation, check);
+    await check(); return activateUpdate(input.path, installation, check, current);
   });
 }
 export async function rollbackTrustedUpdate(installation, input, check = () => {}) {
+  const current = await pointer(installation);
   return locked(installation, async () => {
     const state = await trust(installation); requireRevision(state, input.revision);
-    const current = await pointer(installation);
     if (!current.previous || current.previous !== input.expectedPrevious) throw new Error('回退目标已变化，请刷新后重试');
     const previous = await describe(installation, current.previous, state);
     if (!previous.verified && !input.acknowledgeUnverified) throw new Error('回退版本未认证，需要明确确认');
-    // An unsigned historical root may be restored explicitly; versioned directories must still pass integrity checks.
-    await validateInstallationPath(installation, versionPath(installation, current.previous));
-    if (current.previous !== '.') await verifyReleaseManifest(versionPath(installation, current.previous));
-    await check(); return rollbackUpdate(installation, check);
+    // Acknowledgement only covers publisher status. The common rollback path still checks the files.
+    await check(); return rollbackUpdate(installation, check, current);
   });
 }
 
