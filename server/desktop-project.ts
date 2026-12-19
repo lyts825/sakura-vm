@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { VmAccess as Machines } from './vm-access.ts';
+import { withVmCommandSession } from './vm-transport.ts';
 import { AppError } from '../shared/errors.ts';
 import { type DesktopView } from '../shared/contracts/vm.ts';
 import { Workspaces, projectPrivateValues } from './workspaces.ts';
@@ -326,17 +327,19 @@ export class ProjectDesktops {
     if (!live || binding.state !== 'running' || !binding.execution.run || !binding.execution.endpoint) throw changed();
     const startedAt = live.startedAt;
     this.assertLive(id, live);
-    const status = await this.process(id, binding).status(signal, binding.execution.sha256);
-    if (status.status !== 'running' || !same(status.record, binding.execution.record)) throw changed();
-    if (!await this.scopes.readonlyActive(id, binding.projectId, binding.execution.record.runId, signal)) throw changed();
-    const run = await this.identities.runReadonly(id, binding.execution.identity, binding.execution.record.runId, signal);
-    if (!same(run, binding.execution.run)) throw changed();
-    await this.control(id, 'probe', binding, signal);
-    signal?.throwIfAborted();
-    if (!same(await this.bindings.read(id), binding) || live.startedAt !== startedAt) throw changed();
-    this.assertLive(id, live);
-    signal?.throwIfAborted();
-    return binding;
+    return await withVmCommandSession(this.machines, id, live, async () => {
+      const status = await this.process(id, binding).status(signal, binding.execution.sha256);
+      if (status.status !== 'running' || !same(status.record, binding.execution.record)) throw changed();
+      if (!await this.scopes.readonlyActive(id, binding.projectId, binding.execution.record.runId, signal)) throw changed();
+      const run = await this.identities.runReadonly(id, binding.execution.identity, binding.execution.record.runId, signal);
+      if (!same(run, binding.execution.run)) throw changed();
+      await this.control(id, 'probe', binding, signal);
+      signal?.throwIfAborted();
+      if (!same(await this.bindings.read(id), binding) || live.startedAt !== startedAt) throw changed();
+      this.assertLive(id, live);
+      signal?.throwIfAborted();
+      return binding;
+    });
   }
   /**
    * 冷启动时由恢复流程核验旧绑定。并发查询仅报告启动中，不能据此接入桌面。
@@ -465,20 +468,22 @@ export class ProjectDesktops {
     const binding = await this.bindings.read(id);
     if (!current() || !binding?.enabled) return null;
     if (binding.version === 1) throw legacy();
-    if (binding.state === 'running') {
-      try {
-        await this.verified(id, binding, signal);
-        return null;
-      } catch {
-        if (!current()) return null;
-      }
-    } else if (binding.state !== 'stopped') return null;
-    const stopped = binding.state === 'stopped' ? binding :
-      await this.machines.locked(id, async () => {
+    if (binding.state !== 'running' && binding.state !== 'stopped') return null;
+    const stopped = binding.state === 'stopped' ? binding : await withVmCommandSession(this.machines, id, live, async () => {
+      // 首次检查要与同一项目的账号登记排队。停止旧运行也需要项目锁，必须在这里先释放。
+      // Queue the first probe with account registration. Release its project lock before retirement needs it again.
+      const retained = await this.scopes.withLock(id, binding.projectId, async () => {
+        if (!current() || this.pending.has(id)) return true;
+        try { await this.verified(id, binding, signal); return true; }
+        catch { return false; }
+      });
+      if (retained || !current()) return;
+      return this.machines.locked(id, async () => {
         if (!current() || this.pending.has(id) || !await this.endedForRestore(id, binding, signal)) return;
         if (!current() || this.pending.has(id)) return;
         return this.stop(id, { binding, current });
       });
+    });
     if (!current() || !stopped) return null;
     return this.workspaces.projects.with(id, binding.projectId, async () => {
       const captured = await this.workspaces.config(id);
@@ -650,44 +655,46 @@ export class ProjectDesktops {
           await this.bindings.save(id, binding, prior);
           captured(binding, values);
           try {
-            await process.persistIntent(intent);
-            const payload = await this.scopes.inherited(id, original, execution, { kind: 'service', runId: intent.runId, bootId: intent.bootId }, executionSignal);
-            if (!same(payload.identity, identity) || payload.sha256 !== frame.sha256) throw changed();
-            await assertCurrent();
-            // Fixed Root adapter rule precedes Xvnc. Project input never enters it.
-            await this.control(id, 'guard', binding, executionSignal);
-            const record = await process.start(intent, payload, executionSignal);
-            binding = await this.save(id, binding, { ...binding, execution: { ...binding.execution, record } }, pins.live);
-            const deadline = Date.now() + (this.options.readyTimeoutMs ?? 150000);
-            let ready = false;
-            while (Date.now() < deadline) {
-              await assertCurrent(); executionSignal.throwIfAborted();
-              const liveStatus = await process.status(executionSignal, binding.execution.sha256);
-              if (liveStatus.status !== 'running' || !same(liveStatus.record, record)) throw changed();
-              if (await this.scopes.active(id, pins.projectId, intent.runId, executionSignal)) {
-                const run = await this.identities.runReadonly(id, identity, intent.runId, executionSignal);
-                if (run.bootId !== record.bootId || run.cgroupName !== record.scopeName || run.cgroupInode !== record.inode || run.build !== build) throw changed();
-                if (!binding.execution.run) binding = await this.save(id, binding, { ...binding, execution: { ...binding.execution, run } }, pins.live);
-                try {
-                  const probe = await this.control(id, 'probe', binding, executionSignal);
-                  if (!('endpoint' in probe)) throw changed();
-                  executionSignal.throwIfAborted();
-                  if (this.pending.get(id) !== pending || pins.live.startedAt !== startedAt) throw changed();
-                  binding = await this.save(id, binding, { ...binding, state: 'running', enabled: true,
-                    execution: { ...binding.execution, endpoint: probe.endpoint } }, pins.live);
-                  ready = true; break;
-                } catch (error) {
-                  if (!(error instanceof AppError) || error.code !== 'DESKTOP_NOT_READY') throw error;
+            return await withVmCommandSession(this.machines, id, pins.live, async () => {
+              await process.persistIntent(intent);
+              const payload = await this.scopes.inherited(id, original, execution, { kind: 'service', runId: intent.runId, bootId: intent.bootId }, executionSignal);
+              if (!same(payload.identity, identity) || payload.sha256 !== frame.sha256) throw changed();
+              await assertCurrent();
+              // Fixed Root adapter rule precedes Xvnc. Project input never enters it.
+              await this.control(id, 'guard', binding, executionSignal);
+              const record = await process.start(intent, payload, executionSignal);
+              binding = await this.save(id, binding, { ...binding, execution: { ...binding.execution, record } }, pins.live);
+              const deadline = Date.now() + (this.options.readyTimeoutMs ?? 150000);
+              let ready = false;
+              while (Date.now() < deadline) {
+                await assertCurrent(); executionSignal.throwIfAborted();
+                const liveStatus = await process.status(executionSignal, binding.execution.sha256);
+                if (liveStatus.status !== 'running' || !same(liveStatus.record, record)) throw changed();
+                if (await this.scopes.active(id, pins.projectId, intent.runId, executionSignal)) {
+                  const run = await this.identities.runReadonly(id, identity, intent.runId, executionSignal);
+                  if (run.bootId !== record.bootId || run.cgroupName !== record.scopeName || run.cgroupInode !== record.inode || run.build !== build) throw changed();
+                  if (!binding.execution.run) binding = await this.save(id, binding, { ...binding, execution: { ...binding.execution, run } }, pins.live);
+                  try {
+                    const probe = await this.control(id, 'probe', binding, executionSignal);
+                    if (!('endpoint' in probe)) throw changed();
+                    executionSignal.throwIfAborted();
+                    if (this.pending.get(id) !== pending || pins.live.startedAt !== startedAt) throw changed();
+                    binding = await this.save(id, binding, { ...binding, state: 'running', enabled: true,
+                      execution: { ...binding.execution, endpoint: probe.endpoint } }, pins.live);
+                    ready = true; break;
+                  } catch (error) {
+                    if (!(error instanceof AppError) || error.code !== 'DESKTOP_NOT_READY') throw error;
+                  }
                 }
+                await delay(500, undefined, { signal: executionSignal });
               }
-              await delay(500, undefined, { signal: executionSignal });
-            }
-            if (!ready) throw new AppError('Desktop UID 会话就绪检查超时', 409, 'DESKTOP_READY_TIMEOUT');
-            await assertCurrent();
-            await this.verified(id, binding, executionSignal);
-            await assertCurrent(); captured(binding, values);
-            output.write('KDE Desktop 已在原项目 UID 和完整会话域中就绪。\n');
-            return { code: 0, stdout: '', stderr: '' };
+              if (!ready) throw new AppError('Desktop UID 会话就绪检查超时', 409, 'DESKTOP_READY_TIMEOUT');
+              await assertCurrent();
+              await this.verified(id, binding, executionSignal);
+              await assertCurrent(); captured(binding, values);
+              output.write('KDE Desktop 已在原项目 UID 和完整会话域中就绪。\n');
+              return { code: 0, stdout: '', stderr: '' };
+            });
           } catch (error) {
             // Cancellation still needs cleanup, but only the original owner may use the original guest.
             if (this.pending.get(id) !== pending)
