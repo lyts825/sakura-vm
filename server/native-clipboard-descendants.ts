@@ -14,6 +14,12 @@ const processIdentity = z
     bits: z.union([z.literal(32), z.literal(64)]),
   })
   .strict();
+// 启动失败回执独立于就绪回执，不能把失败数据解析成已连接的通道。
+// Parse startup failures separately so they can never establish a ready channel.
+const startupFailure = z.object({
+  error: z.string().min(1).max(256),
+  systemError: z.number().int().nonnegative().max(0xffffffff),
+}).strict();
 const handle = z.string().regex(/^[1-9][0-9]{0,19}$/);
 export const nativeClipboardDescendantRequest = z
   .object({
@@ -178,6 +184,12 @@ export const nativeClipboardDescendants: NativeClipboardDescendantFactory = asyn
       try {
         const value = JSON.parse(line);
         if (!broker) {
+          const failure = startupFailure.safeParse(value);
+          if (failure.success) {
+            if (failure.data.error === 'descendant broker owner already active')
+              throw new Error('子进程策略通道无法登记，请检查是否已有控制器在运行');
+            throw new Error('子进程策略通道启动失败，Windows 错误码 ' + failure.data.systemError);
+          }
           const message = z
             .object({
               stage: z.literal('ready'),

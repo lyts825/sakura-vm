@@ -393,7 +393,7 @@ async function failedControlledLaunch(binding, stage, mode) {
     assert.equal(present, false, 'the atomic Job cleans up its owned pending child when its helper exits');
     assert.deepEqual(
       await agent(['status', failureOwner, String(prepared.process.pid), prepared.process.created]),
-      { present: false },
+      { present: false, reserved: false },
     );
     if (mode !== 'stdout-loss')
       assert.equal(
@@ -505,7 +505,9 @@ async function closedServiceLaunch(binding, file, stage) {
       }),
       /中止|关闭|复核/,
     );
-    await closing;
+    // 在请求提前失败时立即报告，避免一直等不到关闭回调。
+    // Report premature launch failures without hanging on the close callback.
+    await Promise.race([closing, rejected.then(() => { assert.ok(closeTask, 'close guard never ran'); })]);
     await closeTask;
     await rejected;
     assert.ok(owned);
@@ -562,7 +564,7 @@ try {
     /identity changed/,
   );
   assert.deepEqual(await agent(['status', owner, String(identity.pid), identity.created]), {
-    present: false,
+    present: false, reserved: false,
   });
   await apply(6);
   assert.equal((await a.request('write', 'refused')).ok, false);
@@ -826,9 +828,15 @@ try {
   console.log(
     `Actual ${bits}-bit commit reply pipe loss after resume triggered explicit cleanup of its owned Job.`,
   );
+  // 每个策略所有者只能持有一条子进程通道。移交给关闭测试，原窗口的策略继续生效。
+  // Hand off the single owner channel to the closure checks while keeping original window rules active.
+  await service.close();
   const serviceClosures = [];
   for (const stage of ['prepared', 'attached'])
     serviceClosures.push(await closedServiceLaunch(binding, file, stage));
+  service = new NativeClipboard({ ...options, assets: updatedAssets, interval: 0 });
+  await service.init();
+  assert.equal(service.view().processes.find((item) => item.pid === first.pid)?.state, 'enforced');
   console.log(
     `Actual ${bits}-bit service close before attachment and before resume aborted the owned child and retained its journal and other policies.`,
   );
