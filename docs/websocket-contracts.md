@@ -74,4 +74,4 @@
 
 `npm run plugins:schema` 从同一操作目录和帧 Schema 生成 HTTP 与 WebSocket 产物；`npm run plugins:check`（CI 的 verify 已调用）检查六通道唯一覆盖、完整声明、消息方向/判别字段、JSON 与字节流形态以及生成文件漂移。不支持的 Schema 不允许降为 unknown/any。公开目录继续返回完整 socketContract，HTTP 生成的目录响应类型同步包含新增描述。
 
-本轮定向验证与边界记录在 [PROJECT_STATUS.md](../PROJECT_STATUS.md)；专项脚本、类型正反例和日志仅保存在被忽略的 `artifacts/websocket-contracts-2.3.3/`，不作为产品文件入库。
+本轮定向验证与边界记录在 [版本记录](../CHANGELOG.md)；专项脚本、类型正反例和日志仅保存在被忽略的 `artifacts/websocket-contracts-2.3.3/`，不作为产品文件入库。

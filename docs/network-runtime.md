@@ -41,7 +41,7 @@ VM 租约带有 VM ID 和 generation。恢复内存快照时先断开该 VM 的 
 
 Windows GPG 原生 relay 由 `nativeLease` 登记取消与生命周期，同时保留原 helper 的文件/ACL、peer PID、nonce 和回执验证。核心登记不替代 OS 对端身份验证。SSH Agent、本地监听和其他可信原生适配器同样保留各自协议检查。
 
-S3 必须同时显式提供托管 `requestHandler()` 和凭据。对象备份继续使用其已配置凭据；远程审计只读取 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和可选 `AWS_SESSION_TOKEN`。不会隐式运行元数据请求、STS/SSO 认证或 `credential_process`。临时凭据的外部更新与续期仍由部署环境负责，详情见源码文档 `docs/remote-audit.md`。
+S3 必须同时显式提供托管 `requestHandler()` 和凭据。对象备份继续使用其已配置凭据；远程审计只读取 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和可选 `AWS_SESSION_TOKEN`。不会隐式运行元数据请求、STS/SSO 认证或 `credential_process`。临时凭据的外部更新与续期仍由部署环境负责，详情见[访问控制与远程审计](access-control.md#远程审计)。
 
 发布工具中的 Git/npm 下载使用作用域内的带认证回环代理及显式代理环境，直接下载使用托管 fetch。这只约束这些已接入的工具路径；任意子进程或忽略代理配置的第三方程序不能由环境变量自动约束。
 

@@ -42,7 +42,7 @@ Wayland 应用现在通过自己的 mount namespace 访问原项目路径的 idm
 
 当 `cleanupPending` 为真时，页面保留「重试停止桌面」并阻止替换安装。取消输入法安装后若清理失败，页面会显示待清理状态。应用列表分别显示来源桌面的项目 UID 和 Wayland 应用的独立 UID。
 
-此前 Chromium 在生产前端用模拟 HTTP 数据验证了清理重试、跨项目拒绝和账号展示等 4 个场景。验证范围见[当时的实现记录](capability-completion.md)。
+此前 Chromium 在生产前端用模拟 HTTP 数据验证了清理重试、跨项目拒绝和账号展示等 4 个场景。验证范围见[功能与验证说明](feature-suite.md)。
 
 ## 旧共享桌面入口的历史验证
 

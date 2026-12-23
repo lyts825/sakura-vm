@@ -22,4 +22,4 @@
 
 这管理 Sakura 启动的普通服务进程。项目主命令 `project.command` 也使用相同引擎，以独立 `main` 记录管理，见 [主命令运行归属](project-main-lifecycle.md)。客户机管理员和能自行迁移 cgroup 的特权代码不在此进程归属的保证范围内，项目网络模式也不因此覆盖普通系统 SSH、自行启动的进程或未知扩展。
 
-单元回归位于 `tests/project-services-scope.test.ts`、`tests/workspaces-service-scope.test.ts` 与 `tests/development.test.ts`。真实发行版清理、回执丢失、替换身份及配置保护验证使用 `scripts/smoke-project-services-scope.ts`，具体证据见 [本轮实现记录](capability-completion.md)。
+单元回归位于 `tests/project-services-scope.test.ts`、`tests/workspaces-service-scope.test.ts` 与 `tests/development.test.ts`。真实发行版清理、回执丢失、替换身份及配置保护验证使用 `scripts/smoke-project-services-scope.ts`，具体证据见 [功能与验证说明](feature-suite.md)。

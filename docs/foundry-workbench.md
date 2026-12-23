@@ -94,4 +94,4 @@ node scripts/foundry.mjs import --workspace local --file environment.sakura-imag
 
 取消任务会停止后续工作并回收准确归属的 VM。清理不确定时显示 `unknown`，需要用“恢复原资源清理”处理。恢复读取本体持久账本，不依赖可能缺失的插件回执。重启不会自动重放制作、联网或发布；恢复只清理原身份资源。
 
-本次真实验收覆盖 Alpine x86_64 的完整制作、身份清理、双实例断网检查、持久实例、CLI 交接、取消和恢复。Debian、Ubuntu 与 aarch64 的输入和适配路径存在，尚未在本次验收中分别完成真实流水线。详细设计与后续扩展边界见 [设计文档](foundry-pack-design.md)。
+本次真实验收覆盖 Alpine x86_64 的完整制作、身份清理、双实例断网检查、持久实例、CLI 交接、取消和恢复。Debian、Ubuntu 与 aarch64 的输入和适配路径存在，尚未在本次验收中分别完成真实流水线。

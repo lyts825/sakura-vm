@@ -183,6 +183,6 @@ npm run test:e2e
 - [插件 JSON Schema](schemas/plugin.schema.json)
 - [整合包 JSON Schema](schemas/pack.schema.json)
 - [选择 JSON Schema](schemas/selection.schema.json)
-- [操作 JSON Schema](schemas/operations.json)
+- 操作 JSON Schema 可由 `npm run plugins:schema` 生成到 `docs/schemas/operations.json`。
 
 新增插件步骤：创建 `plugins/<id>/manifest.ts` 和 `server.ts`，需要新页面或标签时在同包添加 `client.tsx`；运行 `npm run plugins:sync` 生成目录与可信加载器；声明自身服务和逐操作 Schema；更新需要包含它的整合包；增加独立启用及依赖边界测试，运行上述检查。服务不得在模块顶层启动任务或修改配置。

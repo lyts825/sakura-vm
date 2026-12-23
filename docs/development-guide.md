@@ -1,6 +1,6 @@
 # 源码阅读与维护指南
 
-2026-12-19 核对。应用与内置包版本为 2.12.23，宿主插件 API 为 5。项目桌面的会话选择和单应用操作详见 [2.12.20 版本说明](release-2.12.20.md)。故障接管退出操作须传入已核对的 `rejoinKey`，详见 [2.12.19 升级说明](release-2.12.19.md)。Notebook 和 Files 另提供显式 V2。全部主题文档见 [文档索引](README.md)，当前交付状态见 [项目状态](../PROJECT_STATUS.md)，版本与维护记录见 [更新记录](../CHANGELOG.md)。
+2026-12-19 核对。应用与内置包版本为 2.12.23，宿主插件 API 为 5。项目桌面的会话选择和单应用操作详见 [2.12.20 版本说明](release-2.12.20.md)。故障接管退出操作须传入已核对的 `rejoinKey`，详见 [2.12.19 升级说明](release-2.12.19.md)。Notebook 和 Files 另提供显式 V2。全部主题文档见 [文档索引](README.md)，版本与维护记录见 [更新记录](../CHANGELOG.md)。
 
 磁盘恢复、配置并发写入和版本回滚的处理流程见 [2.12.23 版本说明](release-2.12.23.md)。排查自动恢复或停用失败时，先核对原会话身份、登记文件和当前策略。原有恢复条件与升级步骤见 [2.12.22 版本说明](release-2.12.22.md)。
 
@@ -43,7 +43,7 @@ TypeScript/JavaScript 使用 JSDoc 或相邻块注释，Python 使用普通注�
 | [原生项目身份](../native/project-identity/controller.py) `execute`、`stop` | 完成后检查输出大小；独立、继承与 SSH 停止模式的实际发布和清理顺序 |
 | [同步策略](../shared/sync-policy.ts) `matchesSyncPattern` | 项目专用的 `*` / `**` 规则、正则字面转义与路径边界 |
 
-注释约定覆盖 Git 管理的自有 TypeScript、TSX、JavaScript、Python、C/C++、C#、PowerShell、CSS、HTML 和相关运行配置，包括既有测试入口、浏览器扩展、原生辅助程序与宣传视频源码。测试模块的范围注释沿用实际用例标题，完整验收条件仍由断言定义；模拟夹具或可移植模型不能证明真实 VM 或 Linux 隔离能力。
+注释约定覆盖 Git 管理的自有 TypeScript、TSX、JavaScript、Python、C/C++、C#、PowerShell、CSS、HTML 和相关运行配置，包括既有测试入口、浏览器扩展和原生辅助程序。测试模块的范围注释沿用实际用例标题，完整验收条件仍由断言定义；模拟夹具或可移植模型不能证明真实 VM 或 Linux 隔离能力。
 
 第三方 `native/windows-clipboard/vendor/`、运行时依赖、Wayland 上游协议 XML、二进制资产与严格 JSON 数据保留其原格式和来源。JSON 配置的约束写在对应 Schema 或使用说明中。生成代码由生成器写入职责说明，不直接手改生成产物。
 
@@ -61,8 +61,6 @@ npm run dev
 
 Windows x64 的完整发行构建需要[原生创作工具的固定构建环境](../native/seventh-creation-sandbox/README.md)。准备脚本只复制已安装的锁定组件，不下载或修改系统 Python。正式发行安装携带完整工具副本；四类客户机镜像的显式准备见[固定工具镜像](seventh-tool-images.md)。
 
-宣传视频是独立子项目，保持自身版本和依赖，入口及渲染步骤见 [视频说明](../sakura-promo-video/README.md)；主应用的版本迭代不自动提升视频版本。
-
 ## 仓库目录与本地材料
 
 正式源码、配置、文档、资源和版本记录由 Git 管理。主题说明集中在 `docs/`，根目录保留项目入口、配置、当前状态与独立更新记录。
@@ -71,7 +69,6 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 | --- | --- |
 | `README.md` | 项目介绍、安装、日常使用和功能入口 |
 | `docs/README.md` | 按使用场景组织的主题文档导航 |
-| `PROJECT_STATUS.md` | 当前版本、本轮状态、验证边界、阻塞和下一步 |
 | `CHANGELOG.md` | 按时间排列的版本与维护记录，以及历史验证结论 |
 | `docs/release-*.md` | 指定应用版本的改动、兼容性与验收详情 |
 
@@ -81,8 +78,7 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 | --- | --- |
 | `src/`、`server/`、`shared/`、`plugins/` | 应用源码、共享契约与插件 |
 | `native/`、`browser-extension/`、`public/`、`scripts/` | 原生组件、扩展、静态资源与开发运行入口 |
-| `docs/`、`server/service-contracts/releases/` | 主题文档与已提交的服务契约基线 |
-| `sakura-promo-video/` | 独立视频源码、资源与正式成片；本地缓存按子项目规则忽略 |
+| `docs/`、`server/service-contracts/releases/` | 主题文档与本地恢复的服务契约基线 |
 | `tests/`、`e2e/`、`integration/` | 现有 CI 验证入口；新增本地材料放入 `artifacts/` 或命名为 `tests/*.local.*` |
 | `.data/`、`.sakura-update/`、`versions/` | 本地实例、更新与运行版本状态；即使被忽略，也应保留，清理前核对运行及恢复用途 |
 | `node_modules/`、`.tools/`、`.vendor/` | 本机依赖与运行工具；普通仓库整理保留 |
@@ -107,7 +103,9 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 | `docs/unfinished-features.md` | 基础、工程、平台静态功能目录的状态及脚本中的待验收范围；`npm run features:audit` |
 | 宣传视频字体与来源清单 | 视频 TS/TSX 源码及字幕文字；使用视频 README 中的 `scripts/fonts_generate.py` 生成与 `--check` 流程 |
 
-生成命令可能更新多个文件。提交前核对差异，生成文件头的注释应在生成器模板中修改。版本基线 `server/service-contracts/releases/` 保存当时已提交的声明源码，不作为当前源码编辑。
+生成命令可能更新多个文件。提交前核对差异，生成文件头的注释应在生成器模板中修改。HTTP 客户端和操作 JSON 分别位于 `shared/contracts/api-client.generated.ts` 和 `docs/schemas/operations.json`。运行 `npm run plugins:schema` 可重建两项。构建、开发、类型检查和仓库测试会在客户端契约缺失时生成它。`plugins:check` 还会从操作目录补建缺失的操作 JSON，并检查已有输出的漂移。
+
+运行 `npm run plugins:contracts:restore` 可恢复全部冻结基线。恢复优先读取 Git 中的固定提交，浅检出使用该提交的 HTTPS 下载地址，需要 `curl`。源文件与本地副本都按 [`released-baselines.json`](../server/service-contracts/released-baselines.json) 核对 SHA-256。基线用作历史兼容性输入。
 
 视频字体生成器扫描完整源码，中文注释也进入字符集合和源码摘要。维护注释后需要复核字符覆盖及来源清单；字体同步无需重新导出内容未变化的成片。主应用字体另有 `scripts/build-fonts.py`，普通构建不执行该脚本；新增可见文案时按 [字体说明](../src/assets/fonts/README.md) 处理。
 
@@ -116,7 +114,7 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 | 改动 | 优先验证 |
 | --- | --- |
 | 纯文档、注释 | 差异与本地链接检查；确认 shebang、编码声明、指令和字符串未被改变 |
-| TypeScript 或生成器 | `npx tsc --noEmit`；`npm run architecture:check`；`npm run plugins:check`；涉及语言资源时加 `npm run locales:check` |
+| TypeScript 或生成器 | `npm run typecheck`；`npm run architecture:check`；`npm run plugins:check`；涉及语言资源时加 `npm run locales:check` |
 | 单个功能 | `npx tsx --import ./scripts/test-controller.ts --test tests/<相关模块>.test.ts`，或对应 `package.json` 快速验证入口 |
 | 浏览器交互 | 相关 Playwright 用例；`npm run test:e2e` 使用生产预览，先构建 |
 | VM、项目身份或磁盘 | 对应 `test:*` 真实运行入口；需要覆盖集成时使用 `npm run verify:vm` |
@@ -128,7 +126,7 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 
 两个单测入口和上表的定向命令都会在导入服务前为每个测试进程创建独立的临时数据目录。测试夹具仍可选择自己的临时目录。需要模拟清单损坏或写入失败时，请先确认 `DATA` 指向本次夹具，不要对开发工作区的实例清单做故障注入。
 
-测试通过只能说明对应情景已验证；平台跳过、未运行的原生编译或真实 VM 检查必须单独列出。当前验证结论见 [项目状态](../PROJECT_STATUS.md)，过往结论见 [更新记录](../CHANGELOG.md)。
+测试通过只能说明对应情景已验证；平台跳过、未运行的原生编译或真实 VM 检查必须单独列出。验证结论见 [更新记录](../CHANGELOG.md)。
 
 ## 版本与交付
 
@@ -136,6 +134,6 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 
 只调整仓库文档位置、忽略规则或本地缓存时，应用版本保持不变，以独立维护提交记录，保留原应用发布标签及服务契约基线。
 
-迭代开始记录基线、目标、范围与验收要求，完成后更新 [项目状态](../PROJECT_STATUS.md) 和 [更新记录](../CHANGELOG.md)。需要冻结服务声明时，先提交实现，再使用 `npm run plugins:contracts:freeze -- --release <版本> --commit <实现提交>` 保存已提交的声明。冻结和简短验证结论形成交付提交，应用版本由本地 `v<版本>` 标签定位。提交号由 Git 和冻结文件给出，避免在该提交自己的正文中写入自引用哈希。
+迭代开始记录基线、目标、范围与验收要求，完成后更新 [更新记录](../CHANGELOG.md)。需要冻结服务声明时，先提交实现，再使用 `npm run plugins:contracts:freeze -- --release <版本> --commit <实现提交>` 保存已提交的声明。保存冻结文件及摘要，随新版本准备发布附件。在新基线纳入固定的恢复来源后更新索引。应用版本由本地 `v<版本>` 标签定位。提交号由 Git 和冻结文件给出，避免在该提交自己的正文中写入自引用哈希。
 
 提交前核对任务差异，清理本轮无用临时文件，保留正式产物与仍有用途的验证证据。实现、验证、本地提交、标签、外部发布各自报告；本地标签不会自动发布或部署。

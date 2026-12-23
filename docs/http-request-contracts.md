@@ -2,7 +2,7 @@
 
 核对版本：`2.3.2`（2026-10-06），基于实际工作区 `2.3.1 / 7620ee1`，保留 `v2.3.0 / c37a393` 之后的恢复修复。
 
-历史 86 个顶层 `request: unknown` 出自 `d4a2587`，其请求协议已在 `2dc4d6a` 声明；`c37a393` 和 `7620ee1` 的顶层请求 unknown 均为零。本清单按真实处理器复核这些操作，并记录仍需对齐的条件正文、嵌套类型和解析规则。运行时以 [请求目录](../server/http-request-contracts.ts)、[路由 Schema](../server/http-route-requests.ts) 及各领域 Schema 为准，生成物为 [操作 Schema](schemas/operations.json) 和 [类型客户端契约](../shared/contracts/api-client.generated.ts)。
+历史 86 个顶层 `request: unknown` 出自 `d4a2587`，其请求协议已在 `2dc4d6a` 声明；`c37a393` 和 `7620ee1` 的顶层请求 unknown 均为零。本清单按真实处理器复核这些操作，并记录仍需对齐的条件正文、嵌套类型和解析规则。运行时以 [请求目录](../server/http-request-contracts.ts)、[路由 Schema](../server/http-route-requests.ts) 及各领域 Schema 为准，运行 `npm run plugins:schema` 生成 `docs/schemas/operations.json` 和 `shared/contracts/api-client.generated.ts`。
 
 | 分类 | 数量 | 请求体 |
 | --- | ---: | --- |
@@ -127,4 +127,4 @@ JSON、表单的媒体类型按去参数、去空白及小写化后比较，与�
 
 ## 生成与校验
 
-`npm run plugins:schema` 刷新操作 Schema 与类型客户端；`npm run plugins:check` 校验漂移与公共服务兼容。目录拒绝 JSON/表单缺少 Schema、无正文却携带 Schema/required/media、二进制与 JSON Schema 混用及错误条件 query；生成器拒绝不支持的结构落成 unknown（包括嵌套成员）。公开 JSON 扩展保留 JSON 值语义。最小验证结论与版本提交见 [项目状态](../PROJECT_STATUS.md)，专项材料保存在忽略目录，不进入 Git。
+`npm run plugins:schema` 刷新操作 Schema 与类型客户端；`npm run plugins:check` 校验漂移与公共服务兼容。目录拒绝 JSON/表单缺少 Schema、无正文却携带 Schema/required/media、二进制与 JSON Schema 混用及错误条件 query；生成器拒绝不支持的结构落成 unknown（包括嵌套成员）。公开 JSON 扩展保留 JSON 值语义。最小验证结论与版本提交见 [版本记录](../CHANGELOG.md)，专项材料保存在忽略目录，不进入 Git。

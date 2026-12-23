@@ -77,7 +77,7 @@ npm run test:native-clipboard:interfaces -- 32
 
 `test:native-clipboard:interfaces` 同样使用私有窗口站，实测 WinRT、WinForms/WPF API 与标准控件、方向热更新、敏感和超限拒绝，以及旧剪贴板、剪切源和选区保持。设置 `SAKURA_CLIPBOARD_MODERN_DOTNET=1` 额外构建 .NET 10.0.9 fixture；需要本机 x64 SDK，x86 运行时使用测试目录内的微软官方固定 ZIP，核对官方 SHA-512 和关键加载文件 SHA-256，不安装或修改系统运行时。已有测试运行时可通过 `SAKURA_CLIPBOARD_DOTNET_X86_RUNTIME` 指定工作区 `.data` 中的自有目录，复用时仍逐项核对。
 
-最终 x64、x86 各 717 项接口断言通过，现代 .NET fixture 实际进程分别为 X64/64 位和 X86/32 位，实际 CoreCLR、CoreLib 与桌面程序集路径均核对。每轮包含 108 项选区保持断言与 12 次 Framework/现代 .NET 文本控件销毁重建。托管窗口创建但保持隐藏；测试用实际非交互键盘消息，不对用户桌面发送输入。这批历史接口测试不证明早期启动；纯 IL CLR/AnyCPU 的新增受控启动入口、独立验证及拒绝范围见 [早期启动说明](windows-clipboard-early-init.md)。打包 UWP、历史和云同步仍未由这些测试覆盖。证据与最终构建摘要见 [本轮实现记录](capability-completion.md)。
+最终 x64、x86 各 717 项接口断言通过，现代 .NET fixture 实际进程分别为 X64/64 位和 X86/32 位，实际 CoreCLR、CoreLib 与桌面程序集路径均核对。每轮包含 108 项选区保持断言与 12 次 Framework/现代 .NET 文本控件销毁重建。托管窗口创建但保持隐藏；测试用实际非交互键盘消息，不对用户桌面发送输入。这批历史接口测试不证明早期启动；纯 IL CLR/AnyCPU 的新增受控启动入口、独立验证及拒绝范围见 [早期启动说明](windows-clipboard-early-init.md)。打包 UWP、历史和云同步仍未由这些测试覆盖。证据与最终构建摘要见 [功能与验证说明](feature-suite.md)。
 
 受控启动另在 x64/x86 私有窗口站实测主函数首个语句已加载相同构建的 ready/active 策略，首次普通复制和粘贴被拒绝；包含空字符串、空格、引号、反斜杠、中文、emoji、换行与命令样字符的参数原样到达。每种架构通过准备及附加阶段各自的 EOF/控制工具异常退出、恢复后提交 stdout 丢失共 5 个真实失败分支，以及写入归属后与附加后两种控制服务关闭分支。清理只影响本次子进程，原有 fixture 与其他规则保留；归属、扫描、重载及停用继续通过。21 项 Node 用例验证顺序、身份、实际策略复核、锁及迁移变化、持久写失败和严格参数；浏览器验证双架构启动、字面参数、版本冲突、失败提示、未保存禁用与手机布局。证据保存为所属测试目录的 `controlled-launch-proof.json`。
 

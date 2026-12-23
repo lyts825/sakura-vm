@@ -30,6 +30,7 @@ try {
   if (process.argv.length > (base ? 3 : 2)) throw new Error('用法：node scripts/build.mjs [--base]');
   checkWindowsBuild(base);
   run('scripts/patch-posixloom-process.mjs');
+  run('scripts/prepare-api-client.mjs');
   run(tsc, ['--noEmit']);
   run('scripts/build-native-clipboard.mjs');
   run('scripts/build-gpg-agent-host.mjs');

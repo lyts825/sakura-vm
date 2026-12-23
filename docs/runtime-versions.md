@@ -50,4 +50,4 @@ npm run sakura -- runtimes my-dev select runtime.json
 npm run sakura -- runtimes my-dev install node 22.12.0
 ```
 
-CLI `inspect` 同样只读取缓存，`probe` 明确执行探测；CLI 使用已保存的活动项目。真实验证与限制按批次记录在 [功能实现记录](capability-completion.md) 中。
+CLI `inspect` 同样只读取缓存，`probe` 明确执行探测；CLI 使用已保存的活动项目。真实验证与限制按批次记录在 [功能与验证说明](feature-suite.md) 中。

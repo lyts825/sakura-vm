@@ -2,7 +2,7 @@
 
 文档版本：**1.3.0**。核对日期：**2026-10-23**。当前实现：应用和内置包 **2.6.0**，宿主插件 API **5**；既有公共服务契约 **V1** 保持兼容，Notebook 增加显式作用域的 **V2**。原 1.0.0 文档基线为应用 `2.2.0 / a8d3e8a`。
 
-本契约将当前架构整理为插件开发、宿主扩展和评审可以共同使用的接口规范。2.3.0 增加回执容量恢复与明确的附属服务降级，收敛 HTTP 处理器和 VM 领域端口；2.3.1 修复锁定时的认证容量、中断归档重试和剪贴板故障隔离。2.3.2 复核历史 86 项请求声明，补齐上传条件正文及默认值、JSON 扩展和媒体解析的一致性，详见 [HTTP 请求契约清单](http-request-contracts.md)。既有公开接口、HTTP 路径和数据格式保持兼容，具体实现与验收见 [项目状态](../PROJECT_STATUS.md)。文中的接口块是现有接口的摘录或明确标注的类型投影，省略导入与非相关成员；完整签名以链接的源码为准，不能把宿主内部接口当作插件 SDK。
+本契约将当前架构整理为插件开发、宿主扩展和评审可以共同使用的接口规范。2.3.0 增加回执容量恢复与明确的附属服务降级，收敛 HTTP 处理器和 VM 领域端口；2.3.1 修复锁定时的认证容量、中断归档重试和剪贴板故障隔离。2.3.2 复核历史 86 项请求声明，补齐上传条件正文及默认值、JSON 扩展和媒体解析的一致性，详见 [HTTP 请求契约清单](http-request-contracts.md)。既有公开接口、HTTP 路径和数据格式保持兼容，具体实现与验收见 [版本记录](../CHANGELOG.md)。文中的接口块是现有接口的摘录或明确标注的类型投影，省略导入与非相关成员；完整签名以链接的源码为准，不能把宿主内部接口当作插件 SDK。
 
 阅读顺序：先核对第 1–3 节的边界与包协议，再按第 4–22 节查阅所需统管层，最后按第 23–25 节实施与验收。[插件与整合包协议](plugin-protocol.md)保留包结构、选择迁移和生成流程；[架构说明](architecture.md)说明整体调用关系；[交付记录](plugin-system.md)记录历次验收，不作为当前接口清单。
 
@@ -1020,7 +1020,7 @@ interface PluginGenerationPort {
 }
 ```
 
-`FeatureProps` 包含 `vm/request/token/refresh/projectId?/onProjectChange?`。request 的现有签名是 `<T = unknown>(path, method?, body?, signal?) => Promise<T>`；泛型是调用方类型声明，不能代替运行时响应验证。需要操作级推导时使用 [shared/api-client.ts](../shared/api-client.ts) 和 [生成客户端](../shared/contracts/api-client.generated.ts)，保留已有鉴权与取消流程。
+`FeatureProps` 包含 `vm/request/token/refresh/projectId?/onProjectChange?`。request 的现有签名是 `<T = unknown>(path, method?, body?, signal?) => Promise<T>`；泛型是调用方类型声明，不能代替运行时响应验证。需要操作级推导时使用 [shared/api-client.ts](../shared/api-client.ts) 和 `npm run plugins:schema` 生成的静态类型，保留已有鉴权与取消流程。
 
 | 前端责任 | 行为 |
 | --- | --- |
@@ -1217,7 +1217,7 @@ npm run plugins:check
 npm run plugins:contracts:freeze -- --release <应用版本> --commit <已验收实现提交>
 ```
 
-审核新基线并提交后再创建应用版本标签；冻结以指定 Git 提交为来源，不读取未提交契约。原文档基线保留独立 `plugin-contract-v1.0.0` 标签，2.2.1 文档修订随应用版本管理，不改变宿主 API。
+审核新基线、保留其摘要，并随应用版本准备发布附件。冻结以指定 Git 提交为来源。历史文件的恢复流程见[开发指南](development-guide.md)。原文档基线保留独立 `plugin-contract-v1.0.0` 标签，2.2.1 文档修订随应用版本管理，不改变宿主 API。
 
 ## 25. 验收要求与明确限制
 

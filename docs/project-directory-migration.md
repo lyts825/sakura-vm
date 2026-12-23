@@ -16,4 +16,4 @@
 
 `GET /api/vms/:vmId/project-directory-migration?project=<id>` 只读取宿主保存状态，不安装工具或创建账号。`POST` 预览请求为 `{ "action": "preview", "version": 1 }`；应用请求为 `{ "action": "apply", "version": 1, "planId": "<UUID>", "sha256": "<摘要>", "reviewed": true }`。生成 SDK 通过 `request` 发送该插件前缀路由，项目放在独立 `query` 参数中。
 
-使用条件、真实故障回执与最终验证范围见 [项目账号](project-identities.md) 和 [功能实现记录](capability-completion.md)。普通终端及全部扩展尚未全部降权；旧 root 终端断开后自行保留的后代仍须管理员确认停止，连接登记不构成其完整运行域清理保证。
+使用条件、真实故障回执与最终验证范围见 [项目账号](project-identities.md) 和 [功能与验证说明](feature-suite.md)。普通终端及全部扩展尚未全部降权；旧 root 终端断开后自行保留的后代仍须管理员确认停止，连接登记不构成其完整运行域清理保证。

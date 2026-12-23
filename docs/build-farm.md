@@ -28,4 +28,4 @@
 
 `GET /api/build-farm` 读取节点与任务；加 `?vmId=<id>` 读取该实例的项目列表。`POST` 支持 `save-node`、`remove-node`、`submit`、`retry`、`cancel`，任务命令最多 4,096 字符，超时为 5–1,800 秒。重试产生新任务并保留 `retryOf`，不会重放原 run ID。
 
-单元测试位于 `tests/build-farm.test.ts`、`tests/project-run-scope.test.ts` 和 `tests/project-terminals.test.ts`，浏览器场景位于 `e2e/plugin-surfaces.spec.ts`。实机检查使用脚本登记的已停止自有实例、独立新队列和证明，不接受任意用户实例；实际通过范围及源码归属见 [功能实现记录](capability-completion.md)。
+单元测试位于 `tests/build-farm.test.ts`、`tests/project-run-scope.test.ts` 和 `tests/project-terminals.test.ts`，浏览器场景位于 `e2e/plugin-surfaces.spec.ts`。实机检查使用脚本登记的已停止自有实例、独立新队列和证明，不接受任意用户实例；实际通过范围及源码归属见 [功能与验证说明](feature-suite.md)。

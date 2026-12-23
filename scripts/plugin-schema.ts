@@ -1,6 +1,7 @@
 /** 从当前插件协议和操作目录生成 JSON Schema 与操作说明，支持 --check 校验已提交生成物。
  * Define strict plugin/pack manifest validation used by catalog synchronization and architecture checks. */
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { writeGeneratedContract } from './write-generated-contract.ts';
 import { z } from 'zod';
 import { pluginManifestSchema, pluginPackSchema, pluginSelectionSchema } from '../shared/plugin-schema.ts';
 import { PLUGINS } from '../shared/plugins.ts';
@@ -71,9 +72,14 @@ const runtimeFile=new URL('../server/operation-contracts.generated.mjs',import.m
 if(checking){if((await readFile(runtimeFile,'utf8')).replaceAll('\r\n','\n')!==runtimeText)throw new Error('Runtime operation index is stale');}
 else await writeFile(runtimeFile,runtimeText);
 if (checking) {
-  if ((await readFile(operationsFile, 'utf8')).replaceAll('\r\n', '\n') !== operationsText)
+  const existing = await readFile(operationsFile, 'utf8').catch((error) => {
+    if (error.code === 'ENOENT' && process.argv.includes('--prepare-operations')) return undefined;
+    throw error;
+  });
+  if (existing === undefined) await writeGeneratedContract(operationsFile, operationsText);
+  else if (existing.replaceAll('\r\n', '\n') !== operationsText)
     throw new Error(`Operation contracts are stale: ${operationsFile.pathname}`);
-} else await writeFile(operationsFile, operationsText);
+} else await writeGeneratedContract(operationsFile, operationsText);
 console.log(
   checking
     ? 'Plugin schemas and operations are up to date.'

@@ -39,4 +39,4 @@
 
 CLI 帮助为 `npm run event -- help`。普通调用使用 `event <领域> <动作> <输入.json>`，HTTP 使用相同严格契约。离线核验命令为 `event verify <交接包>`，完整安装包可以用纯 Node 执行。
 
-接口字段以生成帮助和 `shared/contracts/event-http.ts` 为准。插件归属、实际预算和验证记录见[实现说明](event-lab-pack-design.md)。
+接口字段以生成帮助和 `shared/contracts/event-http.ts` 为准。

@@ -152,4 +152,4 @@ node scripts/data.mjs verify --file data-study.zip
 
 停用时停止新增操作，等待正在取消的计算和会话核销。重启不自动重放计算、远程捕获或内核状态；未终结运行标为 `interrupted`，交互会话标为 `review`。元数据使用严格 schema 和宿主原子修订写入，损坏或未来格式不会当成空数据覆盖。旧 Notebook 会话不自动归属本包。
 
-实现与测试结论按 [项目状态](../PROJECT_STATUS.md) 的当前验收记录为准。设计提案保留在 [包设计](data-lab-pack-design.md)，其中数据库/架构矩阵等验收项不能据提案视作已验证。
+实施及验收范围见[版本记录](../CHANGELOG.md)。

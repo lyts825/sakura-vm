@@ -44,4 +44,4 @@ OpenSSH 撤销 Unix 转发并关闭 SSH 连接后可能保留 socket 文件。�
 
 `npm run test:gpg-agent:identity -- --describe` 列出新的项目账号实测合同。默认预检只读取明确指定的原 Farm fixture、固定源码与资产摘要、测试所有权记录和公钥输入；真实运行需显式使用 `--reuse-existing` 及新的冻结记录。测试不安装客户机包或修改原 fixture 的项目配置。
 
-旧版 Windows 命名管道模拟 Assuan 的 Alpine、Debian、Ubuntu 证明保留原源码归属，不能证明当前原生宿主连接或项目账号实现。当前批次的真实签名、验签、解密和客体生命周期结果以新证明为准，完成记录见 [功能实现记录](capability-completion.md)。
+旧版 Windows 命名管道模拟 Assuan 的 Alpine、Debian、Ubuntu 证明保留原源码归属，不能证明当前原生宿主连接或项目账号实现。当前批次的真实签名、验签、解密和客体生命周期结果以新证明为准，完成记录见 [功能与验证说明](feature-suite.md)。

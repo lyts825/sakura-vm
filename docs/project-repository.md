@@ -30,6 +30,6 @@
 
 `npm run test:project-repository -- --describe` 显示测试合同；`npm run test:project-repository -- --run-new alpine` 在全新 Alpine/QEMU、独立基础镜像副本和新 SSH 身份中验证真实项目初始化、经过审阅的目录迁移、认证下载、私有检出、主命令停止、既有/非空/空仓库、错误反射、重定向和取消清理。测试使用自己的回环 Git 服务，不调用用户私有仓库；结束后停止本次实例并保留证据。Python 单元夹具另运行真实系统 Git 的 HTTP 和 bundle 流程，不把它视为客户机权限或 cgroup 的证明。
 
-普通终端、项目 SSH、cron、用户管理器及全部扩展的项目账号迁移仍未完成，网络隔离整体保持部分实现，见 [未完成功能](unfinished-features.md)。
+普通终端、项目 SSH、cron、用户管理器及全部扩展的项目账号迁移仍未完成，网络隔离整体保持部分实现，见 [功能范围](feature-suite.md)。
 
 Alpine 实机测试服务额外安装 `git-daemon` 提供 `git-http-backend`；该拆包见 [Alpine 官方打包脚本](https://raw.githubusercontent.com/alpinelinux/aports/3.23-stable/main/git/APKBUILD)。产品中的下载客户端只需要 `git`。
