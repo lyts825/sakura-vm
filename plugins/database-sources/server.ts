@@ -1,8 +1,8 @@
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { databaseHttpSchemas } from '../../shared/contracts/database-http.ts';
-import { databaseRouteMetadata } from '../../shared/contracts/database-routes.generated.ts';
-import { DatabaseSources } from '../../server/suite-database.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { databaseHttpSchemas } from '../../packages/contracts/src/contracts/database-http.ts';
+import { databaseRouteMetadata } from '../../packages/contracts/src/contracts/database-routes.generated.ts';
+import { DatabaseSources } from '../../apps/controller/src/suite-database.ts';
 import { services } from './services.ts';
 export { manifest } from './manifest.ts';
 export async function activate(host: PluginContext) {

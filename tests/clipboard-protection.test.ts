@@ -7,7 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sensitiveClipboardReason, assertClipboardSafe } from '../src/clipboard-protection';
+import { sensitiveClipboardReason, assertClipboardSafe } from '../apps/web/src/clipboard-protection';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

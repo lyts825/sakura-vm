@@ -5,8 +5,8 @@
  * Detailed scope (English): Public entry points include HaFailoverPanel. The scope covers UI interaction and state presentation for resource policy, packages and engineering tasks. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { useEffect, useState } from 'react';
-import { Feedback, useAction, useRemote, type Request } from '../../src/feature-shared';
-import { formatDateTime } from '../../src/localization';
+import { Feedback, useAction, useRemote, type Request } from '../../apps/web/src/feature-shared';
+import { formatDateTime } from '../../apps/web/src/localization';
 
 type Setting = { enabled: boolean; options?: Record<string, unknown>; updatedAt: string };
 type PeerView = { outbound: Array<{ id: string; remoteId: string; name: string }> };

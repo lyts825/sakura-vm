@@ -16,14 +16,16 @@ export const serviceBaselineDigest = (files: Record<string, string>) => createHa
   .update(JSON.stringify(Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))))
   .digest('hex');
 
-export const SERVICE_RELEASE_DIRECTORY = 'server/service-contracts/releases';
-export const SERVICE_CONTRACT_ENTRY = 'server/service-contracts/v1.ts';
+export const SERVICE_RELEASE_DIRECTORY = 'apps/controller/src/service-contracts/releases';
+export const SERVICE_CONTRACT_ENTRY = 'apps/controller/src/service-contracts/v1.ts';
+const LEGACY_SERVICE_CONTRACT_ENTRY = 'server/service-contracts/v1.ts';
+const declarationRoots = ['packages/contracts/src/', 'apps/controller/src/service-contracts/', 'shared/', 'server/service-contracts/'];
 export const serviceReleaseVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/;
 /** 仅接受 shared 或独立服务契约目录下无点段的 TS 声明源路径。
  * Accept only dot-segment-free TS declaration sources under shared or independent service contracts. */
 export const isServiceDeclarationPath = (file: string) =>
   !file.includes('\\') && !file.split('/').some(part => part === '' || part === '.' || part === '..') &&
-  (file.startsWith('shared/') || file.startsWith('server/service-contracts/')) && /\.[cm]?tsx?$/.test(file);
+  declarationRoots.some(root => file.startsWith(root)) && /\.[cm]?tsx?$/.test(file);
 
 /** Every release remains an input; ordinary checks never create or update snapshots. */
 /** 读取所有发布基线并核对必要首版、文件名/版本、提交、声明路径与摘要，普通检查不改历史。
@@ -42,7 +44,8 @@ export async function readServiceReleaseBaselines(directory = SERVICE_RELEASE_DI
     const snapshot = value as ServiceReleaseBaseline;
     if (typeof snapshot.release !== 'string' || !serviceReleaseVersion.test(snapshot.release) ||
       basename(file.name, '.json') !== snapshot.release || typeof snapshot.commit !== 'string' ||
-      !/^[a-f0-9]{40}$/.test(snapshot.commit) || snapshot.entry !== SERVICE_CONTRACT_ENTRY ||
+      !/^[a-f0-9]{40}$/.test(snapshot.commit) ||
+      ![SERVICE_CONTRACT_ENTRY, LEGACY_SERVICE_CONTRACT_ENTRY].includes(snapshot.entry) ||
       !snapshot.files || typeof snapshot.files !== 'object' || Array.isArray(snapshot.files) ||
       Object.entries(snapshot.files).some(([path, text]) => !isServiceDeclarationPath(path) || typeof text !== 'string'))
       throw new Error('Invalid released service baseline metadata or filename/release mismatch: ' + file.name);
@@ -150,7 +153,7 @@ export function serviceCompatibilityErrors(program: ts.Program, currentEntry: st
      * Identify owned declarations/release snapshots/anonymous DTOs; external stream/socket types use TS assignability only. */
     const owned = (type: ts.Type) => [...(type.symbol?.declarations || []), ...(type.aliasSymbol?.declarations || [])].some(node => {
       const name = relative(process.cwd(), node.getSourceFile().fileName).replaceAll('\\', '/');
-      return name.startsWith('shared/') || name.startsWith('server/service-contracts/') || name.startsWith('.service-contract-release/');
+      return isServiceDeclarationPath(name) || name.startsWith('.service-contract-release/');
     }) || (!type.symbol && type.getProperties().length > 0);
     // Package objects (streams, sockets, AbortSignal) are checked by TypeScript assignability.
     if (owned(old)) for (const member of old.getProperties()) {

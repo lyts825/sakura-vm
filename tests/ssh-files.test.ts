@@ -12,7 +12,7 @@ import { mkdtemp, mkdir, writeFile, rm, stat, symlink } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
-import { secureSshPaths } from '../server/ssh-files.ts';
+import { secureSshPaths } from '../apps/controller/src/ssh-files.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

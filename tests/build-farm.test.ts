@@ -16,12 +16,12 @@ import { EventEmitter } from 'node:events';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-build-farm-test-'));
 process.env.SAKURA_DATA_DIR = root;
-const { BuildFarm } = await import('../server/build-farm.ts');
-const { Jobs } = await import('../server/jobs.ts');
-const { Machines } = await import('../server/machines.ts');
-const { Workspaces, projectVersion } = await import('../server/workspaces.ts');
-const { ProjectTerminals } = await import('../server/project-terminals.ts');
-const { AppError, vmDir } = await import('../server/model.ts');
+const { BuildFarm } = await import('../apps/controller/src/build-farm.ts');
+const { Jobs } = await import('../apps/controller/src/jobs.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Workspaces, projectVersion } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectTerminals } = await import('../apps/controller/src/project-terminals.ts');
+const { AppError, vmDir } = await import('../apps/controller/src/model.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 /**

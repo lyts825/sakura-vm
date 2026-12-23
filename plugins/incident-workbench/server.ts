@@ -1,9 +1,9 @@
 /** 装配本插件拥有的领域对象，经宿主代理保留实际消费者及来源授权。 */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { incidentHttpSchemas } from '../../shared/contracts/incident-http.ts';
-import { incidentRouteMetadata } from '../../shared/contracts/incident-routes.generated.ts';
-import { IncidentWorkbench } from '../../server/suite-incident-workbench.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { incidentHttpSchemas } from '../../packages/contracts/src/contracts/incident-http.ts';
+import { incidentRouteMetadata } from '../../packages/contracts/src/contracts/incident-routes.generated.ts';
+import { IncidentWorkbench } from '../../apps/controller/src/suite-incident-workbench.ts';
 import { services } from './services.ts';
 import { services as casesServices } from '../incident-cases/services.ts';
 import { services as evidenceServices } from '../incident-evidence/services.ts';

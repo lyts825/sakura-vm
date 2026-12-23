@@ -1,5 +1,5 @@
 /** 组合精确版本成员，不持有执行或资产权限。 Pin members without owning execution or assets. */
-import { definePack, member } from '../../shared/plugin-protocol.ts';
+import { definePack, member } from '../../packages/contracts/src/plugin-protocol.ts';
 export const pack = definePack({
   id: 'resilience-lab',
   name: '可靠性演练工作台',

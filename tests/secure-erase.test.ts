@@ -7,9 +7,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkSecureErase, runSecureErase, secureEraseInput } from '../server/secure-erase.ts';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
+import { checkSecureErase, runSecureErase, secureEraseInput } from '../apps/controller/src/secure-erase.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

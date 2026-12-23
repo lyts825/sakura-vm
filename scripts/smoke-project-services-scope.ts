@@ -23,15 +23,15 @@ process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/' + {
   alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2',
 }[distro]);
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { projectSchema, Workspaces } = await import('../server/workspaces.ts');
-const { runServices, serviceSession, serviceLog } = await import('../server/project-services.ts');
-const { ProjectServiceScopes, projectServiceScopePaths } = await import('../server/project-service-scope.ts');
-const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
-const { ensureProjectNetworkScript } = await import('../server/project-network-isolation.ts');
-const { quote } = await import('../server/files.ts');
-const { freePort } = await import('../server/qmp.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { projectSchema, Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { runServices, serviceSession, serviceLog } = await import('../apps/controller/src/project-services.ts');
+const { ProjectServiceScopes, projectServiceScopePaths } = await import('../apps/controller/src/project-service-scope.ts');
+const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
+const { ensureProjectNetworkScript } = await import('../apps/controller/src/project-network-isolation.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 assert.equal(machines.records.size, 1);
@@ -81,7 +81,7 @@ const waitFile = async (file: string) => {
 };
 const base = '/workspace/service-scope-smoke';
 const proof: any = { version: 1, vmId: vm.id, distro, fixture: root, sourceSha256: {}, cases: [] };
-for (const source of ['server/project-services.ts', 'server/project-service-scope.ts'])
+for (const source of ['apps/controller/src/project-services.ts', 'apps/controller/src/project-service-scope.ts'])
   proof.sourceSha256[source] = createHash('sha256').update(await readFile(resolve(source))).digest('hex');
 /** 等待自有主进程及脱离组/会话子进程各自发布记录，返回精确出生身份数组供完整域清理核查。
  * Await reports from the owned main/process-group/session-detached children and return exact birth-identity records for whole-domain cleanup verification. */

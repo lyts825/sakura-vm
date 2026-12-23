@@ -8,11 +8,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { HaHostFailover } from '../server/ha-host-failover.ts';
-import type { HaWitnessClient } from '../server/ha-witness-client.ts';
-import type { Machines } from '../server/machines.ts';
-import type { HostPeers } from '../server/host-peers.ts';
-import type { SnapshotReplications } from '../server/snapshot-replications.ts';
+import { HaHostFailover } from '../apps/controller/src/ha-host-failover.ts';
+import type { HaWitnessClient } from '../apps/controller/src/ha-witness-client.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { HostPeers } from '../apps/controller/src/host-peers.ts';
+import type { SnapshotReplications } from '../apps/controller/src/snapshot-replications.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

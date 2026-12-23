@@ -12,9 +12,9 @@ import { mkdtemp, readFile, realpath, rm, unlink, writeFile } from 'node:fs/prom
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lockHaWitnessState } from '../server/ha-witness-lock.ts';
+import { lockHaWitnessState } from '../apps/controller/src/ha-witness-lock.ts';
 
-const lockModule = new URL('../server/ha-witness-lock.ts', import.meta.url).href;
+const lockModule = new URL('../apps/controller/src/ha-witness-lock.ts', import.meta.url).href;
 
 /**
  * 中文功能：装配本组用例的受控依赖和可观察状态，返回用例需要的操作入口。

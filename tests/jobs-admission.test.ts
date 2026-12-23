@@ -11,9 +11,9 @@ import { mkdtemp, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Jobs } from '../server/jobs.ts';
-import { AppError } from '../shared/errors.ts';
-import { hostRuntime, resourceContext } from '../server/host-runtime/index.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
+import { hostRuntime, resourceContext } from '../apps/controller/src/host-runtime/index.ts';
 
 const parent = await realpath(tmpdir()), directory = await mkdtemp(join(parent, 'sakura-job-admission-'));
 after(async () => { const path = await realpath(directory); assert.equal(dirname(path), parent);

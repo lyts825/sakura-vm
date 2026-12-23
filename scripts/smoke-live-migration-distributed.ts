@@ -1,7 +1,7 @@
 /** 烟雾验收：验证两个独立 Sakura 服务在重启和丢失回复后以原传输继续迁移。
  * Smoke acceptance for migration continuation across two separate service restarts and lost replies using the original transfer. */
 import assert from 'node:assert/strict';
-import { BOOT_TIMEOUT_MS } from '../shared/contracts/vm.ts';
+import { BOOT_TIMEOUT_MS } from '../packages/contracts/src/contracts/vm.ts';
 import { fork, type ChildProcess } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,13 +16,13 @@ process.env.SAKURA_DATA_DIR = sourceRoot;
 process.env.SAKURA_IMAGE_PATH = image;
 if (process.platform === 'linux' && !process.env.SAKURA_QEMU_DIR)
   process.env.SAKURA_QEMU_DIR = '/usr/bin';
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { HostPeers } = await import('../server/host-peers.ts');
-const { LiveMigrationRunner } = await import('../server/live-migration-runner.ts');
-const { createLiveMigrationCompletionPort } = await import('../server/live-migration-proof.ts');
-const { vmDir } = await import('../server/model.ts');
-const { qmp } = await import('../server/qmp.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { HostPeers } = await import('../apps/controller/src/host-peers.ts');
+const { LiveMigrationRunner } = await import('../apps/controller/src/live-migration-runner.ts');
+const { createLiveMigrationCompletionPort } = await import('../apps/controller/src/live-migration-proof.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { qmp } = await import('../apps/controller/src/qmp.ts');
 
 type Reply = { id?: number; type?: 'ready' | 'error'; ok?: boolean; error?: string;
   port?: number; fingerprint?: string; hostId?: string; code?: string;

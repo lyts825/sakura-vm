@@ -13,7 +13,7 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { basename, dirname, join, resolve } from 'node:path';
-import { NativeClipboard } from '../server/native-clipboard.ts';
+import { NativeClipboard } from '../apps/controller/src/native-clipboard.ts';
 
 assert.equal(process.platform, 'win32');
 const bits = Number(process.argv[2] || '64');

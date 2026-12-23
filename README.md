@@ -57,10 +57,10 @@ npm run sakura -- exec alpine-dev -- uname -a
 
 | 路径 | 职责 |
 | --- | --- |
-| `index.html`、`single-app.html`、`src/` | 主工作台和单应用窗口的 React 界面 |
-| `server/`、`shared/` | 控制器、生命周期、插件宿主与共享契约 |
+| `apps/web/` | 主工作台和单应用窗口的 React 界面 |
+| `apps/controller/src/`、`packages/contracts/src/` | 控制器、生命周期、插件宿主与共享契约 |
 | `plugins/` | 内置插件及整合包，按需激活 |
-| `native/`、`browser-extension/` | 原生辅助程序和浏览器扩展 |
+| `native/`、`apps/browser-extension/` | 原生辅助程序和浏览器扩展 |
 | `scripts/` | 安装、生成、构建、打包与 CLI 入口 |
 
 SSH 和默认端口转发在本机回环地址监听。项目数据默认保存在 `.data/`，可设置 `SAKURA_DATA_DIR`。备份或迁移时保留基础镜像和增量磁盘的引用关系。[架构与依赖边界](docs/architecture.md) · [开发工作台与数据迁移](docs/development-workbench.md)
@@ -79,4 +79,4 @@ npm run verify:core
 - [账户、共享与审计](docs/access-control.md)和[备份恢复](docs/backup-file-recovery.md)
 - [完整文档索引](docs/README.md)
 
-Sakura 源码采用 [MIT 许可证](LICENSE)。运行时、镜像与字体沿用各组件许可证，字体来源见[字体说明](src/assets/fonts/README.md)。
+Sakura 源码采用 [MIT 许可证](LICENSE)。运行时、镜像与字体沿用各组件许可证，字体来源见[字体说明](apps/web/src/assets/fonts/README.md)。

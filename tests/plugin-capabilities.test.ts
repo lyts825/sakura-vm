@@ -5,10 +5,10 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: plugin jobs bind owner, revoke queued admission and wait for running cleanup; plugin storage cancels while queued and binds owner while holding real cleanup.
  */
-type GatewayFixtureHost = import('../server/features.ts').Features;
+type GatewayFixtureHost = import('../apps/controller/src/features.ts').Features;
 type GatewayFixtureBody = Parameters<GatewayFixtureHost['route']>[3];
 const admittedRouteFixtures = new WeakMap<GatewayFixtureHost, {
-  gateway: import('../server/operation-gateway.ts').OperationGateway;
+  gateway: import('../apps/controller/src/operation-gateway.ts').OperationGateway;
   bodies: WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>;
 }>();
 /** Preserve the fixture's data-directory setup before loading the real operation admission modules. */
@@ -26,7 +26,7 @@ async function routeThroughGateway(host: GatewayFixtureHost, req: import('node:h
   let fixture = admittedRouteFixtures.get(host);
   if (!fixture) {
     const [{ OperationGateway }, { operationEntries }] = await Promise.all([
-      import('../server/operation-gateway.ts'), import('../server/operation-catalog.ts'),
+      import('../apps/controller/src/operation-gateway.ts'), import('../apps/controller/src/operation-catalog.ts'),
     ]);
     const bodies = new WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>();
     const gateway = new OperationGateway({
@@ -84,15 +84,15 @@ import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import test from 'node:test';
-import { AppError } from '../shared/errors.ts';
-import { Features } from '../server/features.ts';
-import { hostRuntime, resourceContext } from '../server/host-runtime/index.ts';
-import type { Machines } from '../server/machines.ts';
-import { NetworkRuntime, NetworkScope, networkDefaults } from '../server/network/index.ts';
-import { pluginCapabilities } from '../server/plugin-capabilities.ts';
-import type { PluginContext } from '../server/plugin-api.ts';
-import { PluginScope, withinDeadline } from '../server/plugin-scope.ts';
-import { loaders } from '../server/plugins/registry.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
+import { Features } from '../apps/controller/src/features.ts';
+import { hostRuntime, resourceContext } from '../apps/controller/src/host-runtime/index.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { NetworkRuntime, NetworkScope, networkDefaults } from '../apps/controller/src/network/index.ts';
+import { pluginCapabilities } from '../apps/controller/src/plugin-capabilities.ts';
+import type { PluginContext } from '../apps/controller/src/plugin-api.ts';
+import { PluginScope, withinDeadline } from '../apps/controller/src/plugin-scope.ts';
+import { loaders } from '../apps/controller/src/plugins/registry.ts';
 
 /**
  * 中文功能：完成本组用例中的受控步骤；效果通过调用记录、状态或断言观察。

@@ -11,10 +11,10 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Worker } from 'node:worker_threads';
 import { gzipSync } from 'node:zlib';
-import { ComputeRuntime } from '../server/compute-runtime.ts';
-import { HostRuntime, hostRuntime } from '../server/host-runtime/index.ts';
-import { previewInWorker } from '../server/file-preview-runtime.ts';
-import { previewFile } from '../server/file-preview.ts';
+import { ComputeRuntime } from '../apps/controller/src/compute-runtime.ts';
+import { HostRuntime, hostRuntime } from '../apps/controller/src/host-runtime/index.ts';
+import { previewInWorker } from '../apps/controller/src/file-preview-runtime.ts';
+import { previewFile } from '../apps/controller/src/file-preview.ts';
 
 const options = { owner: 'test:compute', label: 'test', memoryBytes: 1 };
 /**

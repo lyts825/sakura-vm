@@ -11,20 +11,20 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PluginDirectory } from '../server/plugin-directory.ts';
-import { ServiceBroker } from '../server/service-broker.ts';
-import { Workspaces } from '../server/workspaces.ts';
-import { serviceRef } from '../server/service-ref.ts';
-import { serviceContracts } from '../server/service-contracts.ts';
-import { definePlugin, pin } from '../shared/plugin-protocol.ts';
-import { pluginAuthority, pluginCleanup, withPluginAuthority } from '../server/plugin-authority.ts';
-import { MetadataStore } from '../server/metadata-store.ts';
-import { pluginSurfaceEnabled } from '../shared/plugins.ts';
-import { vmAccess } from '../server/vm-access.ts';
-import { registerVmBootProvider, vmBootProviders } from '../server/vm-lifetime.ts';
-import { cleanupReceipt } from '../server/cleanup-receipt.ts';
-import { resourceContext } from '../server/host-runtime/context.ts';
-import { AppError } from '../shared/errors.ts';
+import { PluginDirectory } from '../apps/controller/src/plugin-directory.ts';
+import { ServiceBroker } from '../apps/controller/src/service-broker.ts';
+import { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { serviceRef } from '../apps/controller/src/service-ref.ts';
+import { serviceContracts } from '../apps/controller/src/service-contracts.ts';
+import { definePlugin, pin } from '../packages/contracts/src/plugin-protocol.ts';
+import { pluginAuthority, pluginCleanup, withPluginAuthority } from '../apps/controller/src/plugin-authority.ts';
+import { MetadataStore } from '../apps/controller/src/metadata-store.ts';
+import { pluginSurfaceEnabled } from '../packages/contracts/src/plugins.ts';
+import { vmAccess } from '../apps/controller/src/vm-access.ts';
+import { registerVmBootProvider, vmBootProviders } from '../apps/controller/src/vm-lifetime.ts';
+import { cleanupReceipt } from '../apps/controller/src/cleanup-receipt.ts';
+import { resourceContext } from '../apps/controller/src/host-runtime/context.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

@@ -5,7 +5,7 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: short-code pairing pins TLS, persists a peer, polls live resources and revokes access.
  */
-const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../server/host-peers.ts').HostPeerDependencies>();
+const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../apps/controller/src/host-peers.ts').HostPeerDependencies>();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { HostPeers } from '../server/host-peers.ts';
+import { HostPeers } from '../apps/controller/src/host-peers.ts';
 
 /**
  * 中文功能：提供可控的失败路径，使调用者的拒绝、保留或恢复行为能够被断言。

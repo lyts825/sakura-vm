@@ -1,5 +1,5 @@
 /** 模拟有限负载：声明直接依赖和 owner 操作。 Explicit domain dependencies and owner routes. */
-import { definePlugin, pin, http, ownerDomainRoutes } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin, http, ownerDomainRoutes } from '../../packages/contracts/src/plugin-protocol.ts';
 export const manifest = definePlugin({
   id: 'integration-load',
   name: '模拟有限负载',

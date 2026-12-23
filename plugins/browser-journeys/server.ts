@@ -1,8 +1,8 @@
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { browserHttpSchemas } from '../../shared/contracts/browser-http.ts';
-import { browserRouteMetadata } from '../../shared/contracts/browser-routes.generated.ts';
-import { BrowserJourneys } from '../../server/suite-browser.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { browserHttpSchemas } from '../../packages/contracts/src/contracts/browser-http.ts';
+import { browserRouteMetadata } from '../../packages/contracts/src/contracts/browser-routes.generated.ts';
+import { BrowserJourneys } from '../../apps/controller/src/suite-browser.ts';
 import { services } from './services.ts';
 import { services as targetsServices } from '../browser-targets/services.ts';
 import { services as fixturesServices } from '../browser-fixtures/services.ts';

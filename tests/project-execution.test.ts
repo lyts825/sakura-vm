@@ -13,18 +13,18 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { Machines as MachineType } from '../server/machines.ts';
-import type { Engine } from '../server/runtime.ts';
-import type { Secrets } from '../server/secrets.ts';
+import type { Machines as MachineType } from '../apps/controller/src/machines.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import type { Secrets } from '../apps/controller/src/secrets.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-project-execution-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { ProjectTerminals } = await import('../server/project-terminals.ts');
-const { ProjectExecution, withProjectCommand } = await import('../server/project-execution.ts');
-const { vmDir } = await import('../server/model.ts');
-const { guestTask } = await import('../server/guest-task.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectTerminals } = await import('../apps/controller/src/project-terminals.ts');
+const { ProjectExecution, withProjectCommand } = await import('../apps/controller/src/project-execution.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { guestTask } = await import('../apps/controller/src/guest-task.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 /**

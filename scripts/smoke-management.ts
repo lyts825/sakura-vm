@@ -1,23 +1,23 @@
 /** 烟雾验收：验证实例管理操作及真实来宾任务的集成结果。
  * Smoke acceptance for VM management and real guest-task integration results. */
-import { PLUGINS } from '../shared/plugins.ts';
+import { PLUGINS } from '../packages/contracts/src/plugins.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { JobView } from '../server/jobs.ts';
+import type { JobView } from '../apps/controller/src/jobs.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-management-vm-'));
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/alpine-3.23.qcow2');
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Features } = await import('../server/features.ts');
-const { textVersion } = await import('../server/files.ts');
-const { Ide } = await import('../server/ide.ts');
-const { guestTask } = await import('../server/guest-task.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
+const { textVersion } = await import('../apps/controller/src/files.ts');
+const { Ide } = await import('../apps/controller/src/ide.ts');
+const { guestTask } = await import('../apps/controller/src/guest-task.ts');
 const engine = await createRuntime(),
   machines = new Machines(engine);
 await machines.init();

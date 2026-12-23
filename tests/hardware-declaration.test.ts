@@ -10,10 +10,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { gpuComputeStatus } from '../server/gpu-compute.ts';
-import { devicePassthroughPreview, devicePassthroughInput } from '../server/device-passthrough-preview.ts';
-import { VtpmEnrollment } from '../server/vtpm-enrollment.ts';
-import type { Machines } from '../server/machines.ts';
+import { gpuComputeStatus } from '../apps/controller/src/gpu-compute.ts';
+import { devicePassthroughPreview, devicePassthroughInput } from '../apps/controller/src/device-passthrough-preview.ts';
+import { VtpmEnrollment } from '../apps/controller/src/vtpm-enrollment.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const id = '11111111-1111-4111-8111-111111111111';
 

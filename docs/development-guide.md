@@ -10,17 +10,17 @@ Windows GPG 中继的编译与资源发布由 `scripts/build-gpg-agent-host.mjs`
 
 | 目标 | 入口与阅读顺序 |
 | --- | --- |
-| 启动与退出 | `server/index.ts` → `application.ts` → `application-services.ts`、`application/` → `service-lifecycle.ts`、`resource-scope.ts` |
+| 启动与退出 | `apps/controller/src/index.ts` → `application.ts` → `application-services.ts`、`application/` → `service-lifecycle.ts`、`resource-scope.ts` |
 | HTTP 与 WebSocket | `application-http.ts`、`application-websocket.ts` → `operation-gateway.ts` → `core-http-handlers.ts`、各插件 `server.ts` |
-| 插件声明和跨插件调用 | `shared/plugin-protocol.ts`、`plugin-schema.ts`、`plugin-resolver.ts` → `server/plugin-manager.ts`、`plugin-runtime.ts`、`service-broker.ts` |
-| VM 生命周期与资源 | `server/machines.ts` → `vm-ports.ts`、`domains/` → `host-runtime/`、`network/`、`storage-runtime.ts` |
-| 删除与磁盘扩容恢复 | `server/domains/vm-deletion.ts`、`vm-resize.ts` → `machines.ts` 中的清单提交队列 |
-| 项目账号与执行 | `server/project-identity.ts`、`project-run-scope.ts`、`project-run-journal.ts`、`project-preparation.ts` → `native/project-identity/` 与具体任务入口 |
-| 浏览器状态 | `src/main.tsx` → `src/app/App.tsx`、`use-controller-state.ts`、`use-project-selection.ts` → 对应插件 `client.tsx` |
-| 访问控制与配置草稿 | `src/AccessControl.tsx` → `src/access/`。实例配置由 `src/app/InstanceForms.tsx` 与 `shared/vm-config.ts` 共同定义 |
+| 插件声明和跨插件调用 | `packages/contracts/src/plugin-protocol.ts`、`plugin-schema.ts`、`plugin-resolver.ts` → `apps/controller/src/plugin-manager.ts`、`plugin-runtime.ts`、`service-broker.ts` |
+| VM 生命周期与资源 | `apps/controller/src/machines.ts` → `vm-ports.ts`、`domains/` → `host-runtime/`、`network/`、`storage-runtime.ts` |
+| 删除与磁盘扩容恢复 | `apps/controller/src/domains/vm-deletion.ts`、`vm-resize.ts` → `machines.ts` 中的清单提交队列 |
+| 项目账号与执行 | `apps/controller/src/project-identity.ts`、`project-run-scope.ts`、`project-run-journal.ts`、`project-preparation.ts` → `native/project-identity/` 与具体任务入口 |
+| 浏览器状态 | `apps/web/src/main.tsx` → `apps/web/src/app/App.tsx`、`use-controller-state.ts`、`use-project-selection.ts` → 对应插件 `client.tsx` |
+| 访问控制与配置草稿 | `apps/web/src/AccessControl.tsx` → `apps/web/src/access/`。实例配置由 `apps/web/src/app/InstanceForms.tsx` 与 `packages/contracts/src/vm-config.ts` 共同定义 |
 | 构建、安装与 CLI | `scripts/build.mjs`、`build-targets.mjs` → `prepare-server-assets.mjs`；安装与运行见 `setup.mjs`、`launch.mjs`、`cli.mjs` |
 
-详细依赖与资源所有权以 [架构说明](architecture.md) 和 [插件设计契约](plugin-design-contract.md) 为准。`shared/contracts/` 是浏览器与服务端共用的传输类型，`server/service-contracts/v1.ts` 是跨服务公开接口；实现类新增方法不会自动扩大公共服务能力。
+详细依赖与资源所有权以 [架构说明](architecture.md) 和 [插件设计契约](plugin-design-contract.md) 为准。`packages/contracts/src/contracts/` 是浏览器与服务端共用的传输类型，`apps/controller/src/service-contracts/v1.ts` 是跨服务公开接口；实现类新增方法不会自动扩大公共服务能力。
 
 ## 注释约定与覆盖范围
 
@@ -36,12 +36,12 @@ TypeScript/JavaScript 使用 JSDoc 或相邻块注释，Python 使用普通注�
 
 | 模块与函数 | 重点阅读 |
 | --- | --- |
-| [服务生命周期](../server/service-lifecycle.ts) `start`、`close` | 启动依赖、就绪与准入的区别；消费者先关闭，清理失败时保留提供者供重试 |
-| [资源范围](../server/resource-scope.ts) `close`、`retryCleanup` | 共享关闭 Promise、依赖顺序、已成功资源不重复清理 |
-| [服务代理](../server/service-broker.ts) `handle` | 公共契约过滤、提供者/借用者状态、异步借用与嵌套返回的检查点 |
-| [Git 项目任务](../server/git-project-task.ts) `runCaptured` | 捕获配置与客户机身份、租约准备、异步步骤后重检及清理失败合并 |
+| [服务生命周期](../apps/controller/src/service-lifecycle.ts) `start`、`close` | 启动依赖、就绪与准入的区别；消费者先关闭，清理失败时保留提供者供重试 |
+| [资源范围](../apps/controller/src/resource-scope.ts) `close`、`retryCleanup` | 共享关闭 Promise、依赖顺序、已成功资源不重复清理 |
+| [服务代理](../apps/controller/src/service-broker.ts) `handle` | 公共契约过滤、提供者/借用者状态、异步借用与嵌套返回的检查点 |
+| [Git 项目任务](../apps/controller/src/git-project-task.ts) `runCaptured` | 捕获配置与客户机身份、租约准备、异步步骤后重检及清理失败合并 |
 | [原生项目身份](../native/project-identity/controller.py) `execute`、`stop` | 完成后检查输出大小；独立、继承与 SSH 停止模式的实际发布和清理顺序 |
-| [同步策略](../shared/sync-policy.ts) `matchesSyncPattern` | 项目专用的 `*` / `**` 规则、正则字面转义与路径边界 |
+| [同步策略](../packages/contracts/src/sync-policy.ts) `matchesSyncPattern` | 项目专用的 `*` / `**` 规则、正则字面转义与路径边界 |
 
 注释约定覆盖 Git 管理的自有 TypeScript、TSX、JavaScript、Python、C/C++、C#、PowerShell、CSS、HTML 和相关运行配置，包括既有测试入口、浏览器扩展和原生辅助程序。测试模块的范围注释沿用实际用例标题，完整验收条件仍由断言定义；模拟夹具或可移植模型不能证明真实 VM 或 Linux 隔离能力。
 
@@ -76,9 +76,9 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 
 | 目录 | 用途与维护边界 |
 | --- | --- |
-| `src/`、`server/`、`shared/`、`plugins/` | 应用源码、共享契约与插件 |
-| `native/`、`browser-extension/`、`public/`、`scripts/` | 原生组件、扩展、静态资源与开发运行入口 |
-| `docs/`、`server/service-contracts/releases/` | 主题文档与本地恢复的服务契约基线 |
+| `apps/web/src/`、`apps/controller/src/`、`packages/contracts/src/`、`plugins/` | 应用源码、共享契约与插件 |
+| `native/`、`apps/browser-extension/`、`public/`、`scripts/` | 原生组件、扩展、静态资源与开发运行入口 |
+| `docs/`、`apps/controller/src/service-contracts/releases/` | 主题文档与本地恢复的服务契约基线 |
 | `tests/`、`e2e/`、`integration/` | 现有 CI 验证入口；新增本地材料放入 `artifacts/` 或命名为 `tests/*.local.*` |
 | `.data/`、`.sakura-update/`、`versions/` | 本地实例、更新与运行版本状态；即使被忽略，也应保留，清理前核对运行及恢复用途 |
 | `node_modules/`、`.tools/`、`.vendor/` | 本机依赖与运行工具；普通仓库整理保留 |
@@ -93,21 +93,21 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 
 | 文件或目录 | 权威来源与同步命令 |
 | --- | --- |
-| `shared/plugin-catalog.generated.ts`、`server/plugins/loaders.generated.ts` | 插件与整合包清单；`npm run plugins:sync` |
-| `shared/contracts/api-client.generated.ts`、HTTP 契约 JSON | 操作目录与请求/响应 Schema；`npm run plugins:schema` |
-| `shared/contracts/websocket-client.generated.ts`、WebSocket 契约 JSON | WebSocket 贡献与通道 Schema；`npm run plugins:schema` |
-| `server/public-service-members.ts` 服务描述符 | `server/service-contracts/v1.ts`；`npm run plugins:contracts`，普通检查不会更新发布基线 |
-| `server/application/suite-services.ts` 中的固定计算工厂 | `shared/seventh-kernels.json` 与 `scripts/seventh-kernels.mjs`；生成目标属于套件装配模块 |
-| `server/service-contracts/releases/` 发布基线 | 已提交的版本接口与关联类型；`npm run plugins:contracts:freeze -- --release <版本> --commit <实现提交>` |
-| 繁体本地化资源 | `src/`、`plugins/` 的 TS/TSX 文本、字符串与模板片段，经 OpenCC 转换；`npm run locales:build` |
+| `packages/contracts/src/plugin-catalog.generated.ts`、`apps/controller/src/plugins/loaders.generated.ts` | 插件与整合包清单；`npm run plugins:sync` |
+| `packages/contracts/src/contracts/api-client.generated.ts`、HTTP 契约 JSON | 操作目录与请求/响应 Schema；`npm run plugins:schema` |
+| `packages/contracts/src/contracts/websocket-client.generated.ts`、WebSocket 契约 JSON | WebSocket 贡献与通道 Schema；`npm run plugins:schema` |
+| `apps/controller/src/public-service-members.ts` 服务描述符 | `apps/controller/src/service-contracts/v1.ts`；`npm run plugins:contracts`，普通检查不会更新发布基线 |
+| `apps/controller/src/application/suite-services.ts` 中的固定计算工厂 | `packages/contracts/src/seventh-kernels.json` 与 `scripts/seventh-kernels.mjs`；生成目标属于套件装配模块 |
+| `apps/controller/src/service-contracts/releases/` 发布基线 | 已提交的版本接口与关联类型；`npm run plugins:contracts:freeze -- --release <版本> --commit <实现提交>` |
+| 繁体本地化资源 | `apps/web/src/`、`plugins/` 的 TS/TSX 文本、字符串与模板片段，经 OpenCC 转换；`npm run locales:build` |
 | `docs/unfinished-features.md` | 基础、工程、平台静态功能目录的状态及脚本中的待验收范围；`npm run features:audit` |
 | 宣传视频字体与来源清单 | 视频 TS/TSX 源码及字幕文字；使用视频 README 中的 `scripts/fonts_generate.py` 生成与 `--check` 流程 |
 
-生成命令可能更新多个文件。提交前核对差异，生成文件头的注释应在生成器模板中修改。HTTP 客户端和操作 JSON 分别位于 `shared/contracts/api-client.generated.ts` 和 `docs/schemas/operations.json`。运行 `npm run plugins:schema` 可重建两项。构建、开发、类型检查和仓库测试会在客户端契约缺失时生成它。`plugins:check` 还会从操作目录补建缺失的操作 JSON，并检查已有输出的漂移。
+生成命令可能更新多个文件。提交前核对差异，生成文件头的注释应在生成器模板中修改。HTTP 客户端和操作 JSON 分别位于 `packages/contracts/src/contracts/api-client.generated.ts` 和 `docs/schemas/operations.json`。运行 `npm run plugins:schema` 可重建两项。构建、开发、类型检查和仓库测试会在客户端契约缺失时生成它。`plugins:check` 还会从操作目录补建缺失的操作 JSON，并检查已有输出的漂移。
 
-运行 `npm run plugins:contracts:restore` 可恢复全部冻结基线。恢复优先读取 Git 中的固定提交，浅检出使用该提交的 HTTPS 下载地址，需要 `curl`。源文件与本地副本都按 [`released-baselines.json`](../server/service-contracts/released-baselines.json) 核对 SHA-256。基线用作历史兼容性输入。
+运行 `npm run plugins:contracts:restore` 可恢复全部冻结基线。恢复优先读取 Git 中的固定提交，浅检出使用该提交的 HTTPS 下载地址，需要 `curl`。源文件与本地副本都按 [`released-baselines.json`](../apps/controller/src/service-contracts/released-baselines.json) 核对 SHA-256。基线用作历史兼容性输入。历史瘦身后，浅检出可从 Release 的 `sakura-service-baselines-v1.json.gz` 恢复。离线时将 `SAKURA_SERVICE_BASELINES_ARCHIVE` 指向同一压缩文件。
 
-视频字体生成器扫描完整源码，中文注释也进入字符集合和源码摘要。维护注释后需要复核字符覆盖及来源清单；字体同步无需重新导出内容未变化的成片。主应用字体另有 `scripts/build-fonts.py`，普通构建不执行该脚本；新增可见文案时按 [字体说明](../src/assets/fonts/README.md) 处理。
+视频字体生成器扫描完整源码，中文注释也进入字符集合和源码摘要。维护注释后需要复核字符覆盖及来源清单；字体同步无需重新导出内容未变化的成片。主应用字体另有 `scripts/build-fonts.py`，普通构建不执行该脚本；新增可见文案时按 [字体说明](../apps/web/src/assets/fonts/README.md) 处理。
 
 ## 最小必要验证
 
@@ -130,7 +130,7 @@ Windows x64 的完整发行构建需要[原生创作工具的固定构建环境]
 
 ## 版本与交付
 
-采用 `MAJOR.MINOR.PATCH`：不兼容变更提升主版本，兼容新功能提升次版本，兼容修复或维护提升补丁版本。应用版本同步根 `package.json`、`package-lock.json`、`shared/version.ts` 与 `shared/plugin-protocol.ts` 的内置包版本；插件 API 与服务契约版本按真实兼容性变化独立处理。
+采用 `MAJOR.MINOR.PATCH`：不兼容变更提升主版本，兼容新功能提升次版本，兼容修复或维护提升补丁版本。应用版本同步根 `package.json`、`package-lock.json`、`packages/contracts/src/version.ts` 与 `packages/contracts/src/plugin-protocol.ts` 的内置包版本；插件 API 与服务契约版本按真实兼容性变化独立处理。
 
 只调整仓库文档位置、忽略规则或本地缓存时，应用版本保持不变，以独立维护提交记录，保留原应用发布标签及服务契约基线。
 

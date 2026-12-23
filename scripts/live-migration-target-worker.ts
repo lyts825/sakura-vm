@@ -1,17 +1,17 @@
 /** 分布式在线迁移验证的目标进程，运行生产接收器并支持服务重启与目标实例/项目配置观测。
  * Run a separate production migration target process with controlled pairing/recovery/status/termination for distributed smoke verification. */
-const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../server/host-peers.ts').HostPeerDependencies>();
+const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../apps/controller/src/host-peers.ts').HostPeerDependencies>();
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 if (process.platform === 'linux' && !process.env.SAKURA_QEMU_DIR)
   process.env.SAKURA_QEMU_DIR = '/usr/bin';
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { HostPeers, isAuthenticatedMigrationCompletion } = await import('../server/host-peers.ts');
-const { LiveMigrationReceiver, registerLiveMigrationTargetPort } = await import('../server/live-migration-receiver.ts');
-const { freePort } = await import('../server/qmp.ts');
-const { vmDir } = await import('../server/model.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { HostPeers, isAuthenticatedMigrationCompletion } = await import('../apps/controller/src/host-peers.ts');
+const { LiveMigrationReceiver, registerLiveMigrationTargetPort } = await import('../apps/controller/src/live-migration-receiver.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 
 type Request = { id: number; action: 'grant' | 'inspect' | 'restart' | 'shutdown';
   requesterId?: string; targetVmId?: string };

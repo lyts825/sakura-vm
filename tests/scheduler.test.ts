@@ -8,10 +8,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Scheduler } from '../server/scheduler.ts';
-import { Jobs } from '../server/jobs.ts';
-import { hostRuntime, resourceContext, withResourceContext } from '../server/host-runtime/index.ts';
-import { AppError } from '../shared/errors.ts';
+import { Scheduler } from '../apps/controller/src/scheduler.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
+import { hostRuntime, resourceContext, withResourceContext } from '../apps/controller/src/host-runtime/index.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
 
 /**
  * 中文功能：控制异步完成或观察时序，使用例能够安排并发、取消或清理阶段。

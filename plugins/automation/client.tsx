@@ -4,8 +4,8 @@
  * 详细范围（中文）：公开入口包括 FeatureSuitePanel, pages；职责覆盖资源策略、软件包与工程任务的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include FeatureSuitePanel, pages. The scope covers UI interaction and state presentation for resource policy, packages and engineering tasks. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDecimal } from '../../src/localization';
-import { formatDateTime } from '../../src/localization';
+import { formatDecimal } from '../../apps/web/src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { Activity, Bell, Compass, HardDrive, Package, Play, Search, ShieldCheck, Wifi } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { AlertConfig, Schedule, SuiteView } from './contracts.ts';
@@ -15,19 +15,19 @@ import type {
   FeatureCatalogItem,
   ResourcePreset,
   ResourcePresetId,
-} from '../../shared/catalogs/automation.ts';
-import type { JobView } from '../../shared/contracts/jobs.ts';
-import type { VMView } from '../../shared/contracts/vm.ts';
-import type { HostHardwareReport } from '../../shared/contracts/hardware-compatibility.ts';
-import { featureReadiness, type FeatureExecutionState } from '../../src/feature-readiness';
-import { Feedback, JobLog, useAction, useRemote, type Request } from '../../src/feature-shared';
-import '../../src/features.css';
-import { usePlugin } from '../../src/plugin-context';
-import { workspaceRequest } from '../../src/workspace-request';
-import { CapabilityActionsPanel } from '../../src/CapabilityActionsPanel';
-import { MetricHistory } from '../../src/MetricHistory';
-import { NotificationCenter } from '../../src/NotificationCenter';
-import { UsbHotplugPanel } from '../../src/UsbHotplugPanel';
+} from '../../packages/contracts/src/catalogs/automation.ts';
+import type { JobView } from '../../packages/contracts/src/contracts/jobs.ts';
+import type { VMView } from '../../packages/contracts/src/contracts/vm.ts';
+import type { HostHardwareReport } from '../../packages/contracts/src/contracts/hardware-compatibility.ts';
+import { featureReadiness, type FeatureExecutionState } from '../../apps/web/src/feature-readiness';
+import { Feedback, JobLog, useAction, useRemote, type Request } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { usePlugin } from '../../apps/web/src/plugin-context';
+import { workspaceRequest } from '../../apps/web/src/workspace-request';
+import { CapabilityActionsPanel } from '../../apps/web/src/CapabilityActionsPanel';
+import { MetricHistory } from '../../apps/web/src/MetricHistory';
+import { NotificationCenter } from '../../apps/web/src/NotificationCenter';
+import { UsbHotplugPanel } from '../../apps/web/src/UsbHotplugPanel';
 import { MemoryReclaimSettings } from './MemoryReclaimSettings';
 import { HostMountSettings } from './HostMountSettings';
 import { VirtioFsSettings } from './VirtioFsSettings';

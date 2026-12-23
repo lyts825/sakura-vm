@@ -6,8 +6,8 @@
  */
 import { Play, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
-import '../../src/development.css';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
+import '../../apps/web/src/development.css';
 import {
   Feedback,
   JobLog,
@@ -15,9 +15,9 @@ import {
   useRemote,
   type FeatureProps,
   type Request,
-} from '../../src/feature-shared';
-import '../../src/features.css';
-import { usePlugins } from '../../src/plugin-context';
+} from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { usePlugins } from '../../apps/web/src/plugin-context';
 type CommandsView = OperationResponse<'commands.list'>;
 type CommandPreset = CommandsView['presets'][number];
 /**

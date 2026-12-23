@@ -81,7 +81,7 @@ function valueReference(node: ts.Identifier) {
  * Analyze network imports/aliases/construction, requiring managed socket/fetch/SSH/S3 entry points and returning source diagnostics. */
 export function networkBoundaryErrors(file: string, source: ts.SourceFile): string[] {
   file = file.replaceAll('\\', '/');
-  if (file.startsWith('server/network/')) return [];
+  if (file.startsWith('apps/controller/src/network/')) return [];
   const errors: string[] = [];
   /** 附带源文件与一基行号累计边界诊断，不中断遍历，以便一次报告全部违规。
    * Accumulate boundary diagnostics with source path/one-based line without stopping traversal, reporting all violations together. */
@@ -290,7 +290,7 @@ export function networkBoundaryErrors(file: string, source: ts.SourceFile): stri
         )
           report(node, 'WebSocket servers must use noServer and the managed HTTP listener');
       }
-      if (target?.module === 'ssh2' && name === 'Client' && file !== 'server/vm-transport.ts')
+      if (target?.module === 'ssh2' && name === 'Client' && file !== 'apps/controller/src/vm-transport.ts')
         report(node, 'VM SSH clients belong to vm-transport with a managed sock');
     }
     ts.forEachChild(node, visit);

@@ -12,15 +12,15 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import type { HaHostFailover } from '../server/ha-host-failover.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import type { HaHostFailover } from '../apps/controller/src/ha-host-failover.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-ha-config-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { NextFeatures } = await import('../server/next-features.ts');
-const { createSchema } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { NextFeatures } = await import('../apps/controller/src/next-features.ts');
+const { createSchema } = await import('../apps/controller/src/model.ts');
 after(async () => {
   const path = await realpath(root);
   if (!basename(path).startsWith('sakura-ha-config-') ||

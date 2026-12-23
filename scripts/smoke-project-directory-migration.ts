@@ -76,9 +76,9 @@ process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
 process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images', 'debian-12.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
 /** 用生产 schema 解析项目，并为非 default 项目增加非枚举 _workspace 上下文，避免内部标记进入落盘配置。
  * Parse production project schema and attach nonenumerable _workspace for nondefault projects so internal context does not enter persisted settings. */
 const ownProject = (value: unknown) => {
@@ -87,15 +87,15 @@ const ownProject = (value: unknown) => {
     Object.defineProperty(project, '_workspace', { value: alphaId, enumerable: false });
   return project;
 };
-const { vmDir } = await import('../server/model.ts');
-const { ProjectIdentities, projectIdentityAssetNames } = await import('../server/project-identity.ts');
-const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { ProjectIdentities, projectIdentityAssetNames } = await import('../apps/controller/src/project-identity.ts');
+const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
 const { ProjectDirectoryMigrations, directoryMigrationHelper, assertNoPendingProjectDirectoryMigration } =
-  await import('../server/project-directory-migration.ts');
-const { quote } = await import('../server/files.ts');
-const { ensureProjectNetworkScript } = await import('../server/project-network-isolation.ts');
-const { projectSshPaths } = await import('../server/project-ssh.ts');
-const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../server/project-terminals.ts');
+  await import('../apps/controller/src/project-directory-migration.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { ensureProjectNetworkScript } = await import('../apps/controller/src/project-network-isolation.ts');
+const { projectSshPaths } = await import('../apps/controller/src/project-ssh.ts');
+const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../apps/controller/src/project-terminals.ts');
 const assets = join(attempt, 'identity-sources');
 await mkdir(assets);
 const aggregate = createHash('sha256'),
@@ -140,9 +140,9 @@ const proof: any = {
   cases: [],
 };
 for (const file of [
-  'server/project-directory-migration.ts',
-  'server/project-run-scope.ts',
-  'server/project-terminals.ts',
+  'apps/controller/src/project-directory-migration.ts',
+  'apps/controller/src/project-run-scope.ts',
+  'apps/controller/src/project-terminals.ts',
   'scripts/smoke-project-directory-migration.ts',
 ])
   proof.sourceSha256[file] = createHash('sha256')

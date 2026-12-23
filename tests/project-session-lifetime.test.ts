@@ -8,18 +8,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { HostRuntime } from '../server/host-runtime/index.ts';
-import { Machines } from '../server/machines.ts';
-import { ProjectSessionLifetime } from '../server/project-session-lifetime.ts';
-import { ExecutionScope } from '../server/execution-scope.ts';
-import { vmLifetime } from '../server/vm-lifetime.ts';
+import { HostRuntime } from '../apps/controller/src/host-runtime/index.ts';
+import { Machines } from '../apps/controller/src/machines.ts';
+import { ProjectSessionLifetime } from '../apps/controller/src/project-session-lifetime.ts';
+import { ExecutionScope } from '../apps/controller/src/execution-scope.ts';
+import { vmLifetime } from '../apps/controller/src/vm-lifetime.ts';
 import { fakeVmNetwork } from './support/fake-vm-network.ts';
-import { withOperationCheck } from '../server/operation-context.ts';
-import { PluginDirectory } from '../server/plugin-directory.ts';
-import { pluginCleanup, withPluginAuthority } from '../server/plugin-authority.ts';
-import { vmAccess } from '../server/vm-access.ts';
-import { resourceContext } from '../server/host-runtime/context.ts';
-import { AppError } from '../shared/errors.ts';
+import { withOperationCheck } from '../apps/controller/src/operation-context.ts';
+import { PluginDirectory } from '../apps/controller/src/plugin-directory.ts';
+import { pluginCleanup, withPluginAuthority } from '../apps/controller/src/plugin-authority.ts';
+import { vmAccess } from '../apps/controller/src/vm-access.ts';
+import { resourceContext } from '../apps/controller/src/host-runtime/context.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

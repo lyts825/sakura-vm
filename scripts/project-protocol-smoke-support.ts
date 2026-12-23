@@ -7,11 +7,11 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Machines } from '../server/machines.ts';
-import type { Features } from '../server/features.ts';
-import type { ProjectIdentity } from '../server/project-identity.ts';
-import type { ProjectProtocolStreamRecord } from '../server/project-protocol-stream.ts';
-import type { ProjectTerminals } from '../server/project-terminals.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Features } from '../apps/controller/src/features.ts';
+import type { ProjectIdentity } from '../apps/controller/src/project-identity.ts';
+import type { ProjectProtocolStreamRecord } from '../apps/controller/src/project-protocol-stream.ts';
+import type { ProjectTerminals } from '../apps/controller/src/project-terminals.ts';
 
 const environment = 'exec /usr/bin/env -i HOME=/ USER=root LOGNAME=root PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C LC_ALL=C ';
 /** 将输入编码成单个 POSIX shell 字面参数，嵌入单引号用结束/转义/重开方式保留原值；调用方仍负责命令和路径授权。
@@ -184,7 +184,7 @@ export async function withOwnedProtocolSmoke(kind: 'lsp' | 'dap', run: (context:
   assert.ok(['alpine', 'debian', 'ubuntu'].includes(selected));
   const distro = selected as 'alpine' | 'debian' | 'ubuntu', isolated = process.env[kind === 'lsp' ? 'SAKURA_LSP_PRIVATE' : 'SAKURA_DAP_PRIVATE'] === '1';
   proof.distro = distro; proof.isolated = isolated;
-  let machines: Machines | undefined, features: Features | undefined, engine: Awaited<ReturnType<typeof import('../server/runtime.ts')['createRuntime']>> | undefined;
+  let machines: Machines | undefined, features: Features | undefined, engine: Awaited<ReturnType<typeof import('../apps/controller/src/runtime.ts')['createRuntime']>> | undefined;
   let vmId: string | undefined, restoreOpen: (/** 保存恢复原 ProjectProtocolStreams.open 方法的无参数动作，测试退出时撤回全局原型观测器。
  * Hold the zero-argument action restoring the original ProjectProtocolStreams.open method, removing the global prototype observer on test exit. */ () => void) | undefined;
   let preparation: ProjectTerminals | undefined, prepared: Awaited<ReturnType<ProjectTerminals['prepare']>> | undefined;
@@ -193,9 +193,9 @@ export async function withOwnedProtocolSmoke(kind: 'lsp' | 'dap', run: (context:
   try {
     const [{ Machines }, { createRuntime }, { Features }, { ProjectDirectoryMigrations }, identityModule,
       { ProjectRunScopes }, streamModule, { vmDir }] = await Promise.all([
-      import('../server/machines.ts'), import('../server/runtime.ts'), import('../server/features.ts'),
-      import('../server/project-directory-migration.ts'), import('../server/project-identity.ts'),
-      import('../server/project-run-scope.ts'), import('../server/project-protocol-stream.ts'), import('../server/model.ts'),
+      import('../apps/controller/src/machines.ts'), import('../apps/controller/src/runtime.ts'), import('../apps/controller/src/features.ts'),
+      import('../apps/controller/src/project-directory-migration.ts'), import('../apps/controller/src/project-identity.ts'),
+      import('../apps/controller/src/project-run-scope.ts'), import('../apps/controller/src/project-protocol-stream.ts'), import('../apps/controller/src/model.ts'),
     ]);
     engine = await createRuntime(); const originalRun = engine.run;
     engine.run = /** 透明转发 runtime.run 并记录工具、参数与未完成集合；finally 标记 settled 和持久化，让退出证明可判断本次工具进程是否已结算。
@@ -243,7 +243,7 @@ export async function withOwnedProtocolSmoke(kind: 'lsp' | 'dap', run: (context:
     if (isolated) {
       // Warm the fixed administrator namespace preparation before the short LSP
       // request timer. No main command, setup hook or project body executes here.
-      const { ProjectTerminals } = await import('../server/project-terminals.ts');
+      const { ProjectTerminals } = await import('../apps/controller/src/project-terminals.ts');
       preparation = new ProjectTerminals(machines, features.workspaces);
       prepared = await preparation.prepare(vm.id, identity.projectId, null, false, undefined, undefined, { mode: 'task' });
       await prepared.release(); await preparation.close(); proof.fixedNamespacePrepared = true;

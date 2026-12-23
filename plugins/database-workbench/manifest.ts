@@ -1,5 +1,5 @@
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { databaseRoutes, databaseHttp } from '../../shared/contracts/database-routes.generated.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { databaseRoutes, databaseHttp } from '../../packages/contracts/src/contracts/database-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'database-workbench',
   name: '数据库演进工作台',

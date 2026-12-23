@@ -1,12 +1,12 @@
 /** 装配数据能力，所有读写经过宿主准入。 */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { sendJson } from '../../server/http-response.ts';
-import { dataHttpAct } from '../../server/data-http.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { deliveryHttpScope, deliveryAuthorize } from '../../server/delivery-http.ts';
-import { AppError } from '../../shared/errors.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
+import { dataHttpAct } from '../../apps/controller/src/data-http.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { deliveryHttpScope, deliveryAuthorize } from '../../apps/controller/src/delivery-http.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 import { services } from './services.ts';
-import { DataExperiments } from '../../server/data-experiments.ts';
+import { DataExperiments } from '../../apps/controller/src/data-experiments.ts';
 export { manifest } from './manifest.ts';
 import { services as transforms } from '../data-transforms/services.ts';
 import { services as notebooks } from '../data-notebooks/services.ts';

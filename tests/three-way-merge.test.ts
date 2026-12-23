@@ -7,7 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { threeWayMerge, resolvedMerge } from '../shared/three-way-merge.ts';
+import { threeWayMerge, resolvedMerge } from '../packages/contracts/src/three-way-merge.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

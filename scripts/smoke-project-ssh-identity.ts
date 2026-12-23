@@ -10,8 +10,8 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import ssh2 from 'ssh2';
-import type { Engine } from '../server/runtime.ts';
-import { diskOptions } from '../shared/hardware.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { diskOptions } from '../packages/contracts/src/hardware.ts';
 
 if (process.argv.length === 2 || process.argv[2] === '--describe') {
   console.log(
@@ -88,22 +88,22 @@ async function run(ownedDirectory?: string) {
     console.log('PHASE ' + name);
   };
   const files = [
-    'server/project-repository.ts',
-    'server/project-repository-broker.py',
-    'server/repository-url.ts',
-    'server/workspaces.ts',
-    'server/project-run-scope.ts',
-    'server/project-identity.ts',
-    'server/project-directory-migration.ts',
-    'server/guest-task.ts',
-    'server/machines.ts',
-    'server/project-main.ts',
-    'server/project-service-scope.ts',
-    'server/project-services.ts',
-    'server/project-network-isolation.ts',
-    'server/project-dependency-cache.ts',
-    'server/dependency-downloads.ts',
-    'server/network-profiles.ts',
+    'apps/controller/src/project-repository.ts',
+    'apps/controller/src/project-repository-broker.py',
+    'apps/controller/src/repository-url.ts',
+    'apps/controller/src/workspaces.ts',
+    'apps/controller/src/project-run-scope.ts',
+    'apps/controller/src/project-identity.ts',
+    'apps/controller/src/project-directory-migration.ts',
+    'apps/controller/src/guest-task.ts',
+    'apps/controller/src/machines.ts',
+    'apps/controller/src/project-main.ts',
+    'apps/controller/src/project-service-scope.ts',
+    'apps/controller/src/project-services.ts',
+    'apps/controller/src/project-network-isolation.ts',
+    'apps/controller/src/project-dependency-cache.ts',
+    'apps/controller/src/dependency-downloads.ts',
+    'apps/controller/src/network-profiles.ts',
     'native/project-identity/protocol.h',
     'native/project-identity/launcher.c',
     'native/project-identity/controller.py',
@@ -123,8 +123,8 @@ async function run(ownedDirectory?: string) {
       else if (entry.isFile()) files.push(relative(workspace, path).replaceAll('\\', '/'));
     }
   };
-  await capture(join(workspace, 'server'));
-  await capture(join(workspace, 'shared'));
+  await capture(join(workspace, 'apps/controller/src'));
+  await capture(join(workspace, 'packages/contracts/src'));
   for (const file of new Set(files)) proof.sourceSha256[file] = hash(await readFile(join(workspace, file)));
   proof.sourceContract =
     'All local server/shared sources, package manifests, selected native identity sources and this harness; external dependency binaries are outside this source snapshot.';
@@ -147,17 +147,17 @@ async function run(ownedDirectory?: string) {
   process.env.SAKURA_IMAGE_DIR = ownImages;
   process.env.SAKURA_IMAGE_PATH = base;
   process.env.TEMP = process.env.TMP = root;
-  const { projectMetadataFile } = await import('../server/project-catalog.ts');
-  const { Machines } = await import('../server/machines.ts');
-  const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-  const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-  const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-  const { projectIdentityTask } = await import('../server/project-run-scope.ts');
-  const { ProjectSsh, projectSshPaths } = await import('../server/project-ssh.ts');
-  const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
-  const { quote } = await import('../server/files.ts');
-  const { writeStore } = await import('../server/local-store.ts');
-  const { vmDir } = await import('../server/model.ts');
+  const { projectMetadataFile } = await import('../apps/controller/src/project-catalog.ts');
+  const { Machines } = await import('../apps/controller/src/machines.ts');
+  const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+  const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+  const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+  const { projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
+  const { ProjectSsh, projectSshPaths } = await import('../apps/controller/src/project-ssh.ts');
+  const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
+  const { quote } = await import('../apps/controller/src/files.ts');
+  const { writeStore } = await import('../apps/controller/src/local-store.ts');
+  const { vmDir } = await import('../apps/controller/src/model.ts');
   const sources = await projectIdentitySources();
   proof.identityBuild = sources.manifest;
   for (const entry of sources.manifest.files)
@@ -812,7 +812,7 @@ async function run(ownedDirectory?: string) {
           const core = new ProjectIdentities(machines),
             faultScopes = new ProjectRunScopes(machines, { identities: core });
           const prepare = core.prepareSsh.bind(core);
-          let original: import('../server/project-identity.ts').ProjectIdentityRun | undefined;
+          let original: import('../apps/controller/src/project-identity.ts').ProjectIdentityRun | undefined;
           let nativeRecordSha256: string | undefined;
           core.prepareSsh = /** 先真实 prepareSsh 再证明未确认 host intent 不授权会话；可按 inode、权限、摘要和 SSH receipt 精确移走原 RUN，随后统一丢确认以测试恢复备用票据。
  * Call real prepareSsh and prove unacknowledged host intent cannot authorize sessions; optionally remove original RUN after inode/permission/digest/SSH-receipt checks, then lose ACK to test alternate-receipt recovery. */ async (...args) => {

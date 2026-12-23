@@ -11,10 +11,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Bundles } from '../server/bundles.ts';
-import { ColdMigrations } from '../server/cold-migration.ts';
-import type { HostPeers } from '../server/host-peers.ts';
-import type { Machines, MigrationFingerprint } from '../server/machines.ts';
+import type { Bundles } from '../apps/controller/src/bundles.ts';
+import { ColdMigrations } from '../apps/controller/src/cold-migration.ts';
+import type { HostPeers } from '../apps/controller/src/host-peers.ts';
+import type { Machines, MigrationFingerprint } from '../apps/controller/src/machines.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

@@ -9,9 +9,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Machines } from '../server/machines.ts';
-import { AppError } from '../server/model.ts';
-import type { Live } from '../server/vm-state.ts';
+import { Machines } from '../apps/controller/src/machines.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import type { Live } from '../apps/controller/src/vm-state.ts';
 
 class Channel extends EventEmitter {
   stderr = new EventEmitter();

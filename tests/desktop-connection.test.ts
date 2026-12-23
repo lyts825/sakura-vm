@@ -7,7 +7,7 @@
  */
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { connectDesktop } from '../src/desktop-connection.ts';
+import { connectDesktop } from '../apps/web/src/desktop-connection.ts';
 
 class Client extends EventTarget {
   disconnects = 0;

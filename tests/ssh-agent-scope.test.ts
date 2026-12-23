@@ -16,14 +16,14 @@ import { join, dirname, basename } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import type { Duplex } from 'node:stream';
-import type { Machines } from '../server/machines.ts';
-import { AppError } from '../server/model.ts';
-import { projectIdentitySchema } from '../server/project-identity.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { projectIdentitySchema } from '../apps/controller/src/project-identity.ts';
 import { OwnedForwardAgent, SshAgentScopes, bindTaskAgent, isOwnedTaskAgent, sshAgentRecordSchema,
-  type SshAgentContext } from '../server/ssh-agent-scope.ts';
+  type SshAgentContext } from '../apps/controller/src/ssh-agent-scope.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-agent-scope-unit-'));
-const source = await readFile(new URL('../server/ssh-agent-broker.py', import.meta.url));
+const source = await readFile(new URL('../apps/controller/src/ssh-agent-broker.py', import.meta.url));
 const sha256 = createHash('sha256').update(source).digest('hex');
 await writeFile(join(root, 'broker.py'), source);
 await writeFile(join(root, 'manifest.json'), JSON.stringify({ version: 1, file: 'broker.py', size: source.length, sha256 }));

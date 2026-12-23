@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { createServer, request, type IncomingMessage } from 'node:http';
 import { once } from 'node:events';
 import { Readable } from 'node:stream';
-import { MAX_TEXT_REQUEST_BYTES, readJsonBody, requestUrl } from '../server/http.ts';
+import { MAX_TEXT_REQUEST_BYTES, readJsonBody, requestUrl } from '../apps/controller/src/http.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

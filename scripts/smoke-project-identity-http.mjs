@@ -26,8 +26,8 @@ assert.equal(records[0].distro, 'debian'); assert.equal(prior.vmId, vmId);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 for (const [file, digest] of Object.entries(prior.sourceSha256))
   assert.equal(sha(await readFile(resolve(file))), digest, file);
-const extraSources = ['plugins/projects/server.ts', 'plugins/projects/manifest.ts', 'server/index.ts',
-  'server/access-control.ts', 'server/project-permissions.ts', 'server/jobs.ts', 'scripts/smoke-project-identity-http.mjs'];
+const extraSources = ['plugins/projects/server.ts', 'plugins/projects/manifest.ts', 'apps/controller/src/index.ts',
+  'apps/controller/src/access-control.ts', 'apps/controller/src/project-permissions.ts', 'apps/controller/src/jobs.ts', 'scripts/smoke-project-identity-http.mjs'];
 const sources = { ...prior.sourceSha256 };
 for (const file of extraSources) sources[file] = sha(await readFile(resolve(file)));
 const serverRoot = await realpath(resolve(process.argv[3]));

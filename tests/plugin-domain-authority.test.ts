@@ -8,14 +8,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { PluginDirectory } from '../server/plugin-directory.ts';
-import { withPluginAuthority } from '../server/plugin-authority.ts';
-import { pluginCapabilities } from '../server/plugin-capabilities.ts';
-import { ManagedHooks } from '../server/managed-hooks.ts';
-import { TerminalBackend } from '../server/terminal-backend.ts';
-import { SystemServices } from '../server/system-services.ts';
-import { withPluginCleanup } from '../server/plugin-authority.ts';
-import type { Machines } from '../server/machines.ts';
+import { PluginDirectory } from '../apps/controller/src/plugin-directory.ts';
+import { withPluginAuthority } from '../apps/controller/src/plugin-authority.ts';
+import { pluginCapabilities } from '../apps/controller/src/plugin-capabilities.ts';
+import { ManagedHooks } from '../apps/controller/src/managed-hooks.ts';
+import { TerminalBackend } from '../apps/controller/src/terminal-backend.ts';
+import { SystemServices } from '../apps/controller/src/system-services.ts';
+import { withPluginCleanup } from '../apps/controller/src/plugin-authority.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 /**
  * 中文功能：生成或核对本组验证所需的摘要与身份材料。

@@ -4,13 +4,13 @@
  * 详细范围（中文）：公开入口包括 IngressPanel；职责覆盖端口、网络档案、入口与证书的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include IngressPanel. The scope covers UI interaction and state presentation for ports, network profiles, ingress and certificates. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDateTime } from '../../src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { ExternalLink, Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { IngressInput, IngressView } from '../../shared/http-ingress.ts';
-import type { CertificatePolicy, CertificateView } from '../../shared/ingress-certificates.ts';
-import type { LocalAliasView } from '../../shared/local-aliases.ts';
-import { Feedback, useAction, useRemote, type FeatureProps } from '../../src/feature-shared.tsx';
+import type { IngressInput, IngressView } from '../../packages/contracts/src/http-ingress.ts';
+import type { CertificatePolicy, CertificateView } from '../../packages/contracts/src/ingress-certificates.ts';
+import type { LocalAliasView } from '../../packages/contracts/src/local-aliases.ts';
+import { Feedback, useAction, useRemote, type FeatureProps } from '../../apps/web/src/feature-shared.tsx';
 
 /**
  * 中文：把 ISO 时间按浏览器时区换算为 datetime-local 输入格式，缺省返回空串。

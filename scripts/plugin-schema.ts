@@ -3,12 +3,12 @@
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { writeGeneratedContract } from './write-generated-contract.ts';
 import { z } from 'zod';
-import { pluginManifestSchema, pluginPackSchema, pluginSelectionSchema } from '../shared/plugin-schema.ts';
-import { PLUGINS } from '../shared/plugins.ts';
-import { loaders } from '../server/plugins/registry.ts';
-import { pluginRouteResponses } from '../shared/contracts/plugin-route-responses.ts';
-import type { HttpResponseContract } from '../shared/contracts/http-response.ts';
-import { requestContract, wireRequestSchema } from '../server/http-request-contracts.ts';
+import { pluginManifestSchema, pluginPackSchema, pluginSelectionSchema } from '../packages/contracts/src/plugin-schema.ts';
+import { PLUGINS } from '../packages/contracts/src/plugins.ts';
+import { loaders } from '../apps/controller/src/plugins/registry.ts';
+import { pluginRouteResponses } from '../packages/contracts/src/contracts/plugin-route-responses.ts';
+import type { HttpResponseContract } from '../packages/contracts/src/contracts/http-response.ts';
+import { requestContract, wireRequestSchema } from '../apps/controller/src/http-request-contracts.ts';
 
 const folder = new URL('../docs/schemas/', import.meta.url);
 const checking = process.argv.includes('--check');
@@ -68,7 +68,7 @@ const runtimeOperations=Object.fromEntries(Object.entries(operations).map(([id,r
   return [id,{id:op.id,status:op.status,response:!!op.response,...(request?{request}:{})}];
 }));
 const runtimeText='/** 由 scripts/plugin-schema.ts 生成的去重运行索引；完整模式见 docs/schemas/operations.json。 */\nconst schemas='+JSON.stringify(requestSchemas)+';\nconst entries='+JSON.stringify(runtimeOperations)+';\nexport const runtimeOperationContracts=Object.fromEntries(Object.entries(entries).map(([id,value])=>[id,{...value,request:value.request?schemas[value.request]:undefined}]));\n';
-const runtimeFile=new URL('../server/operation-contracts.generated.mjs',import.meta.url);
+const runtimeFile=new URL('../apps/controller/src/operation-contracts.generated.mjs',import.meta.url);
 if(checking){if((await readFile(runtimeFile,'utf8')).replaceAll('\r\n','\n')!==runtimeText)throw new Error('Runtime operation index is stale');}
 else await writeFile(runtimeFile,runtimeText);
 if (checking) {

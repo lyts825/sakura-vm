@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { randomBytes, createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { HostNetworkPool } from '../server/network/host-pool.ts';
+import { HostNetworkPool } from '../apps/controller/src/network/host-pool.ts';
 
 /**
  * 中文功能：构造测试所需的数据、身份、协议帧或适配器，保持生成结果可被本组断言观察。

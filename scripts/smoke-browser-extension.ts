@@ -82,7 +82,7 @@ try {
   assert.equal(owner.status, 200, JSON.stringify(owner.body));
   const ownerToken = owner.body.token as string;
 
-  const extensionRoot = resolve('browser-extension');
+  const extensionRoot = resolve('apps/browser-extension');
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     args: [`--disable-extensions-except=${extensionRoot}`, `--load-extension=${extensionRoot}`],

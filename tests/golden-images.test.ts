@@ -12,17 +12,17 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, link, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-golden-test-'));
 assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { Bundles } = await import('../server/bundles.ts');
-const { GoldenImages } = await import('../server/golden-images.ts');
-const { Jobs } = await import('../server/jobs.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
-const { createSshKey, seedIso } = await import('../server/seed.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Bundles } = await import('../apps/controller/src/bundles.ts');
+const { GoldenImages } = await import('../apps/controller/src/golden-images.ts');
+const { Jobs } = await import('../apps/controller/src/jobs.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
+const { createSshKey, seedIso } = await import('../apps/controller/src/seed.ts');
 after(() => rm(root, { recursive: true, force: true }));
 const key = createSshKey(),
   seed = seedIso({ 'user-data': 'fixture' });

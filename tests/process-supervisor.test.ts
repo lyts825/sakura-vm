@@ -11,9 +11,9 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
-import { HostRuntime } from '../server/host-runtime/index.ts';
-import { ProcessSupervisor, spawnObserved } from '../server/process-supervisor.ts';
-import { withOperationCheck } from '../server/operation-context.ts';
+import { HostRuntime } from '../apps/controller/src/host-runtime/index.ts';
+import { ProcessSupervisor, spawnObserved } from '../apps/controller/src/process-supervisor.ts';
+import { withOperationCheck } from '../apps/controller/src/operation-context.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

@@ -7,7 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ResponseOrder } from '../src/request-order.ts';
+import { ResponseOrder } from '../apps/web/src/request-order.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

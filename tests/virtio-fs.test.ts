@@ -8,8 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inspectVirtioFs, virtioFsArguments, VIRTIOFS_GUEST_PATH,
-  VIRTIOFS_TAG } from '../server/virtio-fs.ts';
-import type { Machines } from '../server/machines.ts';
+  VIRTIOFS_TAG } from '../apps/controller/src/virtio-fs.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const vmId = '6635836f-891f-49d1-98bf-833ad751f2fa';
 const paths = { qemu: 'qemu', virtiofsd: 'virtiofsd' };

@@ -14,10 +14,10 @@ await copyFile(resolve('.data/images/alpine-3.23.qcow2'), join(imageDir, 'alpine
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_PATH = join(imageDir, 'alpine-3.23.qcow2');
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { TerminalSharing } = await import('../server/terminal-sharing.ts');
-const { ProjectTerminals } = await import('../server/project-terminals.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { TerminalSharing } = await import('../apps/controller/src/terminal-sharing.ts');
+const { ProjectTerminals } = await import('../apps/controller/src/project-terminals.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 const terminals = new ProjectTerminals(machines);

@@ -3,7 +3,7 @@
 import { isBuiltin } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import ts from 'typescript';
-import type { PluginManifest } from '../shared/plugin-protocol.ts';
+import type { PluginManifest } from '../packages/contracts/src/plugin-protocol.ts';
 import { staticString } from './network-boundaries.ts';
 
 /** 生成规范工作区相对源码标签，供插件所属和诊断共用。
@@ -15,7 +15,7 @@ const owner = (file: string) => /^plugins\/([^/]+)\//.exec(label(file))?.[1];
 /** 判断符号是否来自历史兼容服务 getter，供官方插件源码拒绝隐式服务依赖。
  * Detect symbols from legacy compatibility getters so official plugins cannot hide service dependencies. */
 const compatibilityMember = (symbol: ts.Symbol | undefined) => symbol?.declarations?.some(
-  declaration => label(declaration.getSourceFile().fileName) === 'server/plugin-services.ts',
+  declaration => label(declaration.getSourceFile().fileName) === 'apps/controller/src/plugin-services.ts',
 );
 
 /** Repository authoring rules supplement the runtime broker; they do not change API 5. */
@@ -69,7 +69,7 @@ export function pluginSourceContractErrors(program: ts.Program, catalog: readonl
     browserVisited.add(file);
     for (const { node, specifier } of imports(file)) {
       const dependency = target(file, specifier);
-      if (isBuiltin(specifier) || dependency && label(dependency.fileName).startsWith('server/'))
+      if (isBuiltin(specifier) || dependency && label(dependency.fileName).startsWith('apps/controller/src/'))
         report(node, 'Plugin browser modules must use shared wire contracts, not server implementations or Node.js types');
       else if (dependency && /^(?:plugins|shared)\//.test(label(dependency.fileName))) browser(dependency);
     }

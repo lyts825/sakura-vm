@@ -6,7 +6,7 @@
  */
 import { ExternalLink, Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { VMConfig } from '../../shared/contracts/vm.ts';
+import type { VMConfig } from '../../packages/contracts/src/contracts/vm.ts';
 import type {
   NetworkProfile,
   NetworkPreview,
@@ -14,10 +14,10 @@ import type {
   SavedNetworkProfile,
   ServicesView,
 } from './contracts.ts';
-import '../../src/development.css';
-import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../src/feature-shared';
-import '../../src/features.css';
-import { stopped } from '../../src/guest-state';
+import '../../apps/web/src/development.css';
+import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { stopped } from '../../apps/web/src/guest-state';
 import { IngressPanel } from './IngressPanel';
 import { DependencyDownloadsEditor } from './DependencyDownloadsEditor';
 

@@ -7,7 +7,7 @@ import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
-import { quote } from '../server/files.ts';
+import { quote } from '../apps/controller/src/files.ts';
 
 const run = promisify(execFile);
 type Project = { id: string; name: string; path: string; alias: string; home: string; uid: number; gid: number };

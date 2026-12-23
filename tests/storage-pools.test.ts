@@ -11,15 +11,15 @@ import assert from 'node:assert/strict';
 import { cp, mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
-import { hostRuntime } from '../server/host-runtime/index.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { hostRuntime } from '../apps/controller/src/host-runtime/index.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-pools-'));
 assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep));
 process.env.SAKURA_DATA_DIR = join(root, 'data');
-const { Machines } = await import('../server/machines.ts');
-const { DataMigration } = await import('../server/data-migration.ts');
-const { vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { DataMigration } = await import('../apps/controller/src/data-migration.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 const engine = { runtime: { /**
  * 中文功能：执行夹具或受控资源的关闭、释放或收尾步骤，供清理断言及退出路径复用。
  * English: Close, release or finalize fixture-controlled resources for cleanup assertions and exit paths.

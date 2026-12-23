@@ -17,15 +17,15 @@ import { randomUUID } from 'node:crypto';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-capabilities-'));
 process.env.SAKURA_DATA_DIR = directory;
-const { dependencyOrder, CapabilityActions } = await import('../server/capability-actions.ts');
-const { capabilityParameters } = await import('../server/capability-definitions.ts');
-const { NextFeatures } = await import('../server/next-features.ts');
-const { ExtendedFeatures } = await import('../server/extended-features.ts');
-const { taskSlo, metricExport, baselineAnomalies } = await import('../server/capability-reports.ts');
-const { Jobs } = await import('../server/jobs.ts');
+const { dependencyOrder, CapabilityActions } = await import('../apps/controller/src/capability-actions.ts');
+const { capabilityParameters } = await import('../apps/controller/src/capability-definitions.ts');
+const { NextFeatures } = await import('../apps/controller/src/next-features.ts');
+const { ExtendedFeatures } = await import('../apps/controller/src/extended-features.ts');
+const { taskSlo, metricExport, baselineAnomalies } = await import('../apps/controller/src/capability-reports.ts');
+const { Jobs } = await import('../apps/controller/src/jobs.ts');
 const { scopeIdentityFixture } = await import('./project-scope-identity-fixture.ts');
-const { projectSchema } = await import('../server/workspaces.ts');
-const { setVmStorageRoot } = await import('../server/model.ts');
+const { projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { setVmStorageRoot } = await import('../apps/controller/src/model.ts');
 after(() => rm(directory, { recursive: true, force: true }));
 const a = '11111111-1111-4111-8111-111111111111';
 const b = '22222222-2222-4222-8222-222222222222';
@@ -77,7 +77,7 @@ test('large structured job results survive log truncation, restart and detect ta
  * Design: Advance controlled steps in the source await order, allowing responses, cancellation or state changes to be arranged at asynchronous boundaries.
  */
 test('PAC rules match exact domain boundaries and reject invalid proxy ports', async () => {
-  const { runReport } = await import('../server/capability-reports.ts');
+  const { runReport } = await import('../apps/controller/src/capability-reports.ts');
   const spaces: any = { projects: { /**
    * 中文功能：读取或解析本组夹具的可观察状态，供业务调用或后续断言使用。
    * English: Read or resolve observable fixture state for business calls or subsequent assertions.

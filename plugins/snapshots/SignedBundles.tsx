@@ -5,7 +5,7 @@
  * Detailed scope (English): Public entry points include SignedBundlesPanel. The scope covers UI interaction and state presentation for snapshots, clones, rescue, golden images and signed bundles. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { useState } from 'react';
-import { Feedback, useAction, useRemote, type Request } from '../../src/feature-shared';
+import { Feedback, useAction, useRemote, type Request } from '../../apps/web/src/feature-shared';
 
 import type { SignedBundlesView } from './view-types';
 

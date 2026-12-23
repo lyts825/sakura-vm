@@ -11,17 +11,17 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes } from 'node:crypto';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { spawnSync } from 'node:child_process';
-import type { Machines } from '../server/machines.ts';
-import { vmLiveView } from '../server/vm-reference.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { projectSchema, projectVersion } from '../server/workspaces.ts';
-import { AppError } from '../server/model.ts';
-import { ExtendedFeatures } from '../server/extended-features.ts';
-import { Jobs } from '../server/jobs.ts';
-import { CapabilityActions } from '../server/capability-actions.ts';
-import { projectIdentityPayload } from '../server/project-identity.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { vmLiveView } from '../apps/controller/src/vm-reference.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { projectSchema, projectVersion } from '../apps/controller/src/workspaces.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { ExtendedFeatures } from '../apps/controller/src/extended-features.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
+import { CapabilityActions } from '../apps/controller/src/capability-actions.ts';
+import { projectIdentityPayload } from '../apps/controller/src/project-identity.ts';
 import { runEngineeringOperation, engineeringInvocation, engineeringLimits, engineeringSource,
-  requireSuccessfulResult, type EngineeringRunOptions } from '../server/engineering-runner.ts';
+  requireSuccessfulResult, type EngineeringRunOptions } from '../apps/controller/src/engineering-runner.ts';
 
 const id = '11111111-1111-4111-8111-111111111111', projectId = '0123456789abcdef';
 const moduleSource = 'import json,os,sys\nr=json.load(sys.stdin)\nprint(json.dumps({"code":0,"operation":r["operation"],"request":r,"token":os.environ.get("TOKEN")}))';

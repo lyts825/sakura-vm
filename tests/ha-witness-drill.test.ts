@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { assessHaDrillSample, type HaDrillPlan, type HaDrillSample } from '../server/ha-witness-drill.ts';
+import { assessHaDrillSample, type HaDrillPlan, type HaDrillSample } from '../apps/controller/src/ha-witness-drill.ts';
 
 const replica = { sourceHostId: randomUUID(), sourceVmId: randomUUID(), targetHostId: randomUUID(),
   transferId: randomUUID(), remoteVmId: randomUUID(), snapshotId: randomUUID(), sha256: 'a'.repeat(64),

@@ -6,16 +6,16 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
-import type { Workspaces } from '../server/workspaces.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-nested-vm-'));
 assert.equal(dirname(directory), resolve(tmpdir()));
 assert.ok(basename(directory).startsWith('sakura-nested-vm-'));
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/alpine-3.23.qcow2');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { NextFeatures } = await import('../server/next-features.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { NextFeatures } = await import('../apps/controller/src/next-features.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 const workspaces = {

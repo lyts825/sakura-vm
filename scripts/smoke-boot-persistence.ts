@@ -27,14 +27,14 @@ process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = join(process.env.SAKURA_IMAGE_DIR, {
   alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2',
 }[distro]);
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 const runFile = promisify(execFile);
 /** 对传入内容计算 SHA-256 十六进制摘要，供夹具完整性和前后状态比较；不修改输入。
  * Compute a hexadecimal SHA-256 digest of the input for fixture integrity/before-and-after comparison without mutating it. */
 const sha256 = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
-const sources = ['server/machines.ts', 'server/seed.ts'];
+const sources = ['apps/controller/src/machines.ts', 'apps/controller/src/seed.ts'];
 /** 并行读取已列源码并返回路径到 SHA-256 映射，供多轮启动前后确认生产实现未改变。
  * Read enumerated sources concurrently and return path-to-SHA-256 mappings for production-source preservation across boot rounds. */
 const sourceHashes = async () => Object.fromEntries(await Promise.all(sources.map(async source =>

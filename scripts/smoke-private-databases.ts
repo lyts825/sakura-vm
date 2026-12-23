@@ -6,7 +6,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { JobView } from '../server/jobs.ts';
+import type { JobView } from '../apps/controller/src/jobs.ts';
 
 const distro = process.argv[2] || 'debian';
 assert.ok(['debian', 'ubuntu'].includes(distro));
@@ -20,13 +20,13 @@ process.env.SAKURA_IMAGE_PATH = resolve(
   '.data/images',
   distro === 'ubuntu' ? 'ubuntu-24.04.qcow2' : 'debian-12.qcow2',
 );
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { Containers } = await import('../server/containers.ts');
-const { FeatureSuite } = await import('../server/feature-suite.ts');
-const { privateDockerPaths, privateDockerCommand } = await import('../server/private-docker.ts');
-const { quote } = await import('../server/files.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { Containers } = await import('../apps/controller/src/containers.ts');
+const { FeatureSuite } = await import('../apps/controller/src/feature-suite.ts');
+const { privateDockerPaths, privateDockerCommand } = await import('../apps/controller/src/private-docker.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
 const engine = await createRuntime(),
   machines = new Machines(engine);
 let vmId = '',

@@ -11,17 +11,17 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { VMRecord, VMStatus } from '../server/model.ts';
+import type { VMRecord, VMStatus } from '../apps/controller/src/model.ts';
 const root = await mkdtemp(join(tmpdir(), 'sakura-host-receiver-'));
 process.env.SAKURA_DATA_DIR = root;
-const { createHostImportReceiver } = await import('../server/host-import-receiver.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
+const { createHostImportReceiver } = await import('../apps/controller/src/host-import-receiver.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
 after(async () => {
   assert.equal(dirname(root), tmpdir());
   await rm(root, { recursive: true, force: true });
 });
-import type { Machines } from '../server/machines.ts';
-import type { Bundles } from '../server/bundles.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Bundles } from '../apps/controller/src/bundles.ts';
 
 /**
  * 中文功能：装配本组用例的受控依赖和可观察状态，返回用例需要的操作入口。

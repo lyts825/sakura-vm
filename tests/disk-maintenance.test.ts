@@ -15,12 +15,12 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-disk-maintenance-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { Maintenance } = await import('../server/maintenance.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Maintenance } = await import('../apps/controller/src/maintenance.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
 const { diskMaintenanceState, diskMaintenanceDue, runDiskMaintenance, saveDiskMaintenancePolicy } =
-  await import('../server/disk-maintenance.ts');
-const { saveMaintenancePolicy } = await import('../server/automation-policy.ts');
+  await import('../apps/controller/src/disk-maintenance.ts');
+const { saveMaintenancePolicy } = await import('../apps/controller/src/automation-policy.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-disk-maintenance-'));

@@ -6,8 +6,8 @@
  */
 import { useState } from 'react';
 import type { SnapshotMergeView } from './view-types';
-import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../src/feature-shared';
-import { saveText } from '../../src/export-file';
+import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../apps/web/src/feature-shared';
+import { saveText } from '../../apps/web/src/export-file';
 
 type MergeResult = { mode: 'preview' | 'apply'; branchVmId: string; targetVmId: string;
   path: string; applied: string[]; conflicts: string[]; already: string[];

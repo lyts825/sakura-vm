@@ -1,9 +1,9 @@
 /** 装配本插件拥有的材料与公开业务服务。 */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { localeHttpSchemas } from '../../shared/contracts/locale-http.ts';
-import { localeRouteMetadata } from '../../shared/contracts/locale-routes.generated.ts';
-import { LocaleContexts } from '../../server/suite-locale.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { localeHttpSchemas } from '../../packages/contracts/src/contracts/locale-http.ts';
+import { localeRouteMetadata } from '../../packages/contracts/src/contracts/locale-routes.generated.ts';
+import { LocaleContexts } from '../../apps/controller/src/suite-locale.ts';
 import { services } from './services.ts';
 import { services as catalogsServices } from '../locale-catalogs/services.ts';
 

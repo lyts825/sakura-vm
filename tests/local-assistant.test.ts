@@ -11,8 +11,8 @@ import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { LocalAssistant } from '../server/local-assistant.ts';
-import { redactAssistantContext } from '../shared/assistant.ts';
+import { LocalAssistant } from '../apps/controller/src/local-assistant.ts';
+import { redactAssistantContext } from '../packages/contracts/src/assistant.ts';
 
 const settings = {
   enabled: true,

@@ -10,11 +10,11 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import { AppError } from '../server/model.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { AppError } from '../apps/controller/src/model.ts';
 import { ProjectIdentities, projectIdentityAssetNames, projectIdentitySchema, projectIdentityRunSchema,
   projectIdentitySources, projectIdentityPayload, projectIdentityNetworkSchema, projectIdentitySshDaemonSchema,
-  type ProjectIdentityRun } from '../server/project-identity.ts';
+  type ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
 
 const parent = resolve('.data/project-identity-unit-tests');
 await mkdir(parent, { recursive: true });

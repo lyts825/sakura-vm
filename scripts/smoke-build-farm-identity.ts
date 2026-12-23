@@ -7,8 +7,8 @@ import { writeFileSync } from 'node:fs';
 import { lstat, mkdir, open, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Project } from '../server/workspaces.ts';
-import type { ProjectIdentity, ProjectIdentityRun } from '../server/project-identity.ts';
+import type { Project } from '../apps/controller/src/workspaces.ts';
+import type { ProjectIdentity, ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
 
 // This script never creates a VM or removes an old fixture. A separate farm
 // stamp, not a historical runtime stamp, must be approved before actual use.
@@ -24,10 +24,10 @@ const alpinePair = {
   proofSha256: '7c5352e70a9d0385f94835356da81292b00d8460469a571f93a6226f0e99b068',
 };
 const requiredSources = [
-  'server/build-farm.ts', 'server/project-terminals.ts', 'server/project-run-scope.ts',
-  'server/project-identity.ts', 'server/workspaces.ts', 'server/jobs.ts', 'server/guest-task.ts',
-  'server/project-directory-migration.ts', 'server/project-execution.ts',
-  'server/project-network-isolation.ts', 'server/secrets.ts', 'server/local-store.ts', 'server/runtime-config.ts',
+  'apps/controller/src/build-farm.ts', 'apps/controller/src/project-terminals.ts', 'apps/controller/src/project-run-scope.ts',
+  'apps/controller/src/project-identity.ts', 'apps/controller/src/workspaces.ts', 'apps/controller/src/jobs.ts', 'apps/controller/src/guest-task.ts',
+  'apps/controller/src/project-directory-migration.ts', 'apps/controller/src/project-execution.ts',
+  'apps/controller/src/project-network-isolation.ts', 'apps/controller/src/secrets.ts', 'apps/controller/src/local-store.ts', 'apps/controller/src/runtime-config.ts',
   'native/project-identity/protocol.h', 'native/project-identity/launcher.c', 'native/project-identity/controller.py',
 ];
 const caseNames = [
@@ -318,7 +318,7 @@ if (args.length === 1 && args[0] === '--check-fixture') {
   const shellQuote = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
   for (const source of [initialized, append]) assert.ok(('/usr/bin/python3 -I -S -c ' + shellQuote(source)).length < 4096);
   assert.equal(/^build-farm-identity-freeze-[a-f0-9-]{36}\.json$/.test('runtime-identity-freeze-f321f9eb-0129-4cdc-b3a8-ee8eede8b64d.json'), false);
-  assert.ok(requiredSources.includes('server/build-farm.ts'));
+  assert.ok(requiredSources.includes('apps/controller/src/build-farm.ts'));
   console.log(JSON.stringify({ staticOnly: true, ...JSON.parse(result.stdout),
     plannedCases: { alpine: caseNames.filter(name => !name.startsWith('split-secret')).length,
       debian: caseNames.length, ubuntu: caseNames.length },
@@ -348,7 +348,7 @@ if (args.length === 1 && args[0] === '--check-fixture') {
     'The smoke script differs from the script explicitly approved by this farm freeze.');
   for (const source of requiredSources) assert.match(freeze.sourceSha256?.[source] || '', /^[a-f0-9]{64}$/);
   for (const [source, expected] of Object.entries(freeze.sourceSha256) as [string, string][]) {
-    assert.match(source, /^(server|plugins|native|shared|src)\/[A-Za-z0-9/_.-]+$/);
+    assert.match(source, /^(apps\/controller\/src|plugins|native|packages\/contracts\/src|apps\/web\/src)\/[A-Za-z0-9/_.-]+$/);
     assert.ok(source.split('/').every(part => part && !['.', '..'].includes(part)));
     assert.match(expected, /^[a-f0-9]{64}$/);
     assert.equal(hash(await readFile(join(workspace, source))), expected, 'Source changed: ' + source);
@@ -532,20 +532,20 @@ async function runSmoke(setup: Setup) {
   process.env.SAKURA_DATA_DIR = root; process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
   process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images',
     { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro]);
-  const { projectMetadataFile } = await import('../server/project-catalog.ts');
-  const { Machines } = await import('../server/machines.ts');
-  const { createRuntime } = await import('../server/runtime.ts');
-  const { BuildFarm } = await import('../server/build-farm.ts');
-  const { Workspaces, projectVersion } = await import('../server/workspaces.ts');
-  const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../server/project-terminals.ts');
-  const { ProjectRunScopes, projectIdentityTask } = await import('../server/project-run-scope.ts');
-  const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-  const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-  const { guestTaskControlPaths } = await import('../server/guest-task.ts');
-  const { Jobs } = await import('../server/jobs.ts');
-  const { Secrets } = await import('../server/secrets.ts');
-  const { AppError } = await import('../server/model.ts');
-  const { quote } = await import('../server/files.ts');
+  const { projectMetadataFile } = await import('../apps/controller/src/project-catalog.ts');
+  const { Machines } = await import('../apps/controller/src/machines.ts');
+  const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+  const { BuildFarm } = await import('../apps/controller/src/build-farm.ts');
+  const { Workspaces, projectVersion } = await import('../apps/controller/src/workspaces.ts');
+  const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../apps/controller/src/project-terminals.ts');
+  const { ProjectRunScopes, projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
+  const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+  const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+  const { guestTaskControlPaths } = await import('../apps/controller/src/guest-task.ts');
+  const { Jobs } = await import('../apps/controller/src/jobs.ts');
+  const { Secrets } = await import('../apps/controller/src/secrets.ts');
+  const { AppError } = await import('../apps/controller/src/model.ts');
+  const { quote } = await import('../apps/controller/src/files.ts');
   const packaged = await projectIdentitySources();
   proof.packagedIdentityManifest = packaged.manifest;
   for (const [name, bytes] of packaged.files) assert.equal(hash(bytes), freeze.sourceSha256['native/project-identity/' + name]);

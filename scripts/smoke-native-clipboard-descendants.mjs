@@ -14,8 +14,8 @@ import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { NativeClipboard, nativeLaunch, nativeCommand } from '../server/native-clipboard.ts';
-import { nativeClipboardDescendants } from '../server/native-clipboard-descendants.ts';
+import { NativeClipboard, nativeLaunch, nativeCommand } from '../apps/controller/src/native-clipboard.ts';
+import { nativeClipboardDescendants } from '../apps/controller/src/native-clipboard-descendants.ts';
 
 assert.equal(process.platform, 'win32');
 assert.equal(process.arch, 'x64');
@@ -59,8 +59,8 @@ const sourceFiles = [
   'native/windows-clipboard/fixture-descendant-terminate.cs',
   'native/windows-clipboard/fixture-descendant-token.h',
   'native/windows-clipboard/fixture-descendant-token.cpp',
-  'server/native-clipboard.ts',
-  'server/native-clipboard-descendants.ts',
+  'apps/controller/src/native-clipboard.ts',
+  'apps/controller/src/native-clipboard-descendants.ts',
   'scripts/build-native-clipboard.mjs',
   'scripts/smoke-native-clipboard-descendants.mjs',
   'scripts/smoke-native-clipboard-token.mjs',

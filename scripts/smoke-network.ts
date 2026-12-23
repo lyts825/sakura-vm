@@ -7,24 +7,24 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { createConnection, createServer } from 'node:net';
 import { createSocket } from 'node:dgram';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Features as FeaturesType } from '../server/features';
+import type { Features as FeaturesType } from '../apps/controller/src/features';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-network-vm-'));
 await mkdir(join(directory, 'images'), { recursive: true });
 await copyFile(resolve('.data/images/alpine-3.23.qcow2'), join(directory, 'images/alpine-3.23.qcow2'));
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_PATH = join(directory, 'images/alpine-3.23.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Features } = await import('../server/features.ts');
-const { freePort } = await import('../server/qmp.ts');
-const { networkSchema } = await import('../server/network-profiles.ts');
-const { networkEmulation } = await import('../server/network-emulation.ts');
-const { networkQuota } = await import('../server/network-quota.ts');
-const { egressPolicy } = await import('../server/egress-policy.ts');
-const { natHairpin } = await import('../server/nat-hairpin.ts');
-const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-const { networkRuntime } = await import('../server/network/index.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
+const { networkSchema } = await import('../apps/controller/src/network-profiles.ts');
+const { networkEmulation } = await import('../apps/controller/src/network-emulation.ts');
+const { networkQuota } = await import('../apps/controller/src/network-quota.ts');
+const { egressPolicy } = await import('../apps/controller/src/egress-policy.ts');
+const { natHairpin } = await import('../apps/controller/src/nat-hairpin.ts');
+const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+const { networkRuntime } = await import('../apps/controller/src/network/index.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 let features: FeaturesType | undefined;
@@ -239,7 +239,7 @@ PY`, 10000);
   const report = await features.suite.networkTest(vm.id, 'example.com');
   assert.equal(report.code, 0, report.output);
   console.log('Real DNS, TCP, certificate-verified HTTPS and route diagnostics passed');
-  for (const file of ['server/engineering-runner.py', 'tests/capability_runner_test.py'])
+  for (const file of ['apps/controller/src/engineering-runner.py', 'tests/capability_runner_test.py'])
     await machines.writeGuestFile(
       vm.id,
       '/workspace/regression/' + file,

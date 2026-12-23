@@ -1,6 +1,6 @@
 /** 烟雾验收：验证配对 TLS 在线迁移的 RAM 标记、项目配置、目标就绪和源 fencing。
  * Smoke acceptance for paired TLS migration of RAM markers/project config, target readiness and source fencing. */
-const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../server/host-peers.ts').HostPeerDependencies>();
+const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../apps/controller/src/host-peers.ts').HostPeerDependencies>();
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,14 +12,14 @@ process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_PATH = join(process.cwd(), '.data', 'images', 'alpine-3.23.qcow2');
 if (process.platform === 'linux' && !process.env.SAKURA_QEMU_DIR)
   process.env.SAKURA_QEMU_DIR = '/usr/bin';
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { HostPeers } = await import('../server/host-peers.ts');
-const { LiveMigrationReceiver } = await import('../server/live-migration-receiver.ts');
-const { LiveMigrationRunner } = await import('../server/live-migration-runner.ts');
-const { createLiveMigrationCompletionPort } = await import('../server/live-migration-proof.ts');
-const { vmDir } = await import('../server/model.ts');
-const { freePort, qmp } = await import('../server/qmp.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { HostPeers } = await import('../apps/controller/src/host-peers.ts');
+const { LiveMigrationReceiver } = await import('../apps/controller/src/live-migration-receiver.ts');
+const { LiveMigrationRunner } = await import('../apps/controller/src/live-migration-runner.ts');
+const { createLiveMigrationCompletionPort } = await import('../apps/controller/src/live-migration-proof.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { freePort, qmp } = await import('../apps/controller/src/qmp.ts');
 let engine: Awaited<ReturnType<typeof createRuntime>> | undefined;
 let source: InstanceType<typeof Machines> | undefined;
 let target: InstanceType<typeof Machines> | undefined;

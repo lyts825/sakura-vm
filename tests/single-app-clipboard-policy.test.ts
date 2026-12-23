@@ -12,9 +12,9 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { setVmStorageRoot } from '../server/model.ts';
-import { SingleAppWindows } from '../server/single-app-windows.ts';
-import type { Machines } from '../server/machines.ts';
+import { setVmStorageRoot } from '../apps/controller/src/model.ts';
+import { SingleAppWindows } from '../apps/controller/src/single-app-windows.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

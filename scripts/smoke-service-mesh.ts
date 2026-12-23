@@ -13,9 +13,9 @@ import { dirname, join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Engine } from '../server/runtime.ts';
-import type { ProjectIdentity, ProjectIdentityRun } from '../server/project-identity.ts';
-import type { ServiceMeshOptions } from '../server/service-mesh.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import type { ProjectIdentity, ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
+import type { ServiceMeshOptions } from '../apps/controller/src/service-mesh.ts';
 
 const positional = process.argv.slice(2).filter(value => !value.startsWith('--'));
 assert.ok(positional.length <= 1, 'Provide at most one smoke distro');
@@ -468,8 +468,8 @@ function inventory(disk: string) {
  * 协作入口 / Collaborators: `Object.fromEntries`, `Promise.all`, `paths.map`.
  */
 async function sourcePins() {
-  const paths = ['scripts/smoke-service-mesh.ts', 'server/service-mesh.ts', 'server/service-mesh-identity.ts',
-    'server/project-service-scope.ts', 'server/project-run-scope.ts', 'server/project-identity.ts', 'server/project-terminals.ts',
+  const paths = ['scripts/smoke-service-mesh.ts', 'apps/controller/src/service-mesh.ts', 'apps/controller/src/service-mesh-identity.ts',
+    'apps/controller/src/project-service-scope.ts', 'apps/controller/src/project-run-scope.ts', 'apps/controller/src/project-identity.ts', 'apps/controller/src/project-terminals.ts',
     'native/project-identity/protocol.h', 'native/project-identity/launcher.c', 'native/project-identity/controller.py'];
   return Object.fromEntries(await Promise.all(paths.map(async path => [path, await pin(resolve(path))])));
 }
@@ -576,11 +576,11 @@ async function run(cachePin: Awaited<ReturnType<typeof pin>>, basePin: Awaited<R
   const [{ Machines }, { createRuntime }, { Workspaces }, { ServiceMesh, envoySidecarConfig },
     { ProjectNetworkBridges }, { Secrets }, { ProjectDirectoryMigrations }, { ProjectIdentities },
     { ProjectRunScopes, projectIdentityTask }, { ProjectMeshScope }, { ProjectTerminals }, { vmDir }] = await Promise.all([
-    import('../server/machines.ts'), import('../server/runtime.ts'), import('../server/workspaces.ts'),
-    import('../server/service-mesh.ts'), import('../server/project-network-bridges.ts'), import('../server/secrets.ts'),
-    import('../server/project-directory-migration.ts'), import('../server/project-identity.ts'),
-    import('../server/project-run-scope.ts'), import('../server/project-service-scope.ts'),
-    import('../server/project-terminals.ts'), import('../server/model.ts'),
+    import('../apps/controller/src/machines.ts'), import('../apps/controller/src/runtime.ts'), import('../apps/controller/src/workspaces.ts'),
+    import('../apps/controller/src/service-mesh.ts'), import('../apps/controller/src/project-network-bridges.ts'), import('../apps/controller/src/secrets.ts'),
+    import('../apps/controller/src/project-directory-migration.ts'), import('../apps/controller/src/project-identity.ts'),
+    import('../apps/controller/src/project-run-scope.ts'), import('../apps/controller/src/project-service-scope.ts'),
+    import('../apps/controller/src/project-terminals.ts'), import('../apps/controller/src/model.ts'),
   ]);
   let engine: Engine | undefined, machines: InstanceType<typeof Machines> | undefined;
   let workspaces: InstanceType<typeof Workspaces> | undefined, mesh: InstanceType<typeof ServiceMesh> | undefined;

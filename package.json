@@ -12,7 +12,7 @@
     "setup:compilers": "powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/setup-windows-toolchains.ps1",
     "setup:creation": "python native/seventh-creation-sandbox/prepare-runtime.py",
     "build:base": "node scripts/build.mjs --base",
-    "dev": "tsx server/index.ts --dev",
+    "dev": "tsx apps/controller/src/index.ts --dev",
     "predev": "node scripts/prepare-api-client.mjs",
     "typecheck": "node scripts/prepare-api-client.mjs && tsc --noEmit",
     "preview": "vite preview",

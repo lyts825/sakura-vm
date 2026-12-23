@@ -4,17 +4,17 @@
  * 详细范围（中文）：公开入口包括 ProjectPanel, tabs；职责覆盖项目配置、账号与运行服务的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include ProjectPanel, tabs. The scope covers UI interaction and state presentation for project configuration, identities and running services. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { embeddedPluginComponent } from '../../src/plugin-client';
+import { embeddedPluginComponent } from '../../apps/web/src/plugin-client';
 import { ExternalLink, Play, Save, Square } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import type { DirectoryMigrationView, Project, ProjectList, ProjectRuntime, ProjectView } from './view-types';
-import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../src/feature-shared';
-import '../../src/features.css';
-import { PluginGate } from '../../src/plugin-context';
-import { PluginBoundary } from '../../src/plugin-boundary';
-import { executeProjectAction, type ProjectAction } from '../../src/project-action';
-import { workspaceRequest } from '../../src/workspace-request';
-import { TerminalPanel } from '../../src/TerminalPanel';
+import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { PluginGate } from '../../apps/web/src/plugin-context';
+import { PluginBoundary } from '../../apps/web/src/plugin-boundary';
+import { executeProjectAction, type ProjectAction } from '../../apps/web/src/project-action';
+import { workspaceRequest } from '../../apps/web/src/workspace-request';
+import { TerminalPanel } from '../../apps/web/src/TerminalPanel';
 import { EnvironmentEditor, ProjectConnections, ServiceEditor } from './editors';
 /**
  * 中文：懒加载 ../service-health/client 并将指定导出适配为默认 React 组件，延后下载该功能界面所需代码

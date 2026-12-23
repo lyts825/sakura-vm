@@ -6,10 +6,10 @@
  * 重点情景 / Key scenarios: plugin activation timeout aborts registration and cleanup is bounded; declared operations validate responses before writing to the client.
  */
 import { services as sandboxesContract } from '../plugins/sandbox/services.ts';
-type GatewayFixtureHost = import('../server/features.ts').Features;
+type GatewayFixtureHost = import('../apps/controller/src/features.ts').Features;
 type GatewayFixtureBody = Parameters<GatewayFixtureHost['route']>[3];
 const admittedRouteFixtures = new WeakMap<GatewayFixtureHost, {
-  gateway: import('../server/operation-gateway.ts').OperationGateway;
+  gateway: import('../apps/controller/src/operation-gateway.ts').OperationGateway;
   bodies: WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>;
 }>();
 /** Preserve the fixture's data-directory setup before loading the real operation admission modules. */
@@ -27,7 +27,7 @@ async function routeThroughGateway(host: GatewayFixtureHost, req: import('node:h
   let fixture = admittedRouteFixtures.get(host);
   if (!fixture) {
     const [{ OperationGateway }, { operationEntries }] = await Promise.all([
-      import('../server/operation-gateway.ts'), import('../server/operation-catalog.ts'),
+      import('../apps/controller/src/operation-gateway.ts'), import('../apps/controller/src/operation-catalog.ts'),
     ]);
     const bodies = new WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>();
     const gateway = new OperationGateway({
@@ -84,21 +84,21 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { z } from 'zod';
-import { Features } from '../server/features.ts';
-import { readJsonBody } from '../server/http.ts';
-import type { Machines } from '../server/machines.ts';
-import { PluginScope, withinDeadline } from '../server/plugin-scope.ts';
-import { loaders } from '../server/plugins/registry.ts';
-import { migratePlugins } from '../shared/plugin-selection.ts';
-import { featureReadiness } from '../src/feature-readiness.ts';
-import { parseMetrics } from '../server/metrics.ts';
-import { pluginRouteResponses } from '../shared/contracts/plugin-route-responses.ts';
-import type { PluginOperation } from '../server/plugin-api.ts';
+import { Features } from '../apps/controller/src/features.ts';
+import { readJsonBody } from '../apps/controller/src/http.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { PluginScope, withinDeadline } from '../apps/controller/src/plugin-scope.ts';
+import { loaders } from '../apps/controller/src/plugins/registry.ts';
+import { migratePlugins } from '../packages/contracts/src/plugin-selection.ts';
+import { featureReadiness } from '../apps/web/src/feature-readiness.ts';
+import { parseMetrics } from '../apps/controller/src/metrics.ts';
+import { pluginRouteResponses } from '../packages/contracts/src/contracts/plugin-route-responses.ts';
+import type { PluginOperation } from '../apps/controller/src/plugin-api.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { OperationResults } from '../server/operation-results.ts';
+import { OperationResults } from '../apps/controller/src/operation-results.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

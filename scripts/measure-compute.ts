@@ -1,9 +1,9 @@
 /** 运行可重复的计算预览夹具并测量耗时，供受控计算路径的性能对比使用。
  * Measure real guest compute in an explicitly owned preview fixture and report elapsed results tied to its runtime. */
 import { gzipSync } from 'node:zlib';
-import { previewFile } from '../server/file-preview.ts';
-import { engineeringInvocation, engineeringSource } from '../server/engineering-runner.ts';
-import { previewInWorker } from '../server/file-preview-runtime.ts';
+import { previewFile } from '../apps/controller/src/file-preview.ts';
+import { engineeringInvocation, engineeringSource } from '../apps/controller/src/engineering-runner.ts';
+import { previewInWorker } from '../apps/controller/src/file-preview-runtime.ts';
 
 // Valid, bounded worst-case preview: many empty TAR entries, not a decompression bomb.
 /** 构造重复合法 tar 头的 64 MiB 内存样本并 gzip，供预览解压路径测量；校验和按 tar 规范计算，不读真实文件。

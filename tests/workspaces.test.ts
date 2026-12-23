@@ -13,14 +13,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Machines as MachinesType } from '../server/machines.ts';
-import type { Engine } from '../server/runtime.ts';
+import type { Machines as MachinesType } from '../apps/controller/src/machines.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-workspace-test-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Workspaces } = await import('../server/workspaces.ts');
-const { Machines } = await import('../server/machines.ts');
-const { vmDir } = await import('../server/model.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 const sample =

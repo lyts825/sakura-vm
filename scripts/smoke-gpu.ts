@@ -10,9 +10,9 @@ const directory = await mkdtemp(join(tmpdir(), 'sakura-gpu-vm-'));
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/alpine-3.23.qcow2');
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { checkGpuAcceleration, runGpuAcceleration } = await import('../server/gpu-acceleration.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { checkGpuAcceleration, runGpuAcceleration } = await import('../apps/controller/src/gpu-acceleration.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 try {

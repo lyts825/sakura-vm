@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import ts from 'typescript';
 import type { Client } from 'ssh2';
-import type { Engine } from '../server/runtime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 export const desktopFixtureParent = 'E:\\Sakura-verification-6fb9a7f4-3e97-42fa-a3f8-2db21f22ca9c';
 export const desktopFixtureSource = {

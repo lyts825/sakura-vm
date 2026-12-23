@@ -11,12 +11,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { Machines } from '../server/machines.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-memory-reclaim-test-'));
 process.env.SAKURA_DATA_DIR = root;
 const { MemoryReclaim, parseGuestMemory, reclaimDecision } =
-  await import('../server/memory-reclaim.ts');
+  await import('../apps/controller/src/memory-reclaim.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-memory-reclaim-test-'));

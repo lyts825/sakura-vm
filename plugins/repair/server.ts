@@ -1,15 +1,15 @@
 /** 装配修复能力并按明确输入/输出 Schema 发布路由。 Compose repair capabilities and publish schema-checked routes. */
 import { z } from 'zod';
-import { AppError } from '../../shared/errors.ts';
-import { RepairSessions } from '../../server/repair-sessions.ts';
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
+import { RepairSessions } from '../../apps/controller/src/repair-sessions.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services } from './services.ts';
 import { services as projectServices } from '../projects/services.ts';
 import { services as sandboxServices } from '../sandbox/services.ts';
 import { services as fileServices } from '../files/services.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
 export { manifest } from './manifest.ts';
 
 /** 仅连接已启用的服务，关闭时释放本插件的在途会话。 Bind enabled services and release this plugin's sessions on shutdown. */

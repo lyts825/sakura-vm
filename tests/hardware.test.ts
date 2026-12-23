@@ -12,14 +12,14 @@ import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { hardwareArguments, deviceArguments } from '../shared/hardware.ts';
+import { hardwareArguments, deviceArguments } from '../packages/contracts/src/hardware.ts';
 const root = await mkdtemp(join(tmpdir(), 'sakura-hardware-'));
 process.env.SAKURA_DATA_DIR = root;
-const { createSchema, vmDir } = await import('../server/model.ts');
-const { Machines } = await import('../server/machines.ts');
-const { CapabilityActions } = await import('../server/capability-actions.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { CapabilityActions } = await import('../apps/controller/src/capability-actions.ts');
 const { reservationSchema, validateAdmission, saveResourcePolicy } =
-  await import('../server/resource-policies.ts');
+  await import('../apps/controller/src/resource-policies.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 /**

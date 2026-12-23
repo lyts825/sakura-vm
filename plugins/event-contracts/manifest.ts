@@ -1,5 +1,5 @@
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { eventRoutes, eventHttp } from '../../shared/contracts/event-routes.generated.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { eventRoutes, eventHttp } from '../../packages/contracts/src/contracts/event-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'event-contracts',
   name: '事件模式与材料',

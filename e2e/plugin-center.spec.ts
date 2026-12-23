@@ -12,8 +12,8 @@ import {
   emptySelection,
   type PluginSelection,
   type PluginStatus,
-} from '../shared/plugins.ts';
-import { explainPlugins, resolvePlugins } from '../shared/plugin-selection.ts';
+} from '../packages/contracts/src/plugins.ts';
+import { explainPlugins, resolvePlugins } from '../packages/contracts/src/plugin-selection.ts';
 import { randomUUID } from 'node:crypto';
 
 /**

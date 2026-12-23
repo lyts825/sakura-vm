@@ -1,6 +1,6 @@
 # 插件设计契约与统管层接口
 
-文档版本：**1.3.0**。核对日期：**2026-10-23**。当前实现：应用和内置包 **2.6.0**，宿主插件 API **5**；既有公共服务契约 **V1** 保持兼容，Notebook 增加显式作用域的 **V2**。原 1.0.0 文档基线为应用 `2.2.0 / a8d3e8a`。
+文档版本：**1.3.0**。核对日期：**2026-10-23**。当前实现：应用和内置包 **2.6.0**，宿主插件 API **5**；既有公共服务契约 **V1** 保持兼容，Notebook 增加显式作用域的 **V2**。原 1.0.0 文档基线为应用 `2.2.0 / ba36f0d`。
 
 本契约将当前架构整理为插件开发、宿主扩展和评审可以共同使用的接口规范。2.3.0 增加回执容量恢复与明确的附属服务降级，收敛 HTTP 处理器和 VM 领域端口；2.3.1 修复锁定时的认证容量、中断归档重试和剪贴板故障隔离。2.3.2 复核历史 86 项请求声明，补齐上传条件正文及默认值、JSON 扩展和媒体解析的一致性，详见 [HTTP 请求契约清单](http-request-contracts.md)。既有公开接口、HTTP 路径和数据格式保持兼容，具体实现与验收见 [版本记录](../CHANGELOG.md)。文中的接口块是现有接口的摘录或明确标注的类型投影，省略导入与非相关成员；完整签名以链接的源码为准，不能把宿主内部接口当作插件 SDK。
 
@@ -12,11 +12,11 @@
 
 | 入口 | 作用及约束 |
 | --- | --- |
-| [ImageAssetsV1](../server/service-contracts/image-assets.ts) | 固定磁盘摘要、分块导入、持久引用、下载租约、准确 VM 创建与销毁回执；停用插件不等于释放仍被引用的资产 |
-| [EgressRulesV1](../server/service-contracts/egress-rules.ts) | 预览、应用、观察与撤回有截止时间的 IPv4 地址和端口规则，绑定实际服务消费者及 VM 创建、运行、boot 身份；网络保证见 [运行网络](network-runtime.md) |
-| [NotebookEnvironmentsV2](../server/service-contracts/data-notebook-sessions.ts) | 显式传入镜像实例回执、项目、会话及端口，使用准备好的隔离环境；不依赖可变的当前项目选择 |
-| [WorkspacesV1](../server/service-contracts/v1.ts) 的 `runPrepared` | 运行已经具备工具的项目；拒绝仓库、安装模板、setup 和运行时准备要求，缺少工具明确失败 |
-| [工坊服务](../server/service-contracts/foundry.ts)、[应用服务](../server/service-contracts/app-runtime.ts)、[数据服务](../server/service-contracts/data-lab.ts) | 各插件通过声明的直接依赖取得公共句柄；工作台组合这些服务，不绕过所属服务的计划、身份和生命周期检查 |
+| [ImageAssetsV1](../apps/controller/src/service-contracts/image-assets.ts) | 固定磁盘摘要、分块导入、持久引用、下载租约、准确 VM 创建与销毁回执；停用插件不等于释放仍被引用的资产 |
+| [EgressRulesV1](../apps/controller/src/service-contracts/egress-rules.ts) | 预览、应用、观察与撤回有截止时间的 IPv4 地址和端口规则，绑定实际服务消费者及 VM 创建、运行、boot 身份；网络保证见 [运行网络](network-runtime.md) |
+| [NotebookEnvironmentsV2](../apps/controller/src/service-contracts/data-notebook-sessions.ts) | 显式传入镜像实例回执、项目、会话及端口，使用准备好的隔离环境；不依赖可变的当前项目选择 |
+| [WorkspacesV1](../apps/controller/src/service-contracts/v1.ts) 的 `runPrepared` | 运行已经具备工具的项目；拒绝仓库、安装模板、setup 和运行时准备要求，缺少工具明确失败 |
+| [工坊服务](../apps/controller/src/service-contracts/foundry.ts)、[应用服务](../apps/controller/src/service-contracts/app-runtime.ts)、[数据服务](../apps/controller/src/service-contracts/data-lab.ts) | 各插件通过声明的直接依赖取得公共句柄；工作台组合这些服务，不绕过所属服务的计划、身份和生命周期检查 |
 
 跨系统适配器调用会保留最近的真实插件消费者身份。共享资源校验消费者和原回执，不将中间系统服务误认作资源所有者。新 HTTP 动作使用严格请求契约，并与公开读取分开授权；内部占租约和身份交接动作不开放为 HTTP 操作。
 
@@ -41,7 +41,7 @@
 | 用户选择 | `plugins.json` / `PluginManager` | 推导下一次启动计划，不伪造正在运行的实例 |
 | 实际插件状态 | `PluginDirectory` 中的原 `PluginInstance` | 消费目录版本和只读视图，不以 UI 可见性判断权限 |
 | 操作准入 | 显式 `OperationPolicy` + 当前身份绑定 | 根据声明匹配，禁止从 URL、HTTP 方法推断授权 |
-| 服务公共成员 | `server/service-contracts/v1.ts` 及其生成描述符 | 实现类可以增加私有方法，消费者接口不随之扩大 |
+| 服务公共成员 | `apps/controller/src/service-contracts/v1.ts` 及其生成描述符 | 实现类可以增加私有方法，消费者接口不随之扩大 |
 | 资源额度 | `HostRuntime` 的原租约 | 提交清理结果，不凭任务状态或资源 ID 强制释放 |
 | VM / 项目运行身份 | 原 VM lifetime、配置捕获和领域票据 | 精确复核原代，不以相同 `vmId` 代表相同运行 |
 | 领域恢复是否完成 | 原领域的完成证明 | RecoveryCatalog 关联与展示，不能代替原领域确认 |
@@ -91,7 +91,7 @@ flowchart TD
 | 21 | 前端与诊断 | `ClientModule`、`PluginGeneration`、`OperationResult` | 懒加载 UI、类型客户端、管理 API |
 | 22 | 社区计算插件 | 签名目录、WASM `alloc/run` | 独立适配协议 |
 
-共同关联字段来自 [ResourceIdentity](../shared/contracts/host-runtime.ts)：
+共同关联字段来自 [ResourceIdentity](../packages/contracts/src/contracts/host-runtime.ts)：
 
 ```ts
 type ResourceIdentity = {
@@ -110,7 +110,7 @@ type ResourceIdentity = {
 
 ## 3. 包声明与版本契约
 
-来源：[plugin-protocol.ts](../shared/plugin-protocol.ts)、[plugin-schema.ts](../shared/plugin-schema.ts)、[plugin-resolver.ts](../shared/plugin-resolver.ts)。
+来源：[plugin-protocol.ts](../packages/contracts/src/plugin-protocol.ts)、[plugin-schema.ts](../packages/contracts/src/plugin-schema.ts)、[plugin-resolver.ts](../packages/contracts/src/plugin-resolver.ts)。
 
 | 版本对象 | 当前值 | 修改规则 |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ type ResourceIdentity = {
 
 ## 4. 插件管理、目录与生命周期统管
 
-来源：[PluginManager](../server/plugin-manager.ts)、[PluginDirectory](../server/plugin-directory.ts)、[PluginRuntime](../server/plugin-runtime.ts)、[PluginInstance](../server/plugin-instance.ts)。以下 `Port` 名称仅是文档投影。
+来源：[PluginManager](../apps/controller/src/plugin-manager.ts)、[PluginDirectory](../apps/controller/src/plugin-directory.ts)、[PluginRuntime](../apps/controller/src/plugin-runtime.ts)、[PluginInstance](../apps/controller/src/plugin-instance.ts)。以下 `Port` 名称仅是文档投影。
 
 ```ts
 interface PluginManagerPort {
@@ -181,7 +181,7 @@ interface PluginDirectoryPort {
 | `publish()` | 激活、承诺服务及贡献登记完成后转 running | 插件不可直接调用它提前宣告成功 |
 | `retryCleanup()` | 精确原 identity + generation；走对应官方/系统/社区恢复 | 原代变化为 `RECOVERY_STALE`；领域未确认保持 pending |
 
-实际状态取 [PluginPhase](../shared/contracts/plugin-runtime.ts)：
+实际状态取 [PluginPhase](../packages/contracts/src/contracts/plugin-runtime.ts)：
 
 | phase | 含义 | 是否可接收新业务 |
 | --- | --- | --- |
@@ -199,7 +199,7 @@ interface PluginDirectoryPort {
 
 ## 5. 系统服务装配与就绪统管
 
-来源：[service-lifecycle.ts](../server/service-lifecycle.ts)、[system-services.ts](../server/system-services.ts)、[application-services.ts](../server/application-services.ts)。这些接口由宿主装配使用。
+来源：[service-lifecycle.ts](../apps/controller/src/service-lifecycle.ts)、[system-services.ts](../apps/controller/src/system-services.ts)、[application-services.ts](../apps/controller/src/application-services.ts)。这些接口由宿主装配使用。
 
 ```ts
 type ServiceDefinition<T> = {
@@ -245,7 +245,7 @@ type HostServiceResolver = {
 };
 ```
 
-必须在 manifest `systemDependencies` 声明键；`optional` 表示查询结果可能未就绪，不豁免依赖声明或整体启动核验。当前 [HostServiceContracts](../server/host-service-contracts.ts) 完整映射如下，各 V1 的逐方法参数和返回值见 [v1.ts](../server/service-contracts/v1.ts)：
+必须在 manifest `systemDependencies` 声明键；`optional` 表示查询结果可能未就绪，不豁免依赖声明或整体启动核验。当前 [HostServiceContracts](../apps/controller/src/host-service-contracts.ts) 完整映射如下，各 V1 的逐方法参数和返回值见 [v1.ts](../apps/controller/src/service-contracts/v1.ts)：
 
 | 服务键 | 契约 | 职责 |
 | --- | --- | --- |
@@ -266,11 +266,11 @@ type HostServiceResolver = {
 | `projectTerminals` | `ProjectTerminalsV1` | 项目终端公共服务 |
 | `capabilityChecks` | `CapabilityChecksV1` | 功能适配器的实际就绪检查 |
 
-宿主内部 `SystemServiceContracts` 范围更大，包含账户、会话、SSO、审批、原生集成等服务；完整键表在 [service-contracts.ts](../server/service-contracts.ts)。不能把内部注册键自动加入插件可访问范围。
+宿主内部 `SystemServiceContracts` 范围更大，包含账户、会话、SSO、审批、原生集成等服务；完整键表在 [service-contracts.ts](../apps/controller/src/service-contracts.ts)。不能把内部注册键自动加入插件可访问范围。
 
 ## 6. 服务代理与版本化接口统管
 
-来源：[service-ref.ts](../server/service-ref.ts)、[service-broker.ts](../server/service-broker.ts)、[独立 V1 接口](../server/service-contracts/v1.ts)、[生成的成员描述符](../server/public-service-members.ts)。
+来源：[service-ref.ts](../apps/controller/src/service-ref.ts)、[service-broker.ts](../apps/controller/src/service-broker.ts)、[独立 V1 接口](../apps/controller/src/service-contracts/v1.ts)、[生成的成员描述符](../apps/controller/src/public-service-members.ts)。
 
 ```ts
 // 省略仅用于 TypeScript 类型约束的 unique-symbol 字段。
@@ -309,7 +309,7 @@ descriptor 字段为 `id/version/members/optional/methods/properties/returns`；
 
 ## 7. 操作准入统管
 
-来源：[operations.ts](../shared/contracts/operations.ts)、[operation-catalog.ts](../server/operation-catalog.ts)、[operation-gateway.ts](../server/operation-gateway.ts)、[operation-authority.ts](../server/operation-authority.ts)。
+来源：[operations.ts](../packages/contracts/src/contracts/operations.ts)、[operation-catalog.ts](../apps/controller/src/operation-catalog.ts)、[operation-gateway.ts](../apps/controller/src/operation-gateway.ts)、[operation-authority.ts](../apps/controller/src/operation-authority.ts)。
 
 ```ts
 type OperationBinding = {
@@ -364,7 +364,7 @@ interface OperationGatewayPort {
 
 ## 8. 请求、响应、WebSocket 与错误契约
 
-来源：[HttpRequestContract](../server/http-request-contracts.ts)、[HttpResponseContract](../shared/contracts/http-response.ts)、[WebSocket](../shared/contracts/websocket.ts)、[api-errors.ts](../server/api-errors.ts)。
+来源：[HttpRequestContract](../apps/controller/src/http-request-contracts.ts)、[HttpResponseContract](../packages/contracts/src/contracts/http-response.ts)、[WebSocket](../packages/contracts/src/contracts/websocket.ts)、[api-errors.ts](../apps/controller/src/api-errors.ts)。
 
 ```ts
 type HttpRequestContract = {
@@ -384,7 +384,7 @@ type PluginOperation = {
 };
 ```
 
-`OperationEntry` 组合 declaration、handler 种类、上述请求/响应合同及成功状态。manifest 是路由/策略来源；`server.ts` 的 `operations` 是实现；legacy route 还必须有逐 ID 的 `httpHandlers` 绑定。请求表与公开响应表见 [http-route-requests.ts](../server/http-route-requests.ts)、[plugin-route-responses.ts](../shared/contracts/plugin-route-responses.ts)，不能只在处理器内部增加私有 validator。
+`OperationEntry` 组合 declaration、handler 种类、上述请求/响应合同及成功状态。manifest 是路由/策略来源；`server.ts` 的 `operations` 是实现；legacy route 还必须有逐 ID 的 `httpHandlers` 绑定。请求表与公开响应表见 [http-route-requests.ts](../apps/controller/src/http-route-requests.ts)、[plugin-route-responses.ts](../packages/contracts/src/contracts/plugin-route-responses.ts)，不能只在处理器内部增加私有 validator。
 
 当前基线有 **302 个 HTTP 操作和 6 个 WebSocket 操作**。HTTP 均有请求传输及响应契约；这里的完整指目录声明与对应运行边界，不表示动态业务 JSON 已经全部拥有固定领域字段。`PluginOperation.execute` 内部仍接受 unknown；扩展 JSON 仍使用明确的 JSON 值类型。
 
@@ -405,7 +405,7 @@ HTTP 错误使用 `ApiErrorDto` 的 `error/code/correlationId`，审计副诊断
 
 ## 9. 插件上下文与 VM 能力统管
 
-来源：[plugin-api.ts](../server/plugin-api.ts)、[plugin-capabilities.ts](../server/plugin-capabilities.ts)、[vm-access.ts](../server/vm-access.ts)。
+来源：[plugin-api.ts](../apps/controller/src/plugin-api.ts)、[plugin-capabilities.ts](../apps/controller/src/plugin-capabilities.ts)、[vm-access.ts](../apps/controller/src/vm-access.ts)。
 
 ```ts
 // PluginContext 的能力部分；还有只读 PluginServices 兼容 getter。
@@ -437,7 +437,7 @@ interface PluginContextPort extends PluginServicePort {
 
 `activity.exclusive(name, work)` 用于既有宿主互斥流程；它不能替代操作授权、VM 锁、执行作用域或 I/O 预算。`onDispose` 必须在资源存在后及时登记；清理要返回真实完成的 Promise。`capabilities.diagnostics()` 返回本插件作用域的诊断，而非其它插件的私有对象。
 
-`VmAccess` 由 [vm-ports.ts](../server/vm-ports.ts) 的独立内部领域端口组合，运行白名单与受控视图见 [vm-access.ts](../server/vm-access.ts)。签名不再从 `Machines` 推导；它仍是宿主内部能力边界，**不是单独版本化的 V1 VM SDK**：
+`VmAccess` 由 [vm-ports.ts](../apps/controller/src/vm-ports.ts) 的独立内部领域端口组合，运行白名单与受控视图见 [vm-access.ts](../apps/controller/src/vm-access.ts)。签名不再从 `Machines` 推导；它仍是宿主内部能力边界，**不是单独版本化的 V1 VM SDK**：
 
 | 分组 | 主要接口 | 调用责任 |
 | --- | --- | --- |
@@ -454,7 +454,7 @@ interface PluginContextPort extends PluginServicePort {
 
 ## 10. 项目准备与短任务执行统管
 
-来源：[ProjectPreparation](../server/project-preparation.ts)、[ExecutionScope](../server/execution-scope.ts)、[VmLifetime](../server/vm-lifetime.ts)。插件使用以下已存在的 capability，不自行提供 governor、owner 或 Machines：
+来源：[ProjectPreparation](../apps/controller/src/project-preparation.ts)、[ExecutionScope](../apps/controller/src/execution-scope.ts)、[VmLifetime](../apps/controller/src/vm-lifetime.ts)。插件使用以下已存在的 capability，不自行提供 governor、owner 或 Machines：
 
 ```ts
 type PluginExecution = {
@@ -509,7 +509,7 @@ interface ProjectPreparationPort {
 
 ## 11. 常驻会话与终端统管
 
-来源：[ProjectSessionLifetime](../server/project-session-lifetime.ts)、[TerminalBackend](../server/terminal-backend.ts)、[ProjectTerminalsV1](../server/service-contracts/v1.ts)。
+来源：[ProjectSessionLifetime](../apps/controller/src/project-session-lifetime.ts)、[TerminalBackend](../apps/controller/src/terminal-backend.ts)、[ProjectTerminalsV1](../apps/controller/src/service-contracts/v1.ts)。
 
 ```ts
 type SessionReceipt = {
@@ -557,7 +557,7 @@ interface TerminalPort {
 
 ## 12. 任务统管
 
-来源：[Jobs](../server/jobs.ts)、[JobView/JobMeta](../shared/contracts/jobs.ts)、[JobsV1](../server/service-contracts/v1.ts)。
+来源：[Jobs](../apps/controller/src/jobs.ts)、[JobView/JobMeta](../packages/contracts/src/contracts/jobs.ts)、[JobsV1](../apps/controller/src/service-contracts/v1.ts)。
 
 ```ts
 // 通过 host.capabilities.jobs 创建，归属和退出自动绑定原插件。
@@ -601,7 +601,7 @@ interface JobsPort {
 
 ## 13. 调度、事件与拦截器统管
 
-来源：[scheduler.ts](../server/scheduler.ts)、[managed-hooks.ts](../server/managed-hooks.ts)、[plugin-authority.ts](../server/plugin-authority.ts)。
+来源：[scheduler.ts](../apps/controller/src/scheduler.ts)、[managed-hooks.ts](../apps/controller/src/managed-hooks.ts)、[plugin-authority.ts](../apps/controller/src/plugin-authority.ts)。
 
 ```ts
 type ScheduleDefinition = {
@@ -640,7 +640,7 @@ Scheduler 是现有领域受管入口，`PluginContext` 没有 `scheduler` 字�
 
 ## 14. 网络统管
 
-来源：[NetworkScope](../server/network/index.ts)、[NetworkRuntime](../server/network/core.ts)、[网络运行时说明](network-runtime.md)。
+来源：[NetworkScope](../apps/controller/src/network/index.ts)、[NetworkRuntime](../apps/controller/src/network/core.ts)、[网络运行时说明](network-runtime.md)。
 
 ```ts
 type NetworkIdentity = Readonly<{
@@ -690,7 +690,7 @@ interface NetworkPort {
 
 ## 15. 进程统管
 
-来源：[process-supervisor.ts](../server/process-supervisor.ts)、[runtime.ts](../server/runtime.ts)。宿主固定适配器使用：
+来源：[process-supervisor.ts](../apps/controller/src/process-supervisor.ts)、[runtime.ts](../apps/controller/src/runtime.ts)。宿主固定适配器使用：
 
 ```ts
 type ProcessAdmission = {
@@ -717,7 +717,7 @@ interface ProcessSupervisorPort {
 
 ## 16. 存储统管
 
-来源：[storage-runtime.ts](../server/storage-runtime.ts)、[StorageRuntimeV1](../server/service-contracts/v1.ts)、[存储运行时说明](storage-runtime.md)。
+来源：[storage-runtime.ts](../apps/controller/src/storage-runtime.ts)、[StorageRuntimeV1](../apps/controller/src/service-contracts/v1.ts)、[存储运行时说明](storage-runtime.md)。
 
 ```ts
 type StorageRequest = {
@@ -763,7 +763,7 @@ interface StorageLeasePort {
 
 ## 17. 计算统管
 
-来源：[ComputeRuntime](../server/compute-runtime.ts)、[file-preview-runtime.ts](../server/file-preview-runtime.ts)、[计算运行时说明](compute-runtime.md)。
+来源：[ComputeRuntime](../apps/controller/src/compute-runtime.ts)、[file-preview-runtime.ts](../apps/controller/src/file-preview-runtime.ts)、[计算运行时说明](compute-runtime.md)。
 
 ```ts
 type ComputeWork = { source: string | URL; options?: WorkerOptions };
@@ -787,7 +787,7 @@ worker 返回结果后仍要确认退出才释放。`terminate()` 失败进入 `
 
 ## 18. 元数据、迁移与数据目录统管
 
-来源：[plugin-metadata.ts](../server/plugin-metadata.ts)、[metadata-store.ts](../server/metadata-store.ts)、[plugin-data.ts](../server/plugin-data.ts)、[data-directory-owner.ts](../server/data-directory-owner.ts)。
+来源：[plugin-metadata.ts](../apps/controller/src/plugin-metadata.ts)、[metadata-store.ts](../apps/controller/src/metadata-store.ts)、[plugin-data.ts](../apps/controller/src/plugin-data.ts)、[data-directory-owner.ts](../apps/controller/src/data-directory-owner.ts)。
 
 ```ts
 type MetadataRevision = string;
@@ -830,7 +830,7 @@ interface MetadataStorePort<T> {
 
 ## 19. 宿主资源准入与清理统管
 
-来源：[HostRuntime](../server/host-runtime/governor.ts)、[ResourceScope](../server/resource-scope.ts)、[PluginScope](../server/plugin-scope.ts)、[资源诊断 DTO](../shared/contracts/host-runtime.ts)。
+来源：[HostRuntime](../apps/controller/src/host-runtime/governor.ts)、[ResourceScope](../apps/controller/src/resource-scope.ts)、[PluginScope](../apps/controller/src/plugin-scope.ts)、[资源诊断 DTO](../packages/contracts/src/contracts/host-runtime.ts)。
 
 ```ts
 type ResourceRequest = {
@@ -934,7 +934,7 @@ interface PluginScopePort {
 
 ## 20. 恢复协调统管
 
-来源：[RecoveryCatalog](../server/recovery-catalog.ts)、[恢复 DTO](../shared/contracts/recovery.ts)、[领域发现](../server/domain-recovery-sources.ts)、[迁移/HA 栅栏发现](../server/fence-recovery-sources.ts)。
+来源：[RecoveryCatalog](../apps/controller/src/recovery-catalog.ts)、[恢复 DTO](../packages/contracts/src/contracts/recovery.ts)、[领域发现](../apps/controller/src/domain-recovery-sources.ts)、[迁移/HA 栅栏发现](../apps/controller/src/fence-recovery-sources.ts)。
 
 ```ts
 type RecoveryCandidate = {
@@ -991,7 +991,7 @@ interface RecoveryCatalogPort {
 
 ### 21.1 浏览器入口
 
-来源：[plugin-client.tsx](../src/plugin-client.tsx)、[plugin-boundary.tsx](../src/plugin-boundary.tsx)、[plugin-generation.ts](../src/plugin-generation.ts)、[resource-cache.ts](../src/resource-cache.ts)。
+来源：[plugin-client.tsx](../apps/web/src/plugin-client.tsx)、[plugin-boundary.tsx](../apps/web/src/plugin-boundary.tsx)、[plugin-generation.ts](../apps/web/src/plugin-generation.ts)、[resource-cache.ts](../apps/web/src/resource-cache.ts)。
 
 ```ts
 // 当前 client.tsx 模块形状；ClientModule 是宿主内部类型。
@@ -1020,7 +1020,7 @@ interface PluginGenerationPort {
 }
 ```
 
-`FeatureProps` 包含 `vm/request/token/refresh/projectId?/onProjectChange?`。request 的现有签名是 `<T = unknown>(path, method?, body?, signal?) => Promise<T>`；泛型是调用方类型声明，不能代替运行时响应验证。需要操作级推导时使用 [shared/api-client.ts](../shared/api-client.ts) 和 `npm run plugins:schema` 生成的静态类型，保留已有鉴权与取消流程。
+`FeatureProps` 包含 `vm/request/token/refresh/projectId?/onProjectChange?`。request 的现有签名是 `<T = unknown>(path, method?, body?, signal?) => Promise<T>`；泛型是调用方类型声明，不能代替运行时响应验证。需要操作级推导时使用 [shared/api-client.ts](../packages/contracts/src/api-client.ts) 和 `npm run plugins:schema` 生成的静态类型，保留已有鉴权与取消流程。
 
 | 前端责任 | 行为 |
 | --- | --- |
@@ -1039,7 +1039,7 @@ interface PluginGenerationPort {
 
 ### 21.2 操作结果、审计与资源诊断
 
-来源：[OperationResult](../shared/contracts/operation-results.ts)、[OperationResults](../server/operation-results.ts)、[RuntimeTimings](../server/runtime-timings.ts)、[RuntimeDiagnostics](../server/runtime-diagnostics.ts)。
+来源：[OperationResult](../packages/contracts/src/contracts/operation-results.ts)、[OperationResults](../apps/controller/src/operation-results.ts)、[RuntimeTimings](../apps/controller/src/runtime-timings.ts)、[RuntimeDiagnostics](../apps/controller/src/runtime-diagnostics.ts)。
 
 ```ts
 type OperationResult = {
@@ -1165,8 +1165,8 @@ export async function activate(host: PluginContext) {
 | 顺序 | 文件/接口 | 验收条件 |
 | --- | --- | --- |
 | 1 | `plugins/<id>/manifest.ts` | 只含声明；直接依赖、宿主依赖、受管种类、逐操作 policy 完整 |
-| 2 | `server/service-contracts/v1.ts` 与公共 DTO | 公共方法独立于实现；请求、返回、可空性、错误和取消语义明确 |
-| 3 | `server/service-contracts.ts`、同包 `services.ts` | 自有槽位与 V1 映射、契约 ID/版本、嵌套公共句柄一致 |
+| 2 | `apps/controller/src/service-contracts/v1.ts` 与公共 DTO | 公共方法独立于实现；请求、返回、可空性、错误和取消语义明确 |
+| 3 | `apps/controller/src/service-contracts.ts`、同包 `services.ts` | 自有槽位与 V1 映射、契约 ID/版本、嵌套公共句柄一致 |
 | 4 | `server.ts` 与领域实现 | activate/provide 完整；每个 operation 或 legacy handler 逐项绑定；资源先登记后 init |
 | 5 | 请求表、公开响应合同 | 同一目录用于运行门禁、OpenAPI、SDK 和类型客户端，包含 query/header/media/status |
 | 6 | `client.tsx`（有界面时） | 导出键对应声明；通过宿主 request，界面故障、代次与缓存隔离 |
@@ -1211,7 +1211,7 @@ npm run plugins:check
 
 输入扩展必须继续接受旧合法输入，输出必须满足旧调用方的契约；现有方法和 DTO 字段，包括可选字段，不能删除。新增兼容方法和可选字段可以保留 V1；改参数含义、必填要求、返回结构或取消/归属语义时应审查是否需要新服务版本和宿主 API 版本。
 
-`server/service-contracts/releases/2.1.0.json` 与 `2.2.0.json` 是不可覆盖的冻结基线。运行 `plugins:contracts` 不得更新它们。只有**新的应用版本完成实现提交和验收后**才执行：
+`apps/controller/src/service-contracts/releases/2.1.0.json` 与 `2.2.0.json` 是不可覆盖的冻结基线。运行 `plugins:contracts` 不得更新它们。只有**新的应用版本完成实现提交和验收后**才执行：
 
 ```powershell
 npm run plugins:contracts:freeze -- --release <应用版本> --commit <已验收实现提交>

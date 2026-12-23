@@ -8,11 +8,11 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
-import { PluginDirectory } from '../server/plugin-directory.ts';
-import { pluginAuthority, pluginCleanup, withPluginCleanup } from '../server/plugin-authority.ts';
-import { captureOperationCheck } from '../server/operation-context.ts';
-import { resourceContext, withResourceContext } from '../server/host-runtime/context.ts';
-import { vmAccess } from '../server/vm-access.ts';
+import { PluginDirectory } from '../apps/controller/src/plugin-directory.ts';
+import { pluginAuthority, pluginCleanup, withPluginCleanup } from '../apps/controller/src/plugin-authority.ts';
+import { captureOperationCheck } from '../apps/controller/src/operation-context.ts';
+import { resourceContext, withResourceContext } from '../apps/controller/src/host-runtime/context.ts';
+import { vmAccess } from '../apps/controller/src/vm-access.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

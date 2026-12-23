@@ -1,8 +1,8 @@
 /** 装配独立领域；跨插件只调用声明服务。 Assemble one domain using declared services. */
-import type { PluginContext } from '../../server/plugin-api.ts';
-import { IntegrationAssertions } from '../../server/integration-assertions.ts';
-import { integrationRoute } from '../../server/integration-http.ts';
-import { integrationResponseSchemas } from '../../shared/contracts/integration-http.ts';
+import type { PluginContext } from '../../apps/controller/src/plugin-api.ts';
+import { IntegrationAssertions } from '../../apps/controller/src/integration-assertions.ts';
+import { integrationRoute } from '../../apps/controller/src/integration-http.ts';
+import { integrationResponseSchemas } from '../../packages/contracts/src/contracts/integration-http.ts';
 import { services } from './services.ts';
 import { services as specsServices } from '../integration-specs/services.ts';
 import { services as scenariosServices } from '../integration-scenarios/services.ts';

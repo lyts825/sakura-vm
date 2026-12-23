@@ -3,8 +3,8 @@
 import { readFile } from 'node:fs/promises';
 import { writeGeneratedContract } from './write-generated-contract.ts';
 import { z } from 'zod';
-import { operationEntries } from '../server/operation-catalog.ts';
-import { suiteRouteRegistry } from '../shared/contracts/suite-routes.registry.generated.ts';
+import { operationEntries } from '../apps/controller/src/operation-catalog.ts';
+import { suiteRouteRegistry } from '../packages/contracts/src/contracts/suite-routes.registry.generated.ts';
 import { requireWireShape as requireShape, schemaTypeRegistry } from './json-schema-types.ts';
 
 const checking = process.argv.includes('--check');
@@ -226,7 +226,7 @@ const content =
   '/** 客户端构造 URL/方法/传输和状态检查的只读元数据；访问与 session 字段描述准入要求，不能代替服务端授权。\n * Read-only metadata for client URL/method/transport/status checks; access/session describe admission requirements and never replace server authorization. */\n' +
   routeIndexType +
   compactSource;
-const file = new URL('../shared/contracts/api-client.generated.ts', import.meta.url);
+const file = new URL('../packages/contracts/src/contracts/api-client.generated.ts', import.meta.url);
 if (checking) {
   if ((await readFile(file, 'utf8')).replaceAll('\r\n', '\n') !== content)
     throw new Error('HTTP client contracts are stale; run tsx scripts/api-contracts.ts');

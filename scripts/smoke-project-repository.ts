@@ -9,8 +9,8 @@ import { basename, dirname, join, relative } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Engine } from '../server/runtime.ts';
-import { diskOptions } from '../shared/hardware.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { diskOptions } from '../packages/contracts/src/hardware.ts';
 
 if (process.argv.length === 2 || process.argv[2] === '--describe') {
   console.log('Fresh disposable Alpine Git checkout check: --run-new alpine. Copies the cached standalone image, creates new SSH keys and a new VM, then tests the actual workspace setup/start routes, reviewed UID migration, authenticated object download, private checkout, existing/nonempty/empty repositories, reflected errors, redirect refusal and cancellation. Preserves all prior fixtures and shuts down only this new VM.');
@@ -36,10 +36,10 @@ async function run() {
   /** 保存阶段名与时间并输出进度，为中断或失败报告定位最后执行边界。
    * Retain phase name/time and print progress to locate the last execution boundary after interruption/failure. */
   const phase = (name: string) => { proof.phases.push({ name, at: new Date().toISOString() }); console.log('PHASE ' + name); };
-  const files = ['server/project-repository.ts', 'server/project-repository-broker.py', 'server/repository-url.ts',
-    'server/workspaces.ts', 'server/project-run-scope.ts', 'server/project-identity.ts', 'server/project-directory-migration.ts',
-    'server/guest-task.ts', 'server/machines.ts', 'server/project-main.ts', 'server/project-service-scope.ts', 'server/project-services.ts',
-    'server/project-network-isolation.ts', 'server/project-dependency-cache.ts', 'server/dependency-downloads.ts', 'server/network-profiles.ts',
+  const files = ['apps/controller/src/project-repository.ts', 'apps/controller/src/project-repository-broker.py', 'apps/controller/src/repository-url.ts',
+    'apps/controller/src/workspaces.ts', 'apps/controller/src/project-run-scope.ts', 'apps/controller/src/project-identity.ts', 'apps/controller/src/project-directory-migration.ts',
+    'apps/controller/src/guest-task.ts', 'apps/controller/src/machines.ts', 'apps/controller/src/project-main.ts', 'apps/controller/src/project-service-scope.ts', 'apps/controller/src/project-services.ts',
+    'apps/controller/src/project-network-isolation.ts', 'apps/controller/src/project-dependency-cache.ts', 'apps/controller/src/dependency-downloads.ts', 'apps/controller/src/network-profiles.ts',
     'native/project-identity/protocol.h', 'native/project-identity/launcher.c', 'native/project-identity/controller.py',
     'scripts/smoke-project-repository.ts', 'scripts/project-repository-fixture.py', 'package.json', 'package-lock.json'];
   /** 递归收集工作区源码相对路径并拒绝符号链接，供冻结摘要验证入口及依赖未被替换。
@@ -52,7 +52,7 @@ async function run() {
       else if (entry.isFile()) files.push(relative(workspace, path).replaceAll('\\', '/'));
     }
   };
-  await capture(join(workspace, 'server')); await capture(join(workspace, 'shared'));
+  await capture(join(workspace, 'apps/controller/src')); await capture(join(workspace, 'packages/contracts/src'));
   for (const file of new Set(files)) proof.sourceSha256[file] = hash(await readFile(join(workspace, file)));
   proof.sourceContract = 'All local server/shared sources, package manifests, selected native identity sources and this harness; external dependency binaries are outside this source snapshot.';
   await writeFile(join(root, 'intent-' + invocation + '.json'), JSON.stringify(proof, null, 2), { flag: 'wx' });
@@ -66,18 +66,18 @@ async function run() {
   proof.base = { original: image, originalSha256: imageSha256, privateCopy: base, copiedSha256: imageSha256 };
   process.env.SAKURA_DATA_DIR = root; process.env.SAKURA_IMAGE_DIR = ownImages; process.env.SAKURA_IMAGE_PATH = base;
   process.env.TEMP = process.env.TMP = root;
-  const { projectMetadataFile } = await import('../server/project-catalog.ts');
-  const { Machines } = await import('../server/machines.ts');
-  const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-  const { Secrets } = await import('../server/secrets.ts');
-  const { NetworkProfiles } = await import('../server/network-profiles.ts');
-  const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-  const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-  const { projectIdentityTask } = await import('../server/project-run-scope.ts');
-  const { guestTask } = await import('../server/guest-task.ts');
-  const { quote } = await import('../server/files.ts');
-  const { writeStore } = await import('../server/local-store.ts');
-  const { vmDir } = await import('../server/model.ts');
+  const { projectMetadataFile } = await import('../apps/controller/src/project-catalog.ts');
+  const { Machines } = await import('../apps/controller/src/machines.ts');
+  const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+  const { Secrets } = await import('../apps/controller/src/secrets.ts');
+  const { NetworkProfiles } = await import('../apps/controller/src/network-profiles.ts');
+  const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+  const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+  const { projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
+  const { guestTask } = await import('../apps/controller/src/guest-task.ts');
+  const { quote } = await import('../apps/controller/src/files.ts');
+  const { writeStore } = await import('../apps/controller/src/local-store.ts');
+  const { vmDir } = await import('../apps/controller/src/model.ts');
   const sources = await projectIdentitySources(); proof.identityBuild = sources.manifest;
   for (const entry of sources.manifest.files) assert.equal(entry.sha256, proof.sourceSha256['native/project-identity/' + entry.name]);
   const qemu = join(workspace, '.tools/qemu/qemu-system-x86_64.exe'), img = join(workspace, '.tools/qemu/qemu-img.exe');

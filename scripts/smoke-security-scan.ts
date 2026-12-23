@@ -12,12 +12,12 @@ assert.ok(basename(directory).startsWith('sakura-security-scan-'));
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/alpine-3.23.qcow2');
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { FeatureSuite } = await import('../server/feature-suite.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { FeatureSuite } = await import('../apps/controller/src/feature-suite.ts');
 const { guestPackageInventory, scanGuestVulnerabilities } =
-  await import('../server/security-vulnerabilities.ts');
+  await import('../apps/controller/src/security-vulnerabilities.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 const suite = new FeatureSuite(machines, new Workspaces(machines));

@@ -5,11 +5,11 @@
  * Detailed scope (English): Public entry points include MigrationPanel. The scope covers UI interaction and state presentation for host data-directory migration. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { useState } from 'react';
-import type { JobView } from '../../shared/contracts/jobs.ts';
-import '../../src/development.css';
-import type { Request } from '../../src/feature-shared';
-import { Feedback, formatBytes, JobLog, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
+import type { JobView } from '../../packages/contracts/src/contracts/jobs.ts';
+import '../../apps/web/src/development.css';
+import type { Request } from '../../apps/web/src/feature-shared';
+import { Feedback, formatBytes, JobLog, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
 
 /**
  * 中文：呈现主机数据目录迁移的界面交互与状态呈现中的 MigrationPanel 界面，订阅 /migration，将表单输入和用户动作绑定到当前传入上下文；错误与在途状态由本组件调用的反馈入口显示

@@ -9,12 +9,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 const directory = await mkdtemp(join(tmpdir(), 'sakura-monitor-probe-'));
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/alpine-3.23.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
 const { desktopFramebufferSetup, desktopMonitorSetup } =
-  await import('../server/desktop-guest.ts');
-const { desktopCommands } = await import('../server/desktop-guest.ts');
-const { defaultDesktopPreferences } = await import('../server/desktop-preferences.ts');
+  await import('../apps/controller/src/desktop-guest.ts');
+const { desktopCommands } = await import('../apps/controller/src/desktop-guest.ts');
+const { defaultDesktopPreferences } = await import('../apps/controller/src/desktop-preferences.ts');
 const fullDesktop = process.env.SAKURA_MONITOR_FULL_DESKTOP === '1';
 const machines = new Machines(await createRuntime());
 await machines.init();

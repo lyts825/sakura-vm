@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { runtimeInstallCommand, runtimeInstallSetup, parseRuntimeInstall, parseRuntimeInstallRecovery } from '../server/runtime-install.ts';
+import { runtimeInstallCommand, runtimeInstallSetup, parseRuntimeInstall, parseRuntimeInstallRecovery } from '../apps/controller/src/runtime-install.ts';
 
 const installId = randomUUID(), bootId = randomUUID(), runId = randomUUID();
 const request = { operation: 'verify' as const, tool: 'node' as const, version: '22.12.0', architecture: 'x86_64' as const };

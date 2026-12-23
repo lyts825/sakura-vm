@@ -12,11 +12,11 @@ process.env.SAKURA_DATA_DIR = directory;
 await mkdir(join(directory, 'images'));
 await copyFile(resolve('.data/images/alpine-3.23.qcow2'), join(directory, 'images/alpine-3.23.qcow2'));
 process.env.SAKURA_IMAGE_PATH = join(directory, 'images/alpine-3.23.qcow2');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { Features } = await import('../server/features.ts');
-const { GoldenImages } = await import('../server/golden-images.ts');
-const { vmDir } = await import('../server/model.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
+const { GoldenImages } = await import('../apps/controller/src/golden-images.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 const engine = await createRuntime(),
   machines = new Machines(engine);
 await machines.init();

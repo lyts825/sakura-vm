@@ -8,14 +8,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Duplex, PassThrough } from 'node:stream';
-import { LanguageServices } from '../server/language-services.ts';
-import { FileLocks } from '../server/file-locks.ts';
-import { textVersion } from '../server/files.ts';
-import { applyTextEdits, positionOffset } from '../shared/language-service.ts';
-import type { Machines } from '../server/machines.ts';
-import { projectVersion, type Project, type Workspaces } from '../server/workspaces.ts';
-import { projectIdentityPayload } from '../server/project-identity.ts';
-import { AppError } from '../server/model.ts';
+import { LanguageServices } from '../apps/controller/src/language-services.ts';
+import { FileLocks } from '../apps/controller/src/file-locks.ts';
+import { textVersion } from '../apps/controller/src/files.ts';
+import { applyTextEdits, positionOffset } from '../packages/contracts/src/language-service.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { projectVersion, type Project, type Workspaces } from '../apps/controller/src/workspaces.ts';
+import { projectIdentityPayload } from '../apps/controller/src/project-identity.ts';
+import { AppError } from '../apps/controller/src/model.ts';
 import { mockProtocolOwner } from './project-protocol-fixture.ts';
 
 /**

@@ -13,15 +13,15 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { NotebookEnvironments, notebookListenerCommand, notebookSessionSchema, notebookToolsScript } from '../server/notebook-environments.ts';
+import { NotebookEnvironments, notebookListenerCommand, notebookSessionSchema, notebookToolsScript } from '../apps/controller/src/notebook-environments.ts';
 import { notebookInstalledCommand, notebookInstallExecution, notebookWheelhouseCommand, notebookWheelLeaseSchema,
-  notebookWheelRequest, type NotebookWheelLease } from '../server/notebook-wheelhouse.ts';
+  notebookWheelRequest, type NotebookWheelLease } from '../apps/controller/src/notebook-wheelhouse.ts';
 import { ProjectNotebookScope, projectNotebookRecordSchema, projectNotebookScopePaths, projectNotebookScopeCommand,
-  projectServiceScopePaths, projectBrowserIdeScopePaths, type ProjectNotebookRecord } from '../server/project-service-scope.ts';
-import { projectIdentityPayload, projectIdentitySchema, type ProjectIdentityRun } from '../server/project-identity.ts';
-import { projectVersion, type Project, type Workspaces } from '../server/workspaces.ts';
-import type { Machines } from '../server/machines.ts';
-import { AppError, DATA, createSchema, vmDir } from '../server/model.ts';
+  projectServiceScopePaths, projectBrowserIdeScopePaths, type ProjectNotebookRecord } from '../apps/controller/src/project-service-scope.ts';
+import { projectIdentityPayload, projectIdentitySchema, type ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
+import { projectVersion, type Project, type Workspaces } from '../apps/controller/src/workspaces.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { AppError, DATA, createSchema, vmDir } from '../apps/controller/src/model.ts';
 
 const signal = new AbortController().signal;
 /**
@@ -499,7 +499,7 @@ async function fixture(t: { after: /**
    * 协作入口 / Collaborators: `assert.equal`, `rootCommands.push`, `events.push`, `command.startsWith`.
    * 检查边界 / Checked boundaries: `assert.equal(activeLease, true)`.
    */
-  const adminTask = (async (_machines: Parameters<typeof import('../server/guest-task.ts').guestTask>[0], _vm: string, command: string) => {
+  const adminTask = (async (_machines: Parameters<typeof import('../apps/controller/src/guest-task.ts').guestTask>[0], _vm: string, command: string) => {
     assert.equal(activeLease, true); rootCommands.push(command); events.push(command.startsWith('# SAKURA_NOTEBOOK_WHEELS') ?
       command.startsWith('# SAKURA_NOTEBOOK_WHEELS_DOWNLOAD') ? 'root-wheel-download' : 'root-wheel-cleanup' : 'root-system-tools');
     if (command.startsWith('# SAKURA_NOTEBOOK_WHEELS_DOWNLOAD')) {
@@ -513,7 +513,7 @@ async function fixture(t: { after: /**
       return { code: 0, stdout: JSON.stringify({ cleaned: true, leaseId: commandRequest(command).leaseId }), stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
-  }) as typeof import('../server/guest-task.ts').guestTask;
+  }) as typeof import('../apps/controller/src/guest-task.ts').guestTask;
   /**
    * 中文功能：提供本组用例使用的执行、请求或启动入口，按受控状态生成结果、事件或失败。
    * English: Provide the execution, request or launch entry used by this suite, producing results, events or failures from controlled state.
@@ -533,7 +533,7 @@ async function fixture(t: { after: /**
     events.push('uid-offline-install'); projectScripts.push(execution.command); frames.push(projectIdentityPayload(execution).input);
     if (installFailure) throw new AppError('UID cleanup unconfirmed resolved-secret-value', 503, 'PROJECT_IDENTITY_CLEANUP_FAILED');
     installed = true; events.push('uid-whole-task-domain-closed'); return { code: 0, stdout: '', stderr: '' };
-  }) as typeof import('../server/project-run-scope.ts').projectIdentityTask;
+  }) as typeof import('../apps/controller/src/project-run-scope.ts').projectIdentityTask;
   const options = { scopes, identities, terminals, /**
    * 中文功能：完成本组用例中的受控步骤；效果通过调用记录、状态或断言观察。
    * English: Perform a controlled step in this suite; its effects are observed through call records, state or assertions.

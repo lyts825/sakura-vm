@@ -7,19 +7,19 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectIndexSchema } from '../server/project-catalog.ts';
-import { pipelineSchema } from '../server/pipelines.ts';
+import { projectIndexSchema } from '../apps/controller/src/project-catalog.ts';
+import { pipelineSchema } from '../apps/controller/src/pipelines.ts';
 import {
   declarationVersion,
   matchesVersion,
   runtimeEnvironment,
   runtimesSchema,
-} from '../server/runtime-versions.ts';
-import { gitActionSchema } from '../server/git-workbench.ts';
-import { syncDirection } from '../server/sync.ts';
-import { projectSchema } from '../server/workspaces.ts';
-import { nextFeatureCatalog } from '../server/next-features.ts';
-import { capabilityParameters } from '../server/capability-definitions.ts';
+} from '../apps/controller/src/runtime-versions.ts';
+import { gitActionSchema } from '../apps/controller/src/git-workbench.ts';
+import { syncDirection } from '../apps/controller/src/sync.ts';
+import { projectSchema } from '../apps/controller/src/workspaces.ts';
+import { nextFeatureCatalog } from '../apps/controller/src/next-features.ts';
+import { capabilityParameters } from '../apps/controller/src/capability-definitions.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

@@ -12,9 +12,9 @@ const external = join(root, 'external');
 await mkdir(external);
 process.env.SAKURA_DATA_DIR = join(root, 'data');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/alpine-3.23.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { StorageTiering } = await import('../server/storage-tiering.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { StorageTiering } = await import('../apps/controller/src/storage-tiering.ts');
 const machines = new Machines(await createRuntime());
 const tiering = new StorageTiering(machines);
 

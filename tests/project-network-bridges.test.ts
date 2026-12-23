@@ -12,10 +12,10 @@ import { connect, createServer } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { ClientChannel } from 'ssh2';
-import type { Machines } from '../server/machines.ts';
-import type { Project } from '../server/workspaces.ts';
-import { ProjectNetworkBridges } from '../server/project-network-bridges.ts';
-import { freePort } from '../server/qmp.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Project } from '../apps/controller/src/workspaces.ts';
+import { ProjectNetworkBridges } from '../apps/controller/src/project-network-bridges.ts';
+import { freePort } from '../apps/controller/src/qmp.ts';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const project = { directory: '/workspace', template: 'none', networkIsolation: 'private',

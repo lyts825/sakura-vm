@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client, type SFTPWrapper } from 'ssh2';
 import { test } from 'node:test';
-import { hostMountPath, serveHostMount } from '../server/host-mount-sftp.ts';
+import { hostMountPath, serveHostMount } from '../apps/controller/src/host-mount-sftp.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-host-mount-test-'));
 const shared = join(root, 'shared');

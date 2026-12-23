@@ -10,12 +10,12 @@ import { EventEmitter } from 'node:events';
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import { AppError, setVmStorageRoot } from '../server/model.ts';
-import { Workspaces, projectSchema, projectVersion } from '../server/workspaces.ts';
-import { projectIdentitySchema, projectIdentityRunSchema, type ProjectIdentityRun } from '../server/project-identity.ts';
-import { SingleAppWindows } from '../server/single-app-windows.ts';
-import { appIdentity, appReceiptSchema, appOriginHash, type AppReceipt, type AppOrigin } from '../server/single-app-sandbox.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { AppError, setVmStorageRoot } from '../apps/controller/src/model.ts';
+import { Workspaces, projectSchema, projectVersion } from '../apps/controller/src/workspaces.ts';
+import { projectIdentitySchema, projectIdentityRunSchema, type ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
+import { SingleAppWindows } from '../apps/controller/src/single-app-windows.ts';
+import { appIdentity, appReceiptSchema, appOriginHash, type AppReceipt, type AppOrigin } from '../apps/controller/src/single-app-sandbox.ts';
 
 export const APP_BUILD = 'a'.repeat(64), NATIVE_BUILD = 'b'.repeat(64);
 /**

@@ -6,7 +6,7 @@
  */
 
 export { manifest } from './manifest.ts';
-import type { PluginContext } from '../../server/plugin-api.ts';
+import type { PluginContext } from '../../apps/controller/src/plugin-api.ts';
 
 /**
  * 中文：该插件仅贡献清单或界面，空激活满足宿主协议，不创建后台服务

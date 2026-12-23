@@ -9,9 +9,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { Machines } from '../server/machines.ts';
-import { inspectTrustedBoot, supportsQmpRebootAction } from '../server/trusted-boot.ts';
-import { trustedBootArguments } from '../server/trusted-boot-service.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { inspectTrustedBoot, supportsQmpRebootAction } from '../apps/controller/src/trusted-boot.ts';
+import { trustedBootArguments } from '../apps/controller/src/trusted-boot-service.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

@@ -17,7 +17,7 @@ import unittest
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
-source = Path(__file__).resolve().parents[1] / 'server/engineering-runner.py'
+source = Path(__file__).resolve().parents[1] / 'apps/controller/src/engineering-runner.py'
 spec = importlib.util.spec_from_file_location('capability_runner', source)
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)

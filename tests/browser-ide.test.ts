@@ -11,14 +11,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { BrowserIde, browserIdeListenerCommand, browserIdeSessionSchema } from '../server/browser-ide.ts';
+import { BrowserIde, browserIdeListenerCommand, browserIdeSessionSchema } from '../apps/controller/src/browser-ide.ts';
 import { projectBrowserIdeRecordSchema, projectBrowserIdeScopePaths, projectBrowserIdeScopeCommand,
-  projectServiceScopePaths, type ProjectBrowserIdeRecord } from '../server/project-service-scope.ts';
-import { projectIdentityPayload, projectIdentitySchema, type ProjectIdentityRun } from '../server/project-identity.ts';
-import { DATA, AppError, createSchema } from '../server/model.ts';
+  projectServiceScopePaths, type ProjectBrowserIdeRecord } from '../apps/controller/src/project-service-scope.ts';
+import { projectIdentityPayload, projectIdentitySchema, type ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
+import { DATA, AppError, createSchema } from '../apps/controller/src/model.ts';
 import { spawnSync } from 'node:child_process';
-import type { Machines } from '../server/machines.ts';
-import type { Project, Workspaces } from '../server/workspaces.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Project, Workspaces } from '../apps/controller/src/workspaces.ts';
 
 const signal = new AbortController().signal;
 /**

@@ -16,15 +16,15 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { ReverseTunnels, reverseTunnelSessionSchema } from '../server/reverse-tunnels.ts';
+import { ReverseTunnels, reverseTunnelSessionSchema } from '../apps/controller/src/reverse-tunnels.ts';
 import { reverseTunnelAdapterCommand, reverseTunnelAdapterInput, reverseTunnelListenerCommand,
-  reverseTunnelBrokerCommand, openReverseTunnelBridge } from '../server/reverse-tunnel-transport.ts';
-import { ProjectReverseTunnelScope, projectReverseTunnelScopePaths } from '../server/project-service-scope.ts';
-import { AppError, VM_ROOT, vmDir } from '../server/model.ts';
-import { ProjectRunScopes } from '../server/project-run-scope.ts';
-import type { ProjectReverseTunnelRecord } from '../server/project-service-scope.ts';
-import type { Machines } from '../server/machines.ts';
-import { projectSchema, type Project, type Workspaces } from '../server/workspaces.ts';
+  reverseTunnelBrokerCommand, openReverseTunnelBridge } from '../apps/controller/src/reverse-tunnel-transport.ts';
+import { ProjectReverseTunnelScope, projectReverseTunnelScopePaths } from '../apps/controller/src/project-service-scope.ts';
+import { AppError, VM_ROOT, vmDir } from '../apps/controller/src/model.ts';
+import { ProjectRunScopes } from '../apps/controller/src/project-run-scope.ts';
+import type { ProjectReverseTunnelRecord } from '../apps/controller/src/project-service-scope.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { projectSchema, type Project, type Workspaces } from '../apps/controller/src/workspaces.ts';
 import { reverseTunnelIdentityOptions } from './reverse-tunnel-identity-fixture.ts';
 
 const alpha = '0123456789abcdef', beta = 'fedcba9876543210';

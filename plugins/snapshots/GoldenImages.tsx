@@ -4,13 +4,13 @@
  * 详细范围（中文）：公开入口包括 GoldenImageLibrary；职责覆盖快照、克隆、救援、黄金镜像和签名包的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include GoldenImageLibrary. The scope covers UI interaction and state presentation for snapshots, clones, rescue, golden images and signed bundles. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDecimal } from '../../src/localization';
-import { formatDateTime } from '../../src/localization';
+import { formatDecimal } from '../../apps/web/src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { useState } from 'react';
-import type { VMView } from '../../shared/contracts/vm.ts';
+import type { VMView } from '../../packages/contracts/src/contracts/vm.ts';
 import type { GoldenImagesView } from './view-types';
-import type { GoldenAction, GoldenResult } from '../../shared/golden-images';
-import { Feedback, JobLog, useAction, useRemote, type Request } from '../../src/feature-shared';
+import type { GoldenAction, GoldenResult } from '../../packages/contracts/src/golden-images';
+import { Feedback, JobLog, useAction, useRemote, type Request } from '../../apps/web/src/feature-shared';
 
 /**
  * 中文：呈现快照、克隆、救援、黄金镜像和签名包的界面交互与状态呈现中的 GoldenImageLibrary 界面，订阅 /golden-images，将表单输入和用户动作绑定到当前传入上下文；错误与在途状态由本组件调用的反馈入口显示

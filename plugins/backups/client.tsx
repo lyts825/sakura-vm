@@ -4,12 +4,12 @@
  * 详细范围（中文）：公开入口包括 BackupPanel；职责覆盖备份策略、保留与文件恢复的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include BackupPanel. The scope covers UI interaction and state presentation for backup policy, retention and file recovery. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDateTime } from '../../src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { useEffect, useState } from 'react';
 import type { BackupPolicy, BackupView } from './view-types';
-import type { FeatureProps } from '../../src/feature-shared';
-import { Feedback, formatBytes, JobLog, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { Feedback, formatBytes, JobLog, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
 import { FileRecovery } from './FileRecovery';
 
 /**

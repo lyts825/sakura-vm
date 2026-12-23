@@ -15,10 +15,10 @@ import { randomUUID } from 'node:crypto';
 const root = await mkdtemp(join(tmpdir(), 'sakura-power-test-'));
 process.env.SAKURA_DATA_DIR = root;
 const { powerPolicySchema, powerPolicy, savePowerPolicy, powerDecision, hostPower } =
-  await import('../server/power-policy.ts');
-const { FeatureSuite } = await import('../server/feature-suite.ts');
-const { FeatureScheduler } = await import('../server/feature-scheduler.ts');
-const { saveMaintenancePolicy } = await import('../server/automation-policy.ts');
+  await import('../apps/controller/src/power-policy.ts');
+const { FeatureSuite } = await import('../apps/controller/src/feature-suite.ts');
+const { FeatureScheduler } = await import('../apps/controller/src/feature-scheduler.ts');
+const { saveMaintenancePolicy } = await import('../apps/controller/src/automation-policy.ts');
 
 // Deliberately near a minute boundary: metadata I/O must not change a test's schedule minute.
 const fixedPowerTime = Date.UTC(2026, 9, 5, 4, 34, 59, 990);

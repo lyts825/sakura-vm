@@ -1,10 +1,10 @@
 /** 调度交接：绑定本插件元数据、直接提供者和固定计算。 */
-import type {PluginContext,PluginRoute} from '../../server/plugin-api.ts';
-import {suiteAuthorize,suiteService,suiteRoute} from '../../server/suite-http.ts';
-import {SchedlabExchange} from '../../server/seventh-domains.generated.ts';
-import {SeventhComputePort} from '../../server/seventh-compute.ts';
-import {seventhSchemas} from '../../shared/contracts/seventh-http.ts';
-import {schedlabRouteMetadata} from '../../shared/contracts/schedlab-routes.generated.ts';
+import type {PluginContext,PluginRoute} from '../../apps/controller/src/plugin-api.ts';
+import {suiteAuthorize,suiteService,suiteRoute} from '../../apps/controller/src/suite-http.ts';
+import {SchedlabExchange} from '../../apps/controller/src/seventh-domains.generated.ts';
+import {SeventhComputePort} from '../../apps/controller/src/seventh-compute.ts';
+import {seventhSchemas} from '../../packages/contracts/src/contracts/seventh-http.ts';
+import {schedlabRouteMetadata} from '../../packages/contracts/src/contracts/schedlab-routes.generated.ts';
 import {services} from './services.ts';
 import {services as peer0} from '../schedlab-spaces/services.ts';
 import {services as peer1} from '../schedlab-calendars/services.ts';

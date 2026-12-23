@@ -11,13 +11,13 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-tiering-'));
 assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep));
 process.env.SAKURA_DATA_DIR = join(root, 'data');
-const { Machines } = await import('../server/machines.ts');
-const { StorageTiering } = await import('../server/storage-tiering.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { StorageTiering } = await import('../apps/controller/src/storage-tiering.ts');
 const engine = { runtime: { /**
  * 中文功能：执行夹具或受控资源的关闭、释放或收尾步骤，供清理断言及退出路径复用。
  * English: Close, release or finalize fixture-controlled resources for cleanup assertions and exit paths.

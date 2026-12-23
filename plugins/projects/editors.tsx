@@ -4,13 +4,13 @@
  * 详细范围（中文）：公开入口包括 ServiceEditor, EnvironmentEditor, ProjectConnections；职责覆盖项目配置、账号与运行服务的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include ServiceEditor, EnvironmentEditor, ProjectConnections. The scope covers UI interaction and state presentation for project configuration, identities and running services. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { embeddedPluginComponent } from '../../src/plugin-client';
+import { embeddedPluginComponent } from '../../apps/web/src/plugin-client';
 import { Plus, Trash2 } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import type { Project } from './view-types';
-import type { FeatureProps } from '../../src/feature-shared';
-import { PluginGate } from '../../src/plugin-context';
-import { PluginBoundary } from '../../src/plugin-boundary';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { PluginGate } from '../../apps/web/src/plugin-context';
+import { PluginBoundary } from '../../apps/web/src/plugin-boundary';
 /**
  * 中文：懒加载 ../service-health/client 并将指定导出适配为默认 React 组件，延后下载该功能界面所需代码
  * English: Lazily load ../service-health/client and adapt its selected export as the default React component, deferring this feature's UI code download

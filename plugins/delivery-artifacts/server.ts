@@ -1,12 +1,12 @@
 /** 装配本领域服务；所有修改沿宿主准入及公共契约执行。
  * Compose public services and route owner-scoped requests through the host admission layer. */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { sendJson } from '../../server/http-response.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { deliveryHttpScope, deliveryAuthorize } from '../../server/delivery-http.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { deliveryHttpScope, deliveryAuthorize } from '../../apps/controller/src/delivery-http.ts';
 import { services } from './services.ts';
-import { DeliveryArtifacts } from '../../server/delivery-artifacts.ts';
+import { DeliveryArtifacts } from '../../apps/controller/src/delivery-artifacts.ts';
 export { manifest } from './manifest.ts';
 /** 借用声明的依赖并注册领域服务；受管资源随插件寿命关闭。
  * Borrow declared dependencies and register services; managed resources follow the plugin lifetime. */

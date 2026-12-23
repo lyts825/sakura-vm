@@ -7,10 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AppError } from '../shared/errors.ts';
-import { HostRuntime, hostRuntime } from '../server/host-runtime/index.ts';
-import { Jobs } from '../server/jobs.ts';
-import { captureOperationCheck, withOperationCheck } from '../server/operation-context.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
+import { HostRuntime, hostRuntime } from '../apps/controller/src/host-runtime/index.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
+import { captureOperationCheck, withOperationCheck } from '../apps/controller/src/operation-context.ts';
 
 const request = { owner: 'test:operation', kind: 'test', label: 'operation', cost: { jobs: 1 } };
 /**

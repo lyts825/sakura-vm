@@ -1,8 +1,8 @@
 /** 独立本地档案入口及实际实例内开发分区。 */
 import { useState } from 'react';
-import type { FeatureProps } from '../../src/feature-shared';
-import type { PluginPageProps } from '../../src/plugin-client';
-import { DataPanel, DataScopePanel } from '../../src/DataLabPanel';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import type { PluginPageProps } from '../../apps/web/src/plugin-client';
+import { DataPanel, DataScopePanel } from '../../apps/web/src/DataLabPanel';
 const Panel = (props: FeatureProps) => <DataPanel {...props} section="workbench" />;
 function Page({ request, vms, onCreate }: PluginPageProps) {
   const [scope, setScope] = useState('local');

@@ -7,10 +7,10 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import type { ProjectIdentity } from '../server/project-identity.ts';
-import type { reverseTunnelSessionSchema } from '../server/reverse-tunnels.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import type { ProjectIdentity } from '../apps/controller/src/project-identity.ts';
+import type { reverseTunnelSessionSchema } from '../apps/controller/src/reverse-tunnels.ts';
 import type { z } from 'zod';
 
 const clean = 'exec /usr/bin/env -i HOME=/ USER=root LOGNAME=root PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C LC_ALL=C ';
@@ -279,13 +279,13 @@ export async function withOwnedReverseSmoke(distro: 'alpine' | 'debian' | 'ubunt
   const images = { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' };
   process.env.SAKURA_IMAGE_DIR = resolve('.data/images'); process.env.SAKURA_IMAGE_PATH = resolve('.data/images', images[distro]);
   let machines: Machines | undefined, workspaces: Workspaces | undefined;
-  let extended: InstanceType<typeof import('../server/extended-features.ts')['ExtendedFeatures']> | undefined;
-  let engine: Awaited<ReturnType<typeof import('../server/runtime.ts')['createRuntime']>> | undefined;
+  let extended: InstanceType<typeof import('../apps/controller/src/extended-features.ts')['ExtendedFeatures']> | undefined;
+  let engine: Awaited<ReturnType<typeof import('../apps/controller/src/runtime.ts')['createRuntime']>> | undefined;
   let vmId: string | undefined, live: object | undefined;
   let originalExec: Machines['exec'] | undefined, originalInput: Machines['execInput'] | undefined;
   const engineRuns = new Set<object>(), captured = new Map<string, any>();
   const holders: { projectId: string; bootId: string; receiver: any; stopped?: unknown }[] = [];
-  let preparation: InstanceType<typeof import('../server/project-terminals.ts')['ProjectTerminals']> | undefined;
+  let preparation: InstanceType<typeof import('../apps/controller/src/project-terminals.ts')['ProjectTerminals']> | undefined;
   let lease: Awaited<ReturnType<NonNullable<typeof preparation>['prepare']>> | undefined;
   let closeOriginal: (/** 保留关闭原生反向服务或自有 root receiver 的异步清理器；取得资源后才设置，失败必须汇总而不能忽略。
  * Retain asynchronous disposers for original native reverse services or owned root receivers, setting them only after acquisition and aggregating rather than ignoring failures. */ () => Promise<void>) | undefined, stopReceivers: (/** 保留关闭原生反向服务或自有 root receiver 的异步清理器；取得资源后才设置，失败必须汇总而不能忽略。
@@ -293,10 +293,10 @@ export async function withOwnedReverseSmoke(distro: 'alpine' | 'debian' | 'ubunt
   try {
     const [{ Machines }, { createRuntime }, { Workspaces }, { ExtendedFeatures }, { ProjectDirectoryMigrations },
       { ProjectTerminals }, identityModule, { ProjectRunScopes }, { ProjectReverseTunnelScope }, tunnelModule, { vmDir }] = await Promise.all([
-      import('../server/machines.ts'), import('../server/runtime.ts'), import('../server/workspaces.ts'),
-      import('../server/extended-features.ts'), import('../server/project-directory-migration.ts'), import('../server/project-terminals.ts'),
-      import('../server/project-identity.ts'), import('../server/project-run-scope.ts'), import('../server/project-service-scope.ts'),
-      import('../server/reverse-tunnels.ts'), import('../server/model.ts')]);
+      import('../apps/controller/src/machines.ts'), import('../apps/controller/src/runtime.ts'), import('../apps/controller/src/workspaces.ts'),
+      import('../apps/controller/src/extended-features.ts'), import('../apps/controller/src/project-directory-migration.ts'), import('../apps/controller/src/project-terminals.ts'),
+      import('../apps/controller/src/project-identity.ts'), import('../apps/controller/src/project-run-scope.ts'), import('../apps/controller/src/project-service-scope.ts'),
+      import('../apps/controller/src/reverse-tunnels.ts'), import('../apps/controller/src/model.ts')]);
     engine = await createRuntime(); const engineRun = engine.run;
     engine.run = /** 记录并透明转发运行时工具调用，finally 标记结算并移出未完成集合；证据写入用于验证清理边界，保留正式 runtime 的结果和错误。
  * Record and transparently forward runtime tool calls, marking settlement/removing outstanding entries in finally; persist cleanup-boundary evidence while preserving real runtime results/errors. */ async (...args) => { const entry = { tool: args[0], args: [...args[1]], settled: false };

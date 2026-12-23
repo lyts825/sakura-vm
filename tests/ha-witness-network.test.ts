@@ -15,11 +15,11 @@ import { createServer, type Server } from 'node:https';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { generate } from 'selfsigned';
-import { HaWitnessClient } from '../server/ha-witness-client.ts';
-import { HaWitness } from '../server/ha-witness-core.ts';
-import { haWitnessServerConfigSchema, startHaWitnessServer } from '../server/ha-witness-server.ts';
-import { checkHaWitnessDeployment } from '../server/ha-witness-preflight.ts';
-import { observeHaFailoverDrill, prepareHaFailoverDrill } from '../server/ha-witness-drill.ts';
+import { HaWitnessClient } from '../apps/controller/src/ha-witness-client.ts';
+import { HaWitness } from '../apps/controller/src/ha-witness-core.ts';
+import { haWitnessServerConfigSchema, startHaWitnessServer } from '../apps/controller/src/ha-witness-server.ts';
+import { checkHaWitnessDeployment } from '../apps/controller/src/ha-witness-preflight.ts';
+import { observeHaFailoverDrill, prepareHaFailoverDrill } from '../apps/controller/src/ha-witness-drill.ts';
 
 /**
  * 中文功能：读取或解析本组夹具的可观察状态，供业务调用或后续断言使用。

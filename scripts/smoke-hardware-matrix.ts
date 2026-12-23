@@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Machines } from '../server/machines.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-hardware-matrix-'));
 assert.equal(dirname(directory), resolve(tmpdir()));
 assert.ok(basename(directory).startsWith('sakura-hardware-matrix-'));
 process.env.SAKURA_DATA_DIR = directory;
-const { createRuntime } = await import('../server/runtime.ts');
-const { createSchema } = await import('../server/model.ts');
-const { hardwareCompatibility } = await import('../server/hardware-compatibility.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { createSchema } = await import('../apps/controller/src/model.ts');
+const { hardwareCompatibility } = await import('../apps/controller/src/hardware-compatibility.ts');
 const engine = await createRuntime();
 try {
   const machines = {

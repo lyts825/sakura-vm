@@ -18,7 +18,7 @@ import { resourceBoundaryErrors } from '../scripts/resource-boundaries.ts';
  * Result: Return the branch-computed value (`resourceBoundaryErrors(file, ts.createSourceFile(file, code, ts.ScriptTarget.Lat…`).
  * 协作入口 / Collaborators: `resourceBoundaryErrors`, `ts.createSourceFile`.
  */
-const errors = (code: string, file = 'server/example.ts') => resourceBoundaryErrors(file,
+const errors = (code: string, file = 'apps/controller/src/example.ts') => resourceBoundaryErrors(file,
   ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true));
 
 /**
@@ -40,8 +40,8 @@ test('resource boundary rejects imported and dynamically loaded raw process and 
     assert.ok(errors(code).length, code);
   assert.equal(errors("import type { ChildProcess } from 'node:child_process';").length, 0);
   assert.equal(errors("import { type ChildProcess } from 'node:child_process';").length, 0);
-  assert.equal(errors("import { spawn } from 'node:child_process';", 'server/host-process.ts').length, 0);
-  assert.equal(errors("import { Worker } from 'node:worker_threads';", 'server/compute-runtime.ts').length, 0);
+  assert.equal(errors("import { spawn } from 'node:child_process';", 'apps/controller/src/host-process.ts').length, 0);
+  assert.equal(errors("import { Worker } from 'node:worker_threads';", 'apps/controller/src/compute-runtime.ts').length, 0);
 });
 
 /**
@@ -59,7 +59,7 @@ test('ordinary periodic loops and aliases require Scheduler while reviewed deadl
     "globalThis['setInterval'](tick, 10);", "global.setInterval(tick, 10);",
     "import { setInterval as every } from 'node:timers';", "import * as timers from 'timers/promises';"])
     assert.ok(errors(code).length, code);
-  assert.equal(errors('setInterval(checkLease, 1000);', 'server/ha-host-failover.ts').length, 0);
+  assert.equal(errors('setInterval(checkLease, 1000);', 'apps/controller/src/ha-host-failover.ts').length, 0);
   assert.equal(errors('setTimeout(timeout, 1000);').length, 0);
 });
 

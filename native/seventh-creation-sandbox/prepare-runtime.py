@@ -54,7 +54,7 @@ def prepare(stage):
     for path in site.glob('*.dist-info'):
         if path.name.split('-')[0].lower() in ('numpy', 'scipy', 'scikit_learn', 'joblib', 'narwhals', 'threadpoolctl', 'pillow', 'pymupdf', 'pytesseract', 'packaging', 'pypdf'):
             shutil.copytree(path, out / path.name, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '*.pyo'))
-    worker = root / 'server' / 'seventh-creation-native-worker.py'
+    worker = root / 'apps/controller/src/seventh-creation-native-worker.py'
     shutil.copy2(worker, target / worker.name)
     shutil.copy2(worker, stage / worker.name)
     tesseract = pathlib.Path('C:/Program Files/Tesseract-OCR')
@@ -110,7 +110,7 @@ def verify(directory):
     script = """
         import { verifySeventhNative } from './scripts/seventh-runtime-assets.mjs';
         await verifySeventhNative(process.argv[1], {
-            worker: 'server/seventh-creation-native-worker.py',
+            worker: 'apps/controller/src/seventh-creation-native-worker.py',
             source: 'native/seventh-creation-sandbox/Program.cs',
         });
     """

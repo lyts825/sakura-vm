@@ -11,8 +11,8 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, basename } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import type { Principal } from '../server/access-control.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Principal } from '../apps/controller/src/access-control.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
@@ -30,12 +30,12 @@ import type { Principal } from '../server/access-control.ts';
 test('full committed permission checkpoints never reacquire a held metadata writer', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'sakura-operation-checkpoint-'));
   process.env.SAKURA_DATA_DIR = directory;
-  const { ProjectPermissions } = await import('../server/project-permissions.ts');
-  const { Workspaces } = await import('../server/workspaces.ts');
-  const { projectSchema } = await import('../server/project-config.ts');
-  const { writeStore } = await import('../server/local-store.ts');
-  const { serializedMetadata } = await import('../server/metadata-queue.ts');
-  const { vmDir } = await import('../server/paths.ts');
+  const { ProjectPermissions } = await import('../apps/controller/src/project-permissions.ts');
+  const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+  const { projectSchema } = await import('../apps/controller/src/project-config.ts');
+  const { writeStore } = await import('../apps/controller/src/local-store.ts');
+  const { serializedMetadata } = await import('../apps/controller/src/metadata-queue.ts');
+  const { vmDir } = await import('../apps/controller/src/paths.ts');
   const vmId = 'd2f574eb-44c5-40b8-a2ac-581b56cb4a12', other = '1234567890abcdef';
   const principal: Principal = { id: '5b880585-3986-4ed7-a6da-f5e54e2d615d', username: 'member',
     role: 'member', vmIds: [], expiresAt: Date.now() + 60_000 };

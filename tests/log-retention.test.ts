@@ -11,8 +11,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
-import { Jobs, type JobView } from '../server/jobs.ts';
-import { LogRetention, logRetentionPolicy, planLogRetention } from '../server/log-retention.ts';
+import { Jobs, type JobView } from '../apps/controller/src/jobs.ts';
+import { LogRetention, logRetentionPolicy, planLogRetention } from '../apps/controller/src/log-retention.ts';
 
 const now = Date.now(),
   day = 86400000;

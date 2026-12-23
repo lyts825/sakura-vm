@@ -12,17 +12,17 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-project-ssh-test-'));
 process.env.SAKURA_DATA_DIR = root;
 const { ProjectSsh, projectSshBinding, projectSshPaths, projectSshRecordSchema } =
-  await import('../server/project-ssh.ts');
-const { createSshKey } = await import('../server/seed.ts');
-const { vmDir, AppError } = await import('../server/model.ts');
-const { projectSchema } = await import('../server/workspaces.ts');
-const { projectIdentitySchema, projectIdentityRunSchema } = await import('../server/project-identity.ts');
+  await import('../apps/controller/src/project-ssh.ts');
+const { createSshKey } = await import('../apps/controller/src/seed.ts');
+const { vmDir, AppError } = await import('../apps/controller/src/model.ts');
+const { projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { projectIdentitySchema, projectIdentityRunSchema } = await import('../apps/controller/src/project-identity.ts');
 after(async () => {
   const owned = await realpath(root);
   assert.equal(dirname(owned), await realpath(tmpdir()));

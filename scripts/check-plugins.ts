@@ -2,12 +2,12 @@
  * Validate plugin/pack/operation declarations against source contracts and versioned public service interfaces. */
 import { strict as assert } from 'node:assert';
 import { existsSync } from 'node:fs';
-import { loaders, validateRegistry } from '../server/plugins/registry.ts';
-import { resolvePlugins } from '../shared/plugin-selection.ts';
-import { PLUGINS, PLUGIN_PACKS, emptySelection } from '../shared/plugins.ts';
+import { loaders, validateRegistry } from '../apps/controller/src/plugins/registry.ts';
+import { resolvePlugins } from '../packages/contracts/src/plugin-selection.ts';
+import { PLUGINS, PLUGIN_PACKS, emptySelection } from '../packages/contracts/src/plugins.ts';
 import { syncPluginCatalog } from './sync-plugin-catalog.ts';
 import { assertPluginSourceContracts } from './plugin-source-contracts.ts';
-import { pluginRouteResponses } from '../shared/contracts/plugin-route-responses.ts';
+import { pluginRouteResponses } from '../packages/contracts/src/contracts/plugin-route-responses.ts';
 
 await syncPluginCatalog(true);
 validateRegistry();

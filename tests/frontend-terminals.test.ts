@@ -7,9 +7,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTerminalStores } from '../src/terminal-store.ts';
-import { applyTerminalLayout, restoreLayouts } from '../src/terminal-layouts.ts';
-import { terminalStoreKey } from '../shared/terminal-scope.ts';
+import { createTerminalStores } from '../apps/web/src/terminal-store.ts';
+import { applyTerminalLayout, restoreLayouts } from '../apps/web/src/terminal-layouts.ts';
+import { terminalStoreKey } from '../packages/contracts/src/terminal-scope.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AccessControl } from '../server/access-control.ts';
-import { Passkeys } from '../server/passkeys.ts';
+import { AccessControl } from '../apps/controller/src/access-control.ts';
+import { Passkeys } from '../apps/controller/src/passkeys.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

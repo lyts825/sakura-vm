@@ -126,7 +126,7 @@ npm run data -- upload --vm <id> --project default --file table.csv
 npm run data -- download --vm <id> --project default --manifest <id> --out data-study.zip
 ```
 
-通过 `SAKURA_TOKEN` 提供认证，CLI 使用宿主控制头 `x-sakura-token`。CLI 仅接受本机 HTTP 地址；文件按 512 KiB 分块传输并校验摘要，下载不会覆盖已有目标。`--section` 可指定单个插件；默认使用工作台。动作字段的准确约束见 [请求 schema](../shared/contracts/data-services.ts)，不要将密码写入动作 JSON。
+通过 `SAKURA_TOKEN` 提供认证，CLI 使用宿主控制头 `x-sakura-token`。CLI 仅接受本机 HTTP 地址；文件按 512 KiB 分块传输并校验摘要，下载不会覆盖已有目标。`--section` 可指定单个插件；默认使用工作台。动作字段的准确约束见 [请求 schema](../packages/contracts/src/contracts/data-services.ts)，不要将密码写入动作 JSON。
 
 顶层“数据与实验工作台”提供 `local/default` 本地档案，无需先创建来源实例即可上传文件、准备执行环境和分析。项目文件捕获及 PostgreSQL 凭据引用需要选择实际来源实例；本地档案不会模拟实例身份。
 

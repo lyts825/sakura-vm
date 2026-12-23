@@ -13,17 +13,17 @@ import { createServer, type Socket } from 'node:net';
 import { mkdtemp, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
-import { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { projectSchema } from '../server/workspaces.ts';
-import { ProjectTerminals, assertProjectTerminalsStopped } from '../server/project-terminals.ts';
-import { projectIdentityTask } from '../server/project-run-scope.ts';
-import { SshAgentForwarder } from '../server/ssh-agent-forward.ts';
-import { OwnedForwardAgent } from '../server/ssh-agent-scope.ts';
-import { AppError } from '../server/model.ts';
+import { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { projectSchema } from '../apps/controller/src/workspaces.ts';
+import { ProjectTerminals, assertProjectTerminalsStopped } from '../apps/controller/src/project-terminals.ts';
+import { projectIdentityTask } from '../apps/controller/src/project-run-scope.ts';
+import { SshAgentForwarder } from '../apps/controller/src/ssh-agent-forward.ts';
+import { OwnedForwardAgent } from '../apps/controller/src/ssh-agent-scope.ts';
+import { AppError } from '../apps/controller/src/model.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-agent-forward-unit-'));
-const source = await readFile(new URL('../server/ssh-agent-broker.py', import.meta.url));
+const source = await readFile(new URL('../apps/controller/src/ssh-agent-broker.py', import.meta.url));
 await writeFile(join(root, 'broker.py'), source);
 await writeFile(join(root, 'manifest.json'), JSON.stringify({ version: 1, file: 'broker.py', size: source.length,
   sha256: createHash('sha256').update(source).digest('hex') }));

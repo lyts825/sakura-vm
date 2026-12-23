@@ -22,7 +22,7 @@ import { networkBoundaryErrors } from '../scripts/network-boundaries.ts';
  * Result: Return the branch-computed value (`networkBoundaryErrors(file, ts.createSourceFile(file, code, ts.ScriptTarget.Late…`).
  * 协作入口 / Collaborators: `networkBoundaryErrors`, `ts.createSourceFile`.
  */
-const check = (code: string, file = 'server/example.ts') =>
+const check = (code: string, file = 'apps/controller/src/example.ts') =>
   networkBoundaryErrors(file, ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true));
 
 /**
@@ -120,7 +120,7 @@ test('network guard requires managed S3 transports and explicit credentials unde
     ),
     [],
   );
-  assert.deepEqual(check("import { createConnection } from 'node:net';", 'server/network/host-pool.ts'), []);
+  assert.deepEqual(check("import { createConnection } from 'node:net';", 'apps/controller/src/network/host-pool.ts'), []);
 });
 
 /**
@@ -142,7 +142,7 @@ test('architecture gate checks lazy plugin helpers and all packaged script depen
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep));
     await rm(root, { recursive: true, force: true });
   });
-  for (const folder of ['server', 'src', 'shared', 'plugins/example', 'scripts'])
+  for (const folder of ['apps/controller/src', 'apps/web/src', 'packages/contracts/src', 'plugins/example', 'scripts'])
     await mkdir(join(root, folder), { recursive: true });
   /**
    * 中文功能：改变测试状态或保存受控输入，为后续调用和故障分支安排条件。

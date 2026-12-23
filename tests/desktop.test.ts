@@ -12,10 +12,10 @@ import { createServer as createHttpServer } from 'node:http';
 import { createServer, createConnection, type Socket } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket, WebSocketServer } from 'ws';
-import { Desktops } from '../server/desktop.ts';
-import { defaultDesktopPreferences, parseDesktopPreferencesFile } from '../server/desktop-preferences.ts';
-import { desktopPreferencesProbe } from '../server/desktop-guest.ts';
-import type { Machines } from '../server/machines.ts';
+import { Desktops } from '../apps/controller/src/desktop.ts';
+import { defaultDesktopPreferences, parseDesktopPreferencesFile } from '../apps/controller/src/desktop-preferences.ts';
+import { desktopPreferencesProbe } from '../apps/controller/src/desktop-guest.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 /**
  * 中文功能：装配本组用例的受控依赖和可观察状态，返回用例需要的操作入口。

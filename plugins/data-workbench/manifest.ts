@@ -1,5 +1,5 @@
 /** 数据插件的能力、依赖与所有者准入。 */
-import { definePlugin, pin, http, ownerDomainRoutes } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin, http, ownerDomainRoutes } from '../../packages/contracts/src/plugin-protocol.ts';
 export const manifest = definePlugin({
   id: 'data-workbench',
   name: '数据工作台',

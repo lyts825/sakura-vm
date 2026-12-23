@@ -1,12 +1,12 @@
 /** 装配本领域服务；所有修改沿宿主准入及公共契约执行。
  * Compose public services and route owner-scoped requests through the host admission layer. */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { sendJson } from '../../server/http-response.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { deliveryHttpScope, deliveryAuthorize } from '../../server/delivery-http.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { deliveryHttpScope, deliveryAuthorize } from '../../apps/controller/src/delivery-http.ts';
 import { services } from './services.ts';
-import { DeliveryRunners } from '../../server/delivery-runners.ts';
+import { DeliveryRunners } from '../../apps/controller/src/delivery-runners.ts';
 import { services as artifactServices } from '../delivery-artifacts/services.ts';
 import { services as inputServices } from '../delivery-inputs/services.ts';
 import { services as projectServices } from '../projects/services.ts';

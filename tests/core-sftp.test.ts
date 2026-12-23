@@ -15,13 +15,13 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import ssh2, { type Connection, type SFTPWrapper } from 'ssh2';
-import type { Engine } from '../server/runtime.ts';
-import { createSshKey } from '../server/seed.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { createSshKey } from '../apps/controller/src/seed.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-core-sftp-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
 const key = createSshKey();
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));

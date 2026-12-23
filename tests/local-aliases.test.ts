@@ -11,8 +11,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ingressAlias } from '../shared/http-ingress.ts';
-import { LocalAliases, renderLocalAliases } from '../server/local-aliases.ts';
+import { ingressAlias } from '../packages/contracts/src/http-ingress.ts';
+import { LocalAliases, renderLocalAliases } from '../apps/controller/src/local-aliases.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

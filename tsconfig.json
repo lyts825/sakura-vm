@@ -15,9 +15,9 @@
   },
   "exclude": ["node_modules", "tests/*.local.*"],
   "include": [
-    "src",
-    "server",
-    "shared",
+    "apps/web/src",
+    "apps/controller/src",
+    "packages/contracts/src",
     "plugins",
     "tests",
     "scripts/*.ts",

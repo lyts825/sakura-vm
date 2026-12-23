@@ -13,9 +13,9 @@ await mkdir(join(directory, 'images'), { recursive: true });
 await copyFile(resolve('.data/images/alpine-3.23.qcow2'), join(directory, 'images/alpine-3.23.qcow2'));
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_PATH = join(directory, 'images/alpine-3.23.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { networkRuntime } = await import('../server/network/index.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { networkRuntime } = await import('../apps/controller/src/network/index.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 

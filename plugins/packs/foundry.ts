@@ -1,5 +1,5 @@
 /** 镜像工坊完整包。 */
-import { definePack, member } from '../../shared/plugin-protocol.ts';
+import { definePack, member } from '../../packages/contracts/src/plugin-protocol.ts';
 export const pack = definePack({
   id: 'foundry',
   name: '环境镜像工坊',

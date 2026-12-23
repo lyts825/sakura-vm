@@ -1,5 +1,5 @@
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { browserRoutes, browserHttp } from '../../shared/contracts/browser-routes.generated.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { browserRoutes, browserHttp } from '../../packages/contracts/src/contracts/browser-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'browser-visual',
   name: '视觉基线',

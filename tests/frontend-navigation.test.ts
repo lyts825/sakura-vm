@@ -7,8 +7,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSelection } from '../src/keyboard-navigation.ts';
-import { workspaceCommandDefinitions } from '../src/workspace-navigation.ts';
+import { nextSelection } from '../apps/web/src/keyboard-navigation.ts';
+import { workspaceCommandDefinitions } from '../apps/web/src/workspace-navigation.ts';
 
 const vms = [
   { id: 'alpha-id', name: 'alpha', status: 'running' as const },

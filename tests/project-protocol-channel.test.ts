@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
-import { openProjectProtocolChannel } from '../server/project-protocol-stream.ts';
-import type { Machines } from '../server/machines.ts';
+import { openProjectProtocolChannel } from '../apps/controller/src/project-protocol-stream.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 /**
  * 中文功能：装配本组用例的受控依赖和可观察状态，返回用例需要的操作入口。

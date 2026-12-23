@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { singleAppAssetNames, singleAppSources } from '../server/single-app-assets.ts';
+import { singleAppAssetNames, singleAppSources } from '../apps/controller/src/single-app-assets.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

@@ -8,9 +8,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { ResourceCache, type ResourceRequest, type ResourceSnapshot } from '../src/resource-cache.ts';
-import { jobPresentation } from '../src/job-presentation.ts';
-import type { JobView } from '../shared/contracts/jobs.ts';
+import { ResourceCache, type ResourceRequest, type ResourceSnapshot } from '../apps/web/src/resource-cache.ts';
+import { jobPresentation } from '../apps/web/src/job-presentation.ts';
+import type { JobView } from '../packages/contracts/src/contracts/jobs.ts';
 
 /**
  * 中文功能：控制异步完成或观察时序，使用例能够安排并发、取消或清理阶段。

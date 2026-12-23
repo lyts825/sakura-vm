@@ -19,16 +19,16 @@ flowchart TD
 
 ## 入口与生命周期
 
-- `server/index.ts` 只启动应用并报告启动失败。
-- `server/application.ts` 组合数据目录归属、运行时排空、服务装配与传输入口。`application-services.ts` 持有启动阶段、准入状态、VM 所有权、协作端口和恢复目录；`application-http.ts` 和 `application-websocket.ts` 分别负责 HTTP 与 WebSocket 适配。
-- `server/application/` 按身份、套件、平台、项目、能力检查、开发与迁移、集成七类职责声明服务。装配函数接收 `SystemServices` 与必要的开关或回调；服务实例通过各工厂的依赖解析器取得。套件提供者先就绪，再激活插件，之后装配消费插件能力的服务。模块拆分保留原有 78 个生命周期声明及登记顺序，所有权和关闭仍由统一管理器负责。业务模块不能反向导入装配阶段。
+- `apps/controller/src/index.ts` 只启动应用并报告启动失败。
+- `apps/controller/src/application.ts` 组合数据目录归属、运行时排空、服务装配与传输入口。`application-services.ts` 持有启动阶段、准入状态、VM 所有权、协作端口和恢复目录；`application-http.ts` 和 `application-websocket.ts` 分别负责 HTTP 与 WebSocket 适配。
+- `apps/controller/src/application/` 按身份、套件、平台、项目、能力检查、开发与迁移、集成七类职责声明服务。装配函数接收 `SystemServices` 与必要的开关或回调；服务实例通过各工厂的依赖解析器取得。套件提供者先就绪，再激活插件，之后装配消费插件能力的服务。模块拆分保留原有 78 个生命周期声明及登记顺序，所有权和关闭仍由统一管理器负责。业务模块不能反向导入装配阶段。
 - `ServiceLifecycle` 检查 `requires` 的缺失与循环，执行 `create → initialize`，初始化成功后 `SystemServices` 才向 Broker 和插件目录发布。`lateRequires` 声明仅在整体就绪后使用的回调依赖，开放入口前统一核验，排空后拒绝新的回调业务；`disposeRequires` 声明已准入工作在排空时仍需保留的依赖。关闭按真实生命周期依赖倒序；独立服务沿用排空阶段，失败消费者保留其依赖供原清理回执重试。协作宿主入口在整体装配就绪前拒绝业务请求。
-- `server/network/` 是始终启用的网络核心；启动时预检 worker，退出先 drain，待插件与 VM 清理后关闭连接和网络子进程。
-- `server/http-machines.ts` 处理基础实例 API，只能在宿主鉴权、授权、会话锁与维护检查之后调用。
+- `apps/controller/src/network/` 是始终启用的网络核心；启动时预检 worker，退出先 drain，待插件与 VM 清理后关闭连接和网络子进程。
+- `apps/controller/src/http-machines.ts` 处理基础实例 API，只能在宿主鉴权、授权、会话锁与维护检查之后调用。
 - 系统服务默认 `startup: 'required'`。安全、身份、策略及官方插件必需服务保持启动必需；明确标记的 12 项附属服务可降级，失败先清理原实例，未确认清理保留 `cleanup-pending` 与依赖。插件中心显示真实失败状态，相关 API 返回 `SERVICE_UNAVAILABLE`；缺失必需、延迟或清理依赖的消费者不能伪装就绪。
 - `core-http-handlers.ts` 组合公共登录、账户、项目、附属功能、系统诊断、宿主能力和插件管理处理器；领域处理器显式登记操作 ID，只声明所需服务端口。`application-http.ts` 负责传输、准入、审计与结果回执。未选官方插件只登记其禁用路由，不导入实现；启用模块在激活时验证处理器，CI 仍检查全部插件。
-- `server/resource-scope.ts` 在资源构造后、异步初始化前登记清理。启动失败和正常退出使用同一登记表；服务装配同时登记物理依赖，清理失败会保留其所需插件、VM、网络等资源，独立资源继续收尾。VM 管理器接管运行时后，撤销运行时的独立登记，避免重复关闭。
-- `server/operation-scope.ts` 提供操作计数和请求取消范围。进入操作取得可重复释放的凭证，请求结束在 `finally` 中释放；请求断开会取消工作并移除监听器。鉴权和业务准入仍在各自边界执行。
+- `apps/controller/src/resource-scope.ts` 在资源构造后、异步初始化前登记清理。启动失败和正常退出使用同一登记表；服务装配同时登记物理依赖，清理失败会保留其所需插件、VM、网络等资源，独立资源继续收尾。VM 管理器接管运行时后，撤销运行时的独立登记，避免重复关闭。
+- `apps/controller/src/operation-scope.ts` 提供操作计数和请求取消范围。进入操作取得可重复释放的凭证，请求结束在 `finally` 中释放；请求断开会取消工作并移除监听器。鉴权和业务准入仍在各自边界执行。
 
 ## 操作入口
 
@@ -36,7 +36,7 @@ flowchart TD
 
 请求开始时捕获凭证、项目和原 VM 运行身份，在读取正文后以及任务、进程、存储等资源排队结束后重新核对权限、维护状态和身份。长连接沿用撤权关闭协议；启停等生命周期操作允许自身推进状态，不复用旧运行身份。权限复核读取最后原子发布的元数据，避免持有资源时反向等待自身的配置写队列。guest interop 保留专用认证，并在宿主进程获准后重验令牌、程序配置和 EXE 摘要。
 
-当前 9,316 个 HTTP 操作均声明无正文、JSON、表单或二进制请求传输，以及对应 query/header 和公开响应契约；SAML 等入口保留其原协议解析。响应写出前统一核对结构、状态和媒体，6 个 WebSocket 通道声明方向、编码和尺寸界限。`shared/contracts/api-client.generated.ts` 从同一目录生成请求、响应与路径类型，SDK 与类型客户端共用请求编码；动态扩展数据使用明确的 JSON 值类型。`shared/api-client.ts` 适配已有鉴权与取消传输，生成文件差异检查已纳入插件门禁。内部 unknown 参数与动态业务字段不代表已拥有固定领域结构。
+当前 9,316 个 HTTP 操作均声明无正文、JSON、表单或二进制请求传输，以及对应 query/header 和公开响应契约；SAML 等入口保留其原协议解析。响应写出前统一核对结构、状态和媒体，6 个 WebSocket 通道声明方向、编码和尺寸界限。`packages/contracts/src/contracts/api-client.generated.ts` 从同一目录生成请求、响应与路径类型，SDK 与类型客户端共用请求编码；动态扩展数据使用明确的 JSON 值类型。`packages/contracts/src/api-client.ts` 适配已有鉴权与取消传输，生成文件差异检查已纳入插件门禁。内部 unknown 参数与动态业务字段不代表已拥有固定领域结构。
 
 操作结果回执分别记录业务 outcome、是否进入业务、响应校验、审计和交付状态。响应或审计失败不覆盖原业务错误，也不证明业务没有执行；客户端可通过 `GET /api/operation-results/{correlationId}` 查询当前账户/会话的原结果后，再决定是否按领域协议重试。
 
@@ -46,13 +46,13 @@ JSON 写操作在分配回执前有界读取、校验正文，处理器复用同
 
 ## 契约与公共原语
 
-`shared/contracts/` 存放 VM、任务与控制面数据契约。契约不能依赖 Node.js 或服务实现。错误类型和输入路径校验分别位于 `shared/errors.ts` 与 `shared/paths.ts`；宿主的数据路径、环境配置和磁盘目录映射属于 `server/paths.ts`。
+`packages/contracts/src/contracts/` 存放 VM、任务与控制面数据契约。契约不能依赖 Node.js 或服务实现。错误类型和输入路径校验分别位于 `packages/contracts/src/errors.ts` 与 `packages/contracts/src/paths.ts`；宿主的数据路径、环境配置和磁盘目录映射属于 `apps/controller/src/paths.ts`。
 
-`shared/catalogs/` 保存自动化、工程与平台功能的纯目录和展示类型。功能聚合服务仍执行原有业务流程，目录消费者无需加载这些服务。
+`packages/contracts/src/catalogs/` 保存自动化、工程与平台功能的纯目录和展示类型。功能聚合服务仍执行原有业务流程，目录消费者无需加载这些服务。
 
-POSIX 参数转义位于 `server/shell.ts`，项目配置和版本指纹位于 `server/project-config.ts`。调用者直接导入这些模块，不通过文件服务或工作区服务获取公共函数。
+POSIX 参数转义位于 `apps/controller/src/shell.ts`，项目配置和版本指纹位于 `apps/controller/src/project-config.ts`。调用者直接导入这些模块，不通过文件服务或工作区服务获取公共函数。
 
-`server/model.ts`、原桌面偏好入口及原业务模块中的相关导出继续作为兼容入口，供现有脚本、测试和外部调用使用。
+`apps/controller/src/model.ts`、原桌面偏好入口及原业务模块中的相关导出继续作为兼容入口，供现有脚本、测试和外部调用使用。
 
 ## 插件服务
 
@@ -67,7 +67,7 @@ const commands = host.use(services.commands);
 
 `PluginManager` 是统一管理入口，`PluginDirectory` 是实际状态的唯一来源；`PluginRuntime` 执行可信模块生命周期，`Features` 只保留组合入口名称。官方、社区和必需系统服务分别使用 `official:`、`community:`、`system:` 身份。每次激活固定版本、产物 SHA-256、代次、权限、取消信号与资源作用域。用户期望选择与实际状态分别展示，官方选择变更仍明确提示重启。
 
-`server/service-contracts/v1.ts` 独立定义版本化接口，不导入服务实现；`ServiceRef` 绑定稳定契约 ID，运行时描述符只从这些接口生成。实现类新增公开方法不会扩大跨插件接口，Broker 不按类名发现成员。消费者必须声明直接依赖；可选发现不增加卸载阻挡，实际在途调用由消费者和提供者的作用域共同观察。两端原代实例取得只读、可撤销的句柄，嵌套对象、缓存方法和原清理回执仍受控。每次调用与资源出队都检查权限、代次及原操作身份。提供者重新激活不会恢复旧句柄。
+`apps/controller/src/service-contracts/v1.ts` 独立定义版本化接口，不导入服务实现；`ServiceRef` 绑定稳定契约 ID，运行时描述符只从这些接口生成。实现类新增公开方法不会扩大跨插件接口，Broker 不按类名发现成员。消费者必须声明直接依赖；可选发现不增加卸载阻挡，实际在途调用由消费者和提供者的作用域共同观察。两端原代实例取得只读、可撤销的句柄，嵌套对象、缓存方法和原清理回执仍受控。每次调用与资源出队都检查权限、代次及原操作身份。提供者重新激活不会恢复旧句柄。
 
 插件网络能力通过 `ctx.networking` 获得，身份与插件作用域由宿主分配，随插件取消和退出回收。可选 `network` 插件的网络档案等业务服务与必需网络核心各有生命周期，停用前者不会移除后者。
 
@@ -107,7 +107,7 @@ VM 网络由另一组 Node worker 管理无客户机 CPU 的 QEMU user/slirp 后
 
 `PluginGeneration` 按来源、插件身份、代次、权限与产物维护独立取消范围。资源缓存同时记录请求消费方与路由提供方，插件变化只清理相关分区；会话切换仍清理整个会话。插件页面、标签、开发面板和社区扩展使用独立错误边界，重试只重新创建失败的界面入口；旧代异步结果在提交前再次检查，基础终端与导航不随插件故障重建。
 
-`src/main.tsx` 负责样式、语言包和应用挂载。`src/app/App.tsx` 组合页面、导航与交互；实例表单和通用界面元素各自维护。
+`apps/web/src/main.tsx` 负责样式、语言包和应用挂载。`apps/web/src/app/App.tsx` 组合页面、导航与交互；实例表单和通用界面元素各自维护。
 
 `useControllerState` 统一实例数据、控制面状态、事件刷新、请求去重和响应顺序保护。导航、插件中心和面板消费宿主已发布且运行中的贡献；插件目录代次变化时取消请求、失效缓存并忽略旧响应。`useProjectSelection` 管理按 VM 保存的项目选择、加载取消与重试。会话凭证仍由 `controller-session.ts` 管理；插件界面保持懒加载。
 
@@ -115,7 +115,7 @@ VM 网络由另一组 Node worker 管理无客户机 CPU 的 QEMU user/slirp 后
 
 ## 系统资源治理
 
-公共资源治理位于 `server/host-runtime/`。同一进程内的 `hostRuntime` 原子预留多种资源预算，提供有界等待、按所有者公平准入、取消与超时、控制通道预留及资源诊断。分区额度仅在有活动或等待引用时保留；等待期间不占用部分预算。取消不会自动归还已经授予的额度，所有者确认实际清理后才调用 `release()`；无法确认清理的资源保持 `cleanup-pending`。
+公共资源治理位于 `apps/controller/src/host-runtime/`。同一进程内的 `hostRuntime` 原子预留多种资源预算，提供有界等待、按所有者公平准入、取消与超时、控制通道预留及资源诊断。分区额度仅在有活动或等待引用时保留；等待期间不占用部分预算。取消不会自动归还已经授予的额度，所有者确认实际清理后才调用 `release()`；无法确认清理的资源保持 `cleanup-pending`。
 
 `ResourceScope` 登记服务所有权，支持子作用域、命名关闭阶段与显式重试失败清理；成功释放的资源不会重复清理。执行身份采用不可变异步上下文，现有审计 span 将 trace、调用者和项目身份带入资源登记。`GET /api/host-runtime` 在现有会话与账户权限之后提供管理员诊断，包含预算、等待、活动与近期资源，不收集执行参数或凭据。
 
@@ -149,7 +149,7 @@ VM 网络由另一组 Node worker 管理无客户机 CPU 的 QEMU user/slirp 后
 
 资源检查进一步拒绝适配器以外的 `child_process` 和 Worker 构造、普通服务的周期定时器、插件直接导入私有资源入口，以及未经审核的直接 JSON 发布和旧 S3 Upload 管线。HA、会话安全期限与专用恢复票据采用精确文件清单保留原协议；新增例外必须有明确领域理由。原生长连接通过预算已授予的同步 `spawnObserved` 能力构造，缺少准入上下文时不能启动进程。静态规则用于发现常见源码绕行，不能验证任意生成代码。
 
-插件边界检查覆盖 `plugins/` 入口及 `server/` 业务实现，拒绝业务导入原始 `Machines`、模块顶层 Jobs、重复终端后端、单值全局拦截器和插件导入宿主权限/路径适配器。宿主适配器的固定清单是基础设施边界，业务兼容豁免为零。`plugins:check` 同时验证公共成员目录、贡献声明、精确版本、加载器和 Schema 同步。
+插件边界检查覆盖 `plugins/` 入口及 `apps/controller/src/` 业务实现，拒绝业务导入原始 `Machines`、模块顶层 Jobs、重复终端后端、单值全局拦截器和插件导入宿主权限/路径适配器。宿主适配器的固定清单是基础设施边界，业务兼容豁免为零。`plugins:check` 同时验证公共成员目录、贡献声明、精确版本、加载器和 Schema 同步。
 
 结构调整应复用项目身份、配置捕获、迁移、传输、插件隔离和浏览器回归。宿主资源范围另有初始化失败、清理失败、所有权转移和操作计数测试。
 

@@ -35,15 +35,15 @@ assert.equal(records[0].distro, 'debian');
 process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-const { vmDir } = await import('../server/model.ts');
-const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
 const { ProjectDirectoryMigrations, directoryMigrationHelper } =
-  await import('../server/project-directory-migration.ts');
-const { quote } = await import('../server/files.ts');
+  await import('../apps/controller/src/project-directory-migration.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
 const assets = join(root, 'identity-sources');
 const source = await projectIdentitySources(assets);
 assert.equal(source.manifest.build, originalProof.identityBuild.build);
@@ -68,7 +68,7 @@ const proof: any = {
   scope: 'owned root bind mount preview refusal; original 66dd fixture only',
   helperSha256: createHash('sha256').update(directoryMigrationHelper).digest('hex'),
   sourceSha256: createHash('sha256')
-    .update(await readFile(join(workspace, 'server/project-directory-migration.ts')))
+    .update(await readFile(join(workspace, 'apps/controller/src/project-directory-migration.ts')))
     .digest('hex'),
   cases: [],
 };

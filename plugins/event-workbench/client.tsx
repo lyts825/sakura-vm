@@ -1,6 +1,6 @@
-import type { PluginPageProps } from '../../src/plugin-client';
-import { EventLabPanel } from '../../src/EventLabPanel';
-import '../../src/plugin-fonts.css';
+import type { PluginPageProps } from '../../apps/web/src/plugin-client';
+import { EventLabPanel } from '../../apps/web/src/EventLabPanel';
+import '../../apps/web/src/plugin-fonts.css';
 const Page = ({ request, token }: PluginPageProps) => (
   <EventLabPanel request={request} accessEpoch={token} authorized={!!token} />
 );

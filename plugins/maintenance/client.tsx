@@ -4,14 +4,14 @@
  * 详细范围（中文）：公开入口包括 StoragePanel, MaintenancePanel, tabs；职责覆盖实例诊断、磁盘扩容与整理的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include StoragePanel, MaintenancePanel, tabs. The scope covers UI interaction and state presentation for VM diagnostics, disk growth and maintenance. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDateTime } from '../../src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { DiagnosticView, DiskMaintenancePolicy, DiskMaintenanceView, StorageView } from './contracts.ts';
-import { saveText } from '../../src/export-file';
-import type { FeatureProps, Request } from '../../src/feature-shared';
-import { Feedback, formatBytes, JobLog, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
+import { saveText } from '../../apps/web/src/export-file';
+import type { FeatureProps, Request } from '../../apps/web/src/feature-shared';
+import { Feedback, formatBytes, JobLog, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
 import { CleanupPanel } from './cleanup-panel.tsx';
 
 /**

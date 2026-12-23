@@ -4,7 +4,7 @@
  * 详细范围（中文）：公开入口包括 manifest；职责覆盖声明计划启停、资源采样与告警的依赖、服务、准入策略和界面贡献，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include manifest. The scope covers declarations of dependencies, services, admission policy and UI contributions for scheduled start/stop, resource sampling and alerts. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
 
 export const manifest = definePlugin({
   id: 'automation-scheduler',

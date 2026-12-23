@@ -5,7 +5,7 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: initial endpoint absence retries but permanent authority refusal rolls back immediately; typed adapter waiting can authorize retry only for an uncommitted probe.
  */
-import { projectMetadataFile } from '../server/project-catalog.ts';
+import { projectMetadataFile } from '../apps/controller/src/project-catalog.ts';
 import test, { after, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -14,12 +14,12 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import type { Machines as MachinesType } from '../server/machines.ts';
-import type { Project, Workspaces as WorkspacesType } from '../server/workspaces.ts';
-import type { ProjectDesktopRecord } from '../server/project-service-scope.ts';
+import type { Machines as MachinesType } from '../apps/controller/src/machines.ts';
+import type { Project, Workspaces as WorkspacesType } from '../apps/controller/src/workspaces.ts';
+import type { ProjectDesktopRecord } from '../apps/controller/src/project-service-scope.ts';
 
 import { fixture, projectVersion, ProjectDesktops, ProjectDesktopScope, DesktopBindings, projectDesktopBindingSchema, desktopProjectCommand, desktopAdapterSource, desktopUidCommand, desktopProjectPrepare, desktopProjectEnvironment, desktopProjectImePrepare, desktopProjectImeCommand, projectIdentityPayload, assertProjectTerminalsStopped, vmDir, AppError, defaultDesktopPreferences } from './desktop-identity-fixture.ts';
-import { desktopProjectControl, type DesktopControlProof } from '../server/desktop-project-control.ts';
+import { desktopProjectControl, type DesktopControlProof } from '../apps/controller/src/desktop-project-control.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

@@ -1,8 +1,8 @@
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { evaluationHttpSchemas } from '../../shared/contracts/evaluation-http.ts';
-import { evaluationRouteMetadata } from '../../shared/contracts/evaluation-routes.generated.ts';
-import { EvaluationReports } from '../../server/evaluation-studio.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { evaluationHttpSchemas } from '../../packages/contracts/src/contracts/evaluation-http.ts';
+import { evaluationRouteMetadata } from '../../packages/contracts/src/contracts/evaluation-routes.generated.ts';
+import { EvaluationReports } from '../../apps/controller/src/evaluation-studio.ts';
 import { services } from './services.ts';
 import { services as datasetsServices } from '../evaluation-datasets/services.ts';
 import { services as runnersServices } from '../evaluation-runners/services.ts';

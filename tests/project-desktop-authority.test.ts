@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
-import { desktopAuthoritySource } from '../server/desktop-project-authority.ts';
-import { desktopAdapterSource } from '../server/desktop-project-control.ts';
+import { desktopAuthoritySource } from '../apps/controller/src/desktop-project-authority.ts';
+import { desktopAdapterSource } from '../apps/controller/src/desktop-project-control.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

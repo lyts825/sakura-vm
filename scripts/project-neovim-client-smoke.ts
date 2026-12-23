@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { quote } from '../server/files.ts';
+import { quote } from '../apps/controller/src/files.ts';
 
 const run = promisify(execFile);
 type Project = { id: string; name: string; path: string; alias: string };

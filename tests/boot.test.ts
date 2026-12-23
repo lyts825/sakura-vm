@@ -16,7 +16,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { createServer, type Socket } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Engine } from '../server/runtime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 import ssh2 from 'ssh2';
 const { Server: SshServer } = ssh2;
 
@@ -25,12 +25,12 @@ process.env.SAKURA_DATA_DIR = root;
 const owner = randomUUID();
 const ownerFile = join(root, '.fixture-owner');
 await writeFile(ownerFile, owner, { flag: 'wx' });
-const { DATA, createSchema, vmDir } = await import('../server/model.ts');
+const { DATA, createSchema, vmDir } = await import('../apps/controller/src/model.ts');
 assert.equal(DATA, root, 'boot tests may only use their own temporary data directory');
 const { fakeVmNetwork } = await import('./support/fake-vm-network.ts');
-const { createSshKey } = await import('../server/seed.ts');
-const { freePort } = await import('../server/qmp.ts');
-const { Machines } = await import('../server/machines.ts');
+const { createSshKey } = await import('../apps/controller/src/seed.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
 const key = createSshKey();
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));

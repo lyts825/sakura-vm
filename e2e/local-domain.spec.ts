@@ -11,11 +11,11 @@ import { createServer, type Server } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { HttpIngress } from '../server/http-ingress.ts';
-import { IngressCertificates } from '../server/ingress-certificates.ts';
-import { Machines } from '../server/machines.ts';
-import { createSchema } from '../server/model.ts';
-import type { Engine } from '../server/runtime.ts';
+import { HttpIngress } from '../apps/controller/src/http-ingress.ts';
+import { IngressCertificates } from '../apps/controller/src/ingress-certificates.ts';
+import { Machines } from '../apps/controller/src/machines.ts';
+import { createSchema } from '../apps/controller/src/model.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 /**
  * 中文功能：提供可控的失败路径，使调用者的拒绝、保留或恢复行为能够被断言。

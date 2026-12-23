@@ -1,5 +1,5 @@
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { evaluationRoutes, evaluationHttp } from '../../shared/contracts/evaluation-routes.generated.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { evaluationRoutes, evaluationHttp } from '../../packages/contracts/src/contracts/evaluation-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'evaluation-scorers',
   name: '评测评分',

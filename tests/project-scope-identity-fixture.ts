@@ -7,14 +7,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mock } from 'node:test';
-import type { Machines } from '../server/machines.ts';
-import { AppError } from '../server/model.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { AppError } from '../apps/controller/src/model.ts';
 import { ProjectIdentities, projectIdentityPayload, type ProjectIdentity, type ProjectIdentityRun,
   type ProjectIdentityExecution, type ProjectIdentityNetwork, type ProjectIdentityNetworkLease,
-  type ProjectIdentityNetworkRelease } from '../server/project-identity.ts';
-import { ProjectRunScopes } from '../server/project-run-scope.ts';
-import type { Project } from '../server/workspaces.ts';
-import type { ProjectMainRecord, ProjectServiceRecord } from '../server/project-service-scope.ts';
+  type ProjectIdentityNetworkRelease } from '../apps/controller/src/project-identity.ts';
+import { ProjectRunScopes } from '../apps/controller/src/project-run-scope.ts';
+import type { Project } from '../apps/controller/src/workspaces.ts';
+import type { ProjectMainRecord, ProjectServiceRecord } from '../apps/controller/src/project-service-scope.ts';
 
 type Record = ProjectMainRecord | ProjectServiceRecord;
 type Context = ReturnType<typeof scopeIdentityFixture>;

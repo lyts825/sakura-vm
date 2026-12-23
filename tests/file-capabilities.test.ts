@@ -13,8 +13,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { ResumableUploads, UPLOAD_CHUNK_BYTES } from '../server/resumable-uploads.ts';
-import { previewFile, csvRows } from '../server/file-preview.ts';
+import { ResumableUploads, UPLOAD_CHUNK_BYTES } from '../apps/controller/src/resumable-uploads.ts';
+import { previewFile, csvRows } from '../apps/controller/src/file-preview.ts';
 
 const id = '11111111-1111-4111-8111-111111111111';
 /**

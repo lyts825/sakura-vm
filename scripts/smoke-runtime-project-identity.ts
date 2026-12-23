@@ -41,15 +41,15 @@ assert.equal(freeze.frozen, true, 'Wait for both runtime and guest-task owners t
 /** 对传入内容计算 SHA-256 十六进制摘要，供夹具完整性和前后状态比较；不修改输入。
  * Compute a hexadecimal SHA-256 digest of the input for fixture integrity/before-and-after comparison without mutating it. */
 const digest = (input: Buffer | string) => createHash('sha256').update(input).digest('hex');
-const requiredSources = ['server/runtime-versions.ts', 'server/runtime-probe.ts', 'server/runtime-config.ts',
-  'server/runtime-install.ts', 'server/workspaces.ts',
-  'server/guest-task.ts', 'server/project-run-scope.ts', 'server/project-identity.ts', 'server/project-main.ts',
-  'server/project-services.ts', 'server/project-service-scope.ts', 'server/project-directory-migration.ts',
-  'server/project-terminals.ts', 'server/jobs.ts', 'plugins/runtimes/server.ts',
+const requiredSources = ['apps/controller/src/runtime-versions.ts', 'apps/controller/src/runtime-probe.ts', 'apps/controller/src/runtime-config.ts',
+  'apps/controller/src/runtime-install.ts', 'apps/controller/src/workspaces.ts',
+  'apps/controller/src/guest-task.ts', 'apps/controller/src/project-run-scope.ts', 'apps/controller/src/project-identity.ts', 'apps/controller/src/project-main.ts',
+  'apps/controller/src/project-services.ts', 'apps/controller/src/project-service-scope.ts', 'apps/controller/src/project-directory-migration.ts',
+  'apps/controller/src/project-terminals.ts', 'apps/controller/src/jobs.ts', 'plugins/runtimes/server.ts',
   'native/project-identity/controller.py', 'native/project-identity/launcher.c', 'native/project-identity/protocol.h'];
 for (const source of requiredSources) assert.match(freeze.sourceSha256?.[source] || '', /^[a-f0-9]{64}$/);
 for (const [source, expected] of Object.entries(freeze.sourceSha256) as [string, string][]) {
-  assert.ok(/^(server|plugins|native)\/[A-Za-z0-9/_.-]+$/.test(source));
+  assert.ok(/^(apps\/controller\/src|plugins|native)\/[A-Za-z0-9/_.-]+$/.test(source));
   assert.ok(source.split('/').every(part => part && !['.', '..'].includes(part)));
   assert.match(expected, /^[a-f0-9]{64}$/);
   assert.equal(digest(await readFile(join(workspace, source))), expected, 'Source is not frozen: ' + source);
@@ -95,19 +95,19 @@ process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
 process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images',
   { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro]!);
-const { projectMetadataFile } = await import('../server/project-catalog.ts');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces, projectVersion } = await import('../server/workspaces.ts');
-const { RuntimeVersions, runtimeBin } = await import('../server/runtime-versions.ts');
-const { runtimeInstallCommand, parseRuntimeInstall } = await import('../server/runtime-install.ts');
-const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-const { ProjectRunScopes, projectIdentityTask } = await import('../server/project-run-scope.ts');
-const { guestTaskControlPaths, guestTaskControlRoot } = await import('../server/guest-task.ts');
-const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-const { ProjectMainScope } = await import('../server/project-service-scope.ts');
+const { projectMetadataFile } = await import('../apps/controller/src/project-catalog.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces, projectVersion } = await import('../apps/controller/src/workspaces.ts');
+const { RuntimeVersions, runtimeBin } = await import('../apps/controller/src/runtime-versions.ts');
+const { runtimeInstallCommand, parseRuntimeInstall } = await import('../apps/controller/src/runtime-install.ts');
+const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+const { ProjectRunScopes, projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
+const { guestTaskControlPaths, guestTaskControlRoot } = await import('../apps/controller/src/guest-task.ts');
+const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+const { ProjectMainScope } = await import('../apps/controller/src/project-service-scope.ts');
 const { route: runtimeRoute } = await import('../plugins/runtimes/server.ts');
-const { quote } = await import('../server/files.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
 type RuntimeView = { selected: Record<string, string>; declared: Record<string, string>; actual: { node: string; python: string };
   probe: { state: string; checkedAt: string | null; configVersion: string | null; bootId: string | null; errorCode?: string } };
 type RuntimeApi = { /** 按实例和可选信号读取缓存运行时视图，GET 不触发来宾探测或安装。

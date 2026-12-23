@@ -19,7 +19,7 @@ for(const [index,id] of ids.entries()) {
   packs.push({id,name,alias,prefix:members[0].id.split('-')[0],group:index<7?'data':index<14?'creation':'engineering',root:members[0].id,members});
 }
 if(packs.flatMap(p=>p.members).length!==285)throw new Error('插件数量不符');
-await writeFile(new URL('../shared/seventh-catalog.json',import.meta.url),JSON.stringify(packs,null,2)+'\n');
+await writeFile(new URL('../packages/contracts/src/seventh-catalog.json',import.meta.url),JSON.stringify(packs,null,2)+'\n');
 const membersGuide=[
   '# 第七批插件成员目录',
   '',

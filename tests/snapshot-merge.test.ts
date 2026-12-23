@@ -7,8 +7,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planSnapshotMerge } from '../server/snapshot-merge.ts';
-import type { SnapshotDiffFile } from '../shared/snapshot-diff.ts';
+import { planSnapshotMerge } from '../apps/controller/src/snapshot-merge.ts';
+import type { SnapshotDiffFile } from '../packages/contracts/src/snapshot-diff.ts';
 
 /**
  * 中文功能：完成本组用例中的受控步骤；效果通过调用记录、状态或断言观察。

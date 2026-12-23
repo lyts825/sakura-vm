@@ -29,10 +29,10 @@ import { mockS3 } from '../scripts/support/mock-s3.ts';
 test('S3 target checks, multipart upload, integrity, restore and deletion', async () => {
   const root = await mkdtemp(join(tmpdir(), 'sakura-object-test-'));
   process.env.SAKURA_DATA_DIR = join(root, 'data');
-  const { ObjectBackup } = await import('../server/object-backup.ts');
-  const { verifyBackup } = await import('../server/backups.ts');
-  const { storageRuntime } = await import('../server/storage-runtime.ts');
-  const { vmDir } = await import('../server/model.ts');
+  const { ObjectBackup } = await import('../apps/controller/src/object-backup.ts');
+  const { verifyBackup } = await import('../apps/controller/src/backups.ts');
+  const { storageRuntime } = await import('../apps/controller/src/storage-runtime.ts');
+  const { vmDir } = await import('../apps/controller/src/model.ts');
   const id = randomUUID(), backupId = randomUUID(), restoredId = randomUUID();
   const payload = Buffer.alloc(9 * 1024 * 1024, 0x61);
   const manifest = Buffer.from(JSON.stringify({ sha256: createHash('sha256').update(payload).digest('hex') }));

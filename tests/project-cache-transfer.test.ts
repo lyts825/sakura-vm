@@ -13,16 +13,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import type { Machines } from '../server/machines.ts';
-import { AppError } from '../server/model.ts';
-import { projectSchema, type Project } from '../server/workspaces.ts';
-import type { ProjectIdentityRun } from '../server/project-identity.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { projectSchema, type Project } from '../apps/controller/src/workspaces.ts';
+import type { ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
 import { ProjectCacheTransfers, projectCachedInstallCommand, projectCacheTransferLimits,
-  type ProjectCacheTransferOptions, type ProjectCacheTransferOwner, type ProjectCacheTransferReply } from '../server/project-cache-transfer.ts';
-import { projectCacheTransferControl } from '../server/project-cache-transfer-control.ts';
-import type { ProjectTaskResourceContext, ProjectTaskResourceReceipt } from '../server/project-run-scope.ts';
-import { projectIdentityTask } from '../server/project-run-scope.ts';
-import { setVmStorageRoot } from '../server/model.ts';
+  type ProjectCacheTransferOptions, type ProjectCacheTransferOwner, type ProjectCacheTransferReply } from '../apps/controller/src/project-cache-transfer.ts';
+import { projectCacheTransferControl } from '../apps/controller/src/project-cache-transfer-control.ts';
+import type { ProjectTaskResourceContext, ProjectTaskResourceReceipt } from '../apps/controller/src/project-run-scope.ts';
+import { projectIdentityTask } from '../apps/controller/src/project-run-scope.ts';
+import { setVmStorageRoot } from '../apps/controller/src/model.ts';
 import { scopeIdentityFixture } from './project-scope-identity-fixture.ts';
 
 const projectId = '0123456789abcdef';

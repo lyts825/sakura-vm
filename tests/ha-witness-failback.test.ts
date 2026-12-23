@@ -12,10 +12,10 @@ import { mkdir, mkdtemp, readFile, rename, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:https';
 import { join, resolve } from 'node:path';
 import { generate } from 'selfsigned';
-import { HaWitness, type HaWitnessActions } from '../server/ha-witness-core.ts';
-import { HaWitnessClient } from '../server/ha-witness-client.ts';
-import { startHaWitnessServer, witnessVms } from '../server/ha-witness-server.ts';
-import { checkHaWitnessDeployment } from '../server/ha-witness-preflight.ts';
+import { HaWitness, type HaWitnessActions } from '../apps/controller/src/ha-witness-core.ts';
+import { HaWitnessClient } from '../apps/controller/src/ha-witness-client.ts';
+import { startHaWitnessServer, witnessVms } from '../apps/controller/src/ha-witness-server.ts';
+import { checkHaWitnessDeployment } from '../apps/controller/src/ha-witness-preflight.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

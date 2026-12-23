@@ -13,11 +13,11 @@ import { join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
-import { RecoveryCatalog, RECOVERY_LIMITS, type RecoveryCandidate } from '../server/recovery-catalog.ts';
-import { HostRuntime } from '../server/host-runtime/governor.ts';
-import { MetadataStore, metadataKey } from '../server/metadata-store.ts';
-import { readCommittedStore, readStore, writeStore } from '../server/local-store.ts';
-import { metadataQueueLimits, metadataQueueSnapshot, serializedMetadata } from '../server/metadata-queue.ts';
+import { RecoveryCatalog, RECOVERY_LIMITS, type RecoveryCandidate } from '../apps/controller/src/recovery-catalog.ts';
+import { HostRuntime } from '../apps/controller/src/host-runtime/governor.ts';
+import { MetadataStore, metadataKey } from '../apps/controller/src/metadata-store.ts';
+import { readCommittedStore, readStore, writeStore } from '../apps/controller/src/local-store.ts';
+import { metadataQueueLimits, metadataQueueSnapshot, serializedMetadata } from '../apps/controller/src/metadata-queue.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
@@ -417,7 +417,7 @@ await store.flush(); process.stdout.write(JSON.stringify(before));`;
       '--input-type=module',
       '-e',
       script,
-      new URL('../server/metadata-store.ts', import.meta.url).href,
+      new URL('../apps/controller/src/metadata-store.ts', import.meta.url).href,
       file,
     ],
     { windowsHide: true },

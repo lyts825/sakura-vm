@@ -12,10 +12,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { PluginDirectory } from '../server/plugin-directory.ts';
-import { PluginManager } from '../server/plugin-manager.ts';
-import type { Machines } from '../server/machines.ts';
-import { loaders } from '../server/plugins/registry.ts';
+import { PluginDirectory } from '../apps/controller/src/plugin-directory.ts';
+import { PluginManager } from '../apps/controller/src/plugin-manager.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { loaders } from '../apps/controller/src/plugins/registry.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

@@ -16,8 +16,8 @@ import test from 'node:test';
 import { generate } from 'selfsigned';
 import { WebSocketServer } from 'ws';
 import { S3Client, ListBucketsCommand } from '@aws-sdk/client-s3';
-import { NetworkRuntime, NetworkScope, networkDefaults } from '../server/network/index.ts';
-import type { VmNetworkLease } from '../server/network/vm-backend.ts';
+import { NetworkRuntime, NetworkScope, networkDefaults } from '../apps/controller/src/network/index.ts';
+import type { VmNetworkLease } from '../apps/controller/src/network/vm-backend.ts';
 
 const identity = { owner: 'adapter-review', purpose: 'test' };
 /**

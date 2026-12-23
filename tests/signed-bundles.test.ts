@@ -12,15 +12,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
-import type { Machines } from '../server/machines.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-signed-bundles-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Bundles } = await import('../server/bundles.ts');
-const { SignedBundles } = await import('../server/signed-bundles.ts');
-const { createSchema } = await import('../server/model.ts');
-const { createSshKey, seedIso } = await import('../server/seed.ts');
-const { encryptFile, importEncrypted } = await import('../server/encrypted-backups.ts');
+const { Bundles } = await import('../apps/controller/src/bundles.ts');
+const { SignedBundles } = await import('../apps/controller/src/signed-bundles.ts');
+const { createSchema } = await import('../apps/controller/src/model.ts');
+const { createSshKey, seedIso } = await import('../apps/controller/src/seed.ts');
+const { encryptFile, importEncrypted } = await import('../apps/controller/src/encrypted-backups.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 const disk = Buffer.alloc(104);

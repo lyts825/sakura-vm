@@ -11,12 +11,12 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-agent-capability-'));
 process.env.SAKURA_DATA_DIR = directory;
-const { ExtendedFeatures } = await import('../server/extended-features.ts');
+const { ExtendedFeatures } = await import('../apps/controller/src/extended-features.ts');
 const id = '39b6dd1c-b788-43a9-8958-4811e6c859ad';
 after(async () => {
   assert.equal(dirname(directory), resolve(tmpdir()));

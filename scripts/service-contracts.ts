@@ -9,14 +9,14 @@ import { assertReleasedServiceCompatibility } from './service-compatibility.ts';
 import { assertSystemServiceFactories } from './system-service-boundaries.ts';
 
 // Only independent contract declarations are inputs. Implementations never enlarge this registry.
-const sourcePath = 'server/service-contracts/v1.ts';
+const sourcePath = 'apps/controller/src/service-contracts/v1.ts';
 const config = ts.readConfigFile('tsconfig.json', ts.sys.readFile);
 const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, '.');
 const program = ts.createProgram([sourcePath], parsed.options);
 const checker = program.getTypeChecker();
 const source = program.getSourceFile(sourcePath)!;
-const contractRoot = realpathSync(resolve('server/service-contracts'));
-const sharedRoot = realpathSync(resolve('shared'));
+const contractRoot = realpathSync(resolve('apps/controller/src/service-contracts'));
+const sharedRoot = realpathSync(resolve('packages/contracts/src'));
 /** 按相对路径核对目录包含关系，兼顾 Windows 路径分隔和绝对路径逃逸。
  * Check containment through relative paths, covering Windows separators and absolute-path escape. */
 const inside = (root: string, path: string) => {
@@ -165,7 +165,7 @@ const content = '// Generated from independent versioned interfaces by scripts/s
   ' * Index capabilities by stable service ID; members/optional/methods bound public access and properties/returns identify nested services. Descriptor data does not execute methods. */\n' +
   'export const PUBLIC_SERVICE_CONTRACTS: Readonly<Record<string, ServiceContract<any>>> = ' +
   JSON.stringify(Object.fromEntries(Object.entries(descriptors).sort(([a], [b]) => a.localeCompare(b))), null, 2) + ';\n';
-const target = 'server/public-service-members.ts';
+const target = 'apps/controller/src/public-service-members.ts';
 if (process.argv.includes('--check')) {
   if (await readFile(target, 'utf8') !== content)
     throw new Error('Service descriptors are stale: npx tsx scripts/service-contracts.ts');

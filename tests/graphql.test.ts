@@ -5,12 +5,12 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: GraphQL executes aliases, variables, named operations, fragments and full inventory pagination with one snapshot; normal introspection works without reading host data and does not reveal private contracts.
  */
-import type { JobsV1 } from '../server/service-contracts/v1.ts';
+import type { JobsV1 } from '../apps/controller/src/service-contracts/v1.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getIntrospectionQuery } from 'graphql';
-import { GraphApi, graphqlInfo, graphqlLimits, querySnapshot } from '../server/graphql-api.ts';
-import type { Machines } from '../server/machines.ts';
+import { GraphApi, graphqlInfo, graphqlLimits, querySnapshot } from '../apps/controller/src/graphql-api.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const machines = {
   records: new Map(

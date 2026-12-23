@@ -6,8 +6,8 @@
  * 重点情景 / Key scenarios: Git conflict choices show deleted and retained sides and submit reviewed index tokens; remote controls select the upstream, submit explicit targets and stay busy before polling catches up.
  */
 import { expect, test, type Page } from '@playwright/test';
-import type { GitChange } from '../shared/git';
-import type { JobView } from '../server/jobs';
+import type { GitChange } from '../packages/contracts/src/git';
+import type { JobView } from '../apps/controller/src/jobs';
 
 const vmId = '11111111-1111-4111-8111-111111111111';
 

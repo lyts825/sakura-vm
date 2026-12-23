@@ -4,21 +4,21 @@
  * 详细范围（中文）：公开入口包括 activate, route, httpHandlers, responseContracts；职责覆盖装配实例诊断、磁盘扩容与整理的服务，发布清单中声明的操作并随插件关闭清理，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include activate, route, httpHandlers, responseContracts. The scope covers service composition for VM diagnostics, disk growth and maintenance, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as maintenanceServices } from './services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
 
-import { AppError } from '../../shared/errors.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 
-import { Maintenance } from '../../server/maintenance.ts';
-import { retryTarget } from '../../server/plugins/retry.ts';
-import { CleanupPlans } from '../../server/cleanup-plan.ts';
-import { backupBlocks } from '../../server/backup-blocks.ts';
-import { maintenanceActions } from '../../server/delegated-maintenance.ts';
+import { Maintenance } from '../../apps/controller/src/maintenance.ts';
+import { retryTarget } from '../../apps/controller/src/plugins/retry.ts';
+import { CleanupPlans } from '../../apps/controller/src/cleanup-plan.ts';
+import { backupBlocks } from '../../apps/controller/src/backup-blocks.ts';
+import { maintenanceActions } from '../../apps/controller/src/delegated-maintenance.ts';
 
 const cleanupCenters = new WeakMap<PluginContext, CleanupPlans>();
 
@@ -153,7 +153,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   'cleanup.providers': route,
   'cleanup.preview': route,
   'cleanup.execute': route,

@@ -1,9 +1,9 @@
 /** 汇总功能实现与验收状态，生成未完成功能清单文档；目录读取与报告生成本身不代表功能测试通过。
  * Summarize feature implementation and acceptance states into the unfinished-feature document; report generation itself does not prove feature tests passed. */
 import { readFile, writeFile } from 'node:fs/promises';
-import { featureCatalogView } from '../server/feature-suite.ts';
-import { extendedFeatureCatalog } from '../server/extended-features.ts';
-import { nextFeatureCatalog } from '../server/next-features.ts';
+import { featureCatalogView } from '../apps/controller/src/feature-suite.ts';
+import { extendedFeatureCatalog } from '../apps/controller/src/extended-features.ts';
+import { nextFeatureCatalog } from '../apps/controller/src/next-features.ts';
 
 /** 把固定六列功能行转为字段对象，保持 ID、优先级和状态与目录一一对应。
  * Convert fixed six-column feature rows to named objects, preserving ID/priority/state correspondence. */
@@ -12,9 +12,9 @@ const convert = (rows: readonly (readonly string[])[]) =>
     id, name, category, priority, summary, state,
   }));
 const groups = [
-  { name: '第一批', file: 'server/feature-suite.ts', rows: featureCatalogView() },
-  { name: '第二批', file: 'server/extended-features.ts', rows: convert(extendedFeatureCatalog) },
-  { name: '第三批', file: 'server/next-features.ts', rows: convert(nextFeatureCatalog) },
+  { name: '第一批', file: 'apps/controller/src/feature-suite.ts', rows: featureCatalogView() },
+  { name: '第二批', file: 'apps/controller/src/extended-features.ts', rows: convert(extendedFeatureCatalog) },
+  { name: '第三批', file: 'apps/controller/src/next-features.ts', rows: convert(nextFeatureCatalog) },
 ];
 const all = groups.flatMap((group) => group.rows);
 const unfinished = all.filter((item) => item.state !== 'available');

@@ -11,9 +11,9 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import ssh2, { type Client, type ClientChannel } from 'ssh2';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { X11ClipboardSession } from '../shared/x11-clipboard.ts';
-import type { AppReceipt } from '../server/single-app-sandbox.ts';
-import { defaultClipboardRule, type ClipboardRule } from '../shared/clipboard-policy.ts';
+import type { X11ClipboardSession } from '../packages/contracts/src/x11-clipboard.ts';
+import type { AppReceipt } from '../apps/controller/src/single-app-sandbox.ts';
+import { defaultClipboardRule, type ClipboardRule } from '../packages/contracts/src/clipboard-policy.ts';
 import { LinuxDesktopOwnedFixture, captureDesktopSources, closeOwnedDesktopSshClient, desktopFixtureParent, desktopFixtureSource, ownedDesktopBootstrapTimeout, parseOwnedDesktopBootstrapReply, sha256 } from './linux-desktop-owned-fixture.ts';
 import { probeOwnedDesktopRfb } from './linux-desktop-rfb-probe.ts';
 
@@ -506,9 +506,9 @@ async function run(transport: 'x11' | 'wayland') {
     provisioning: 'COW of already installed Debian KDE; new VM, SSH key, host catalog, projects and authority. No old binding/run adoption.',
     engine: 'test-only direct TCG; skips accelerator startup probe; production Machines/task/migration/Desktop/clipboard unchanged',
     client: { node: process.version, execArgv: process.execArgv, nodeOptions: process.env.NODE_OPTIONS || '' } };
-  let machines: import('../server/machines.ts').Machines | undefined;
-  let spaces: import('../server/workspaces.ts').Workspaces | undefined;
-  let desktops: import('../server/desktop.ts').Desktops | undefined;
+  let machines: import('../apps/controller/src/machines.ts').Machines | undefined;
+  let spaces: import('../apps/controller/src/workspaces.ts').Workspaces | undefined;
+  let desktops: import('../apps/controller/src/desktop.ts').Desktops | undefined;
   let oldKey: Buffer | undefined;
   const clientClosures = new Map<Client, Promise<void>>(), clients = new Set<Client>();
   const clientStates = new Map<Client, { row: any; complete: /**
@@ -524,7 +524,7 @@ async function run(transport: 'x11' | 'wayland') {
   let alpha: any, beta: any;
   const activeApps = new Set<string>();
   const activeSingleApps = new Set<string>();
-  const reloadedAppOwners = new Set<import('../server/single-app-windows.ts').SingleAppWindows>();
+  const reloadedAppOwners = new Set<import('../apps/controller/src/single-app-windows.ts').SingleAppWindows>();
   const webSockets = new Map<WebSocket, Promise<void>>();
   const webSocketServers = new Set<WebSocketServer>();
   /**
@@ -878,7 +878,7 @@ async function run(transport: 'x11' | 'wayland') {
    * 协作入口 / Collaborators: `import`, `projectDesktopBindingSchema.parse`, `JSON.parse`, `readFile`.
    */
   async function binding() {
-    const { projectDesktopBindingSchema } = await import('../server/desktop-binding.ts');
+    const { projectDesktopBindingSchema } = await import('../apps/controller/src/desktop-binding.ts');
     return projectDesktopBindingSchema.parse(JSON.parse(await readFile(join(fixture.root, 'machines', fixture.vmId, 'desktop-binding.json'), 'utf8')));
   }
   /**
@@ -1053,7 +1053,7 @@ print(json.dumps({'identity':identity,'account':pwd.getpwuid(identity['uid']).pw
     assert.deepEqual(desktop.execution.identity, receipt.identity);
     assert.equal(desktop.execution.run!.networkDevice, receipt.run.networkDevice);
     assert.equal(desktop.execution.run!.networkInode, receipt.run.networkInode);
-    const { desktopProjectCommand } = await import('../server/desktop-project-control.ts');
+    const { desktopProjectCommand } = await import('../apps/controller/src/desktop-project-control.ts');
     const command = desktopProjectCommand('stream', { version: 1, ...desktop.execution });
     const live = machines!.live.get(fixture.vmId), client = await machines!.connect(fixture.vmId);
     watchClient(client, 'fixed-readonly-desktop-listener-baseline', live);
@@ -1105,7 +1105,7 @@ print(json.dumps({'identity':identity,'account':pwd.getpwuid(identity['uid']).pw
   async function projectSignal(path: string, value: unknown) {
     assert.ok(path.startsWith(alpha.directory + '/'));
     const leaf = path.slice(alpha.directory.length + 1); assert.match(leaf, /^[a-z0-9.-]+$/); assert.ok(leaf !== '.' && leaf !== '..');
-    const { projectIdentityTask } = await import('../server/project-run-scope.ts');
+    const { projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
     const raw = JSON.stringify(value);
     const result = await projectIdentityTask(machines!, fixture.vmId, await spaces!.resolvedConfig(fixture.vmId), {
       command: `set -eu\numask 077\ntest ! -e ${quote(leaf)} && test ! -L ${quote(leaf)}\ntest ! -e ${quote(leaf + '.new')} && test ! -L ${quote(leaf + '.new')}\n(set -C; printf %s ${quote(Buffer.from(raw).toString('base64'))} | base64 -d > ${quote(leaf + '.new')})\nmv -T -- ${quote(leaf + '.new')} ${quote(leaf)}\n`,
@@ -1379,7 +1379,7 @@ print(json.dumps([item(path) for path in ${JSON.stringify(paths)}]))`);
       args: ['-hold', '-e', '/usr/bin/python3', '-I', '-S', helper + '/single-app-probe.py', alpha.directory, path, expected, ' retained argument spaces 界 '],
       resolution: '1024x768', clipboard: { copy: false, paste: false } });
     activeSingleApps.add(session.id); assert.match(session.id, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
-    const { appReceiptSchema } = await import('../server/single-app-sandbox.ts');
+    const { appReceiptSchema } = await import('../apps/controller/src/single-app-sandbox.ts');
     const metadataPath = '/var/lib/sakura/single-app-uid/' + session.id + '/session.json';
     const nativeBytes = await guest('cat ' + quote(metadataPath)), receipt = appReceiptSchema.parse(JSON.parse(nativeBytes));
     assert.equal(receipt.state, 'running'); assert.deepEqual(receipt.identity, alpha.identity);
@@ -1414,7 +1414,7 @@ print(json.dumps([{'path':path,'uid':os.lstat(path).st_uid,'gid':os.lstat(path).
     checked('single-app-uid-reaches-own-vnc-and-refuses-live-desktop-port-in-exact-same-network', proof.singleApp.ports);
     const journalPath = join(fixture.root, 'machines', fixture.vmId, 'single-app-runs.json');
     const journalBefore = await readFile(journalPath), nativeBefore = await guest('cat ' + quote(metadataPath));
-    const { SingleAppWindows, singleAppRunRecordSchema } = await import('../server/single-app-windows.ts');
+    const { SingleAppWindows, singleAppRunRecordSchema } = await import('../apps/controller/src/single-app-windows.ts');
     const reloaded = new SingleAppWindows(machines!, spaces!); reloadedAppOwners.add(reloaded);
     const restored = (await reloaded.list(fixture.vmId)).find((item) => item.id === session.id)!;
     assert.equal(restored.status, 'running'); assert.equal(restored.dataDirectory, receipt.home);
@@ -1468,7 +1468,7 @@ print(json.dumps([{'path':path,'uid':os.lstat(path).st_uid,'gid':os.lstat(path).
     proof.singleApp.originalOwnerRetirement = { originalRunId: session.id, readonlyOwnerStopped: stopped.stopped,
       originalOwnerStopped: originalOwnerStopped.stopped, state: afterStop.status, hostJournalSha256: sha256(journalAfterBytes) };
     await reloaded.close(); reloadedAppOwners.delete(reloaded);
-    const { ProjectIdentities } = await import('../server/project-identity.ts');
+    const { ProjectIdentities } = await import('../apps/controller/src/project-identity.ts');
     const retiredRun = await new ProjectIdentities(machines!).runReadonly(fixture.vmId, alpha.identity, session.id);
     assert.equal(retiredRun.phase, 'closed');
     assert.deepEqual({ ...retiredRun, phase: receipt.run.phase }, receipt.run);
@@ -1525,8 +1525,8 @@ print(json.dumps([item(path) for path in ${JSON.stringify([alpha.directory, alph
       args: ['-e', '/usr/bin/python3', '-I', '-S', helper + '/single-app-probe.py', alpha.directory, path, expected, ' retained argument spaces 界 ', 'natural-exit'],
       resolution: '1024x768', clipboard: { copy: false, paste: false } });
     assert.notEqual(session.id, proof.singleApp.session.id); activeSingleApps.add(session.id);
-    const { appReceiptSchema } = await import('../server/single-app-sandbox.ts');
-    const { singleAppRunRecordSchema } = await import('../server/single-app-windows.ts');
+    const { appReceiptSchema } = await import('../apps/controller/src/single-app-sandbox.ts');
+    const { singleAppRunRecordSchema } = await import('../apps/controller/src/single-app-windows.ts');
     const metadataPath = '/var/lib/sakura/single-app-uid/' + session.id + '/session.json';
     const receipt = appReceiptSchema.parse(JSON.parse(await guest('cat ' + quote(metadataPath))));
     assert.equal(receipt.state, 'running'); assert.deepEqual(receipt.identity, alpha.identity);
@@ -1569,7 +1569,7 @@ print(json.dumps([item(path) for path in ${JSON.stringify([alpha.directory, alph
     assert.ok(closed, 'Start-own host watcher did not confirm the original full-run retirement within its fixed budget');
     assert.equal(closed.closure!.phase, 'closed'); assert.equal(closed.receipt!.state, 'stopped'); assert.equal(closed.retirement, null);
     assert.deepEqual({ ...closed.closure, phase: receipt.run.phase }, receipt.run);
-    const { ProjectIdentities } = await import('../server/project-identity.ts');
+    const { ProjectIdentities } = await import('../apps/controller/src/project-identity.ts');
     const retiredRun = await new ProjectIdentities(machines!).runReadonly(fixture.vmId, alpha.identity, session.id);
     assert.deepEqual(retiredRun, closed.closure);
     const closure = await python(`import os,json,pwd,stat
@@ -1648,7 +1648,7 @@ print(json.dumps([{'path':path,'uid':os.lstat(path).st_uid,'gid':os.lstat(path).
     await guest(`set -eu; cd ${quote(helper)}; g++ -std=c++17 -O2 -fPIC -Wall -Wextra fixture-qt.cpp -o fixture-qt $(pkg-config --cflags --libs Qt5Gui); gcc -O2 -Wall -Wextra fixture-gtk.c -o fixture-gtk $(pkg-config --cflags --libs gtk+-3.0); chmod 755 fixture-qt fixture-gtk`, 120000);
     // The new 0700 application images are created by the real project UID.
     // Root never changes project owner/mode to make these apps executable.
-    const { projectIdentityTask } = await import('../server/project-run-scope.ts');
+    const { projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
     const task = await projectIdentityTask(machines!, fixture.vmId, await spaces!.resolvedConfig(fixture.vmId), {
       command: `set -eu\numask 077\ncp ${quote(helper + '/fixture-qt')} ./wayland-qt\ncp ${quote(helper + '/fixture-gtk')} ./wayland-gtk\ncp /usr/bin/python3 ./directory-python\nchmod 700 ./wayland-qt ./wayland-gtk ./directory-python\n`,
     }, new AbortController().signal, undefined, 30000);
@@ -1817,20 +1817,20 @@ print(json.dumps({'groupsEmpty':all(not os.path.exists(path) or not open(path+'/
       'scripts/linux-desktop-directory-probe.py', 'scripts/linux-desktop-single-app-probe.py', 'scripts/smoke-wayland-directory-view-linux.py',
       'tests/linux-desktop-owned-fixture.test.ts', 'tests/desktop.test.ts',
       'native/wayland-clipboard/fixture-qt.cpp', 'native/wayland-clipboard/fixture-gtk.c',
-      'server/project-repository-broker.py', 'package.json', 'package-lock.json', 'scripts/smoke-single-app-windows.ts',
+      'apps/controller/src/project-repository-broker.py', 'package.json', 'package-lock.json', 'scripts/smoke-single-app-windows.ts',
       'node_modules/ssh2/package.json', 'node_modules/tsx/package.json',
       'node_modules/@novnc/novnc/core/crypto/des.js', 'node_modules/@novnc/novnc/package.json', ...assetFiles]);
     proof.historicalEntrypoint = { path: 'scripts/smoke-single-app-windows.ts', sha256: proof.sourceBefore['scripts/smoke-single-app-windows.ts'], executed: false };
     proof.chains = await fixture.prepare(); proof.sourceGuardBefore = fixture.before;
     process.env.SAKURA_DATA_DIR = fixture.root; process.env.TEMP = process.env.TMP = fixture.root;
-    const { projectMetadataFile } = await import('../server/project-catalog.ts');
-    const { Machines } = await import('../server/machines.ts');
-    const { createSshKey } = await import('../server/seed.ts');
-    const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-    const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-    const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
-    const { Desktops } = await import('../server/desktop.ts');
-    const { writeStore } = await import('../server/local-store.ts');
+    const { projectMetadataFile } = await import('../apps/controller/src/project-catalog.ts');
+    const { Machines } = await import('../apps/controller/src/machines.ts');
+    const { createSshKey } = await import('../apps/controller/src/seed.ts');
+    const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+    const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+    const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
+    const { Desktops } = await import('../apps/controller/src/desktop.ts');
+    const { writeStore } = await import('../apps/controller/src/local-store.ts');
     const freshKey = createSshKey(), vmDirectory = join(fixture.root, 'machines', fixture.vmId);
     await writeFile(join(vmDirectory, 'id_rsa'), freshKey.privateText, { flag: 'wx', mode: 0o600 });
     const seed = await readFile(join(fixture.sourceRoot, 'machines', desktopFixtureSource.vmId, 'seed.iso'));
@@ -2152,7 +2152,7 @@ print(json.dumps({'groupsEmpty':all(not os.path.exists(path) or not open(path+'/
        * Design: Advance controlled steps in the source await order, allowing responses, cancellation or state changes to be arranged at asynchronous boundaries.
        */
       async () => {
-        const { projectIdentityTask } = await import('../server/project-run-scope.ts');
+        const { projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
         const prepared = await projectIdentityTask(machines!, fixture.vmId, await spaces!.resolvedConfig(fixture.vmId), {
           command: "set -eu\numask 077\nmkdir current\nprintf %s owned-alpha > current/private.txt\nprintf %s private-sibling > sibling.txt\n",
         }, new AbortController().signal, undefined, 30000);

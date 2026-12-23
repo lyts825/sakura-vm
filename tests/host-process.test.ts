@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { hostExecFile, hostProcess } from '../server/host-process.ts';
-import { hostRuntime } from '../server/host-runtime/index.ts';
-import { dpapi } from '../server/secrets.ts';
+import { hostExecFile, hostProcess } from '../apps/controller/src/host-process.ts';
+import { hostRuntime } from '../apps/controller/src/host-runtime/index.ts';
+import { dpapi } from '../apps/controller/src/secrets.ts';
 
 const windows = { skip: process.platform !== 'win32' };
 /**

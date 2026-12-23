@@ -15,14 +15,14 @@ import { join } from 'node:path';
 import { Duplex } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { ProjectProtocolDuplex, ProjectProtocolStreams, projectProtocolRelaySource, projectProtocolStreamSchema,
-  type ProjectProtocolStreamRecord } from '../server/project-protocol-stream.ts';
-import { projectIdentityPayload } from '../server/project-identity.ts';
-import { guestTaskControlPlan } from '../server/guest-task.ts';
-import { AppError } from '../server/model.ts';
-import { Jobs } from '../server/jobs.ts';
-import { projectVersion, type Project, type Workspaces } from '../server/workspaces.ts';
-import type { Machines } from '../server/machines.ts';
-import { hostRuntime } from '../server/host-runtime/index.ts';
+  type ProjectProtocolStreamRecord } from '../apps/controller/src/project-protocol-stream.ts';
+import { projectIdentityPayload } from '../apps/controller/src/project-identity.ts';
+import { guestTaskControlPlan } from '../apps/controller/src/guest-task.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
+import { projectVersion, type Project, type Workspaces } from '../apps/controller/src/workspaces.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { hostRuntime } from '../apps/controller/src/host-runtime/index.ts';
 import { identityFor, runFor } from './project-protocol-fixture.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-owned-protocol-'));

@@ -12,10 +12,10 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
-import type { JobView } from '../server/jobs.ts';
-import type { Machines } from '../server/machines.ts';
-import { SandboxArtifacts } from '../server/sandbox-artifacts.ts';
-import type { SandboxArtifact } from '../shared/sandbox.ts';
+import type { JobView } from '../apps/controller/src/jobs.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { SandboxArtifacts } from '../apps/controller/src/sandbox-artifacts.ts';
+import type { SandboxArtifact } from '../packages/contracts/src/sandbox.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

@@ -1,8 +1,8 @@
 /** 装配独立领域服务；每个消费者通过 broker 取得自己的能力。 Assemble independent domains through consumer-bound broker handles. */
-import type { PluginContext } from '../../server/plugin-api.ts';
-import { ResilienceFaults } from '../../server/resilience-faults.ts';
-import { resilienceAuthorize } from '../../server/resilience-store.ts';
-import { resilienceHttp } from '../../server/resilience-http.ts';
+import type { PluginContext } from '../../apps/controller/src/plugin-api.ts';
+import { ResilienceFaults } from '../../apps/controller/src/resilience-faults.ts';
+import { resilienceAuthorize } from '../../apps/controller/src/resilience-store.ts';
+import { resilienceHttp } from '../../apps/controller/src/resilience-http.ts';
 import { service } from './services.ts';
 import { service as guard } from '../resilience-guard/services.ts';
 export { manifest } from './manifest.ts';

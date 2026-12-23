@@ -7,21 +7,21 @@
 import { services as snapshotsServices } from '../snapshots/services.ts';
 import { services as secretsServices } from '../secrets/services.ts';
 import { services as transfersServices } from '../transfers/services.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginRouteResponses, pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginRouteResponses, pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as backupsServices } from './services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext, PluginOperation } from '../../server/plugin-api.ts';
+import type { PluginContext, PluginOperation } from '../../apps/controller/src/plugin-api.ts';
 
 import { z } from 'zod';
-import { AppError } from '../../shared/errors.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 
-import { Backups } from '../../server/backups.ts';
-import { retryTarget } from '../../server/plugins/retry.ts';
-import { BackupRecovery } from '../../server/backup-recovery.ts';
-import { backupRecoverySchema } from '../../shared/backup-recovery.ts';
+import { Backups } from '../../apps/controller/src/backups.ts';
+import { retryTarget } from '../../apps/controller/src/plugins/retry.ts';
+import { BackupRecovery } from '../../apps/controller/src/backup-recovery.ts';
+import { backupRecoverySchema } from '../../packages/contracts/src/backup-recovery.ts';
 
 
 /**
@@ -162,7 +162,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.get.vms.vmId.backups": route,
   "legacy.put.vms.vmId.backups": route,
   "legacy.post.vms.vmId.backups": route,

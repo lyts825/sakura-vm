@@ -1,14 +1,14 @@
 /** 装配工坊领域服务，所有资源经宿主公共能力取得。 */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { sendJson } from '../../server/http-response.ts';
-import { captureOperationCheck } from '../../server/operation-context.ts';
-import { Foundry } from '../../server/foundry.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
+import { captureOperationCheck } from '../../apps/controller/src/operation-context.ts';
+import { Foundry } from '../../apps/controller/src/foundry.ts';
 import {
   foundryActionSchema,
   foundryScopeSchema,
   foundryViewSchema,
   foundryResultSchema,
-} from '../../shared/contracts/foundry.ts';
+} from '../../packages/contracts/src/contracts/foundry.ts';
 import { services } from './services.ts';
 import { services as sourcesServices } from '../foundry-sources/services.ts';
 import { services as blueprintsServices } from '../foundry-blueprints/services.ts';

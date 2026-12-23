@@ -8,15 +8,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Duplex } from 'node:stream';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { DapTransport } from '../server/dap-transport.ts';
-import { DebugAdapter } from '../server/debug-adapter.ts';
-import { AppError } from '../server/model.ts';
-import { projectIdentityPayload } from '../server/project-identity.ts';
-import { projectVersion, type Project } from '../server/workspaces.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { DapTransport } from '../apps/controller/src/dap-transport.ts';
+import { DebugAdapter } from '../apps/controller/src/debug-adapter.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { projectIdentityPayload } from '../apps/controller/src/project-identity.ts';
+import { projectVersion, type Project } from '../apps/controller/src/workspaces.ts';
 import { mockProtocolOwner, protocolPair } from './project-protocol-fixture.ts';
-import type { ProjectProtocolStreamRecord } from '../server/project-protocol-stream.ts';
+import type { ProjectProtocolStreamRecord } from '../apps/controller/src/project-protocol-stream.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

@@ -1,6 +1,6 @@
 /** HA 烟雾验证的独立目标服务进程，启动生产接收器、公开配对与来宾应用观测，并响应关闭指令。
  * Run the independent target service for HA smoke checks, exposing production receiver pairing/guest observations and controlled shutdown. */
-const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../server/host-peers.ts').HostPeerDependencies>();
+const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../apps/controller/src/host-peers.ts').HostPeerDependencies>();
 import assert from 'node:assert/strict';
 import { randomUUID, X509Certificate } from 'node:crypto';
 import { createServer, type Server } from 'node:https';
@@ -11,13 +11,13 @@ import { z } from 'zod';
 
 if (process.platform === 'linux' && !process.env.SAKURA_QEMU_DIR)
   process.env.SAKURA_QEMU_DIR = '/usr/bin';
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { HostPeers } = await import('../server/host-peers.ts');
-const { Bundles } = await import('../server/bundles.ts');
-const { createHostImportReceiver } = await import('../server/host-import-receiver.ts');
-const { SessionLock } = await import('../server/session-lock.ts');
-const { freePort } = await import('../server/qmp.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { HostPeers } = await import('../apps/controller/src/host-peers.ts');
+const { Bundles } = await import('../apps/controller/src/bundles.ts');
+const { createHostImportReceiver } = await import('../apps/controller/src/host-import-receiver.ts');
+const { SessionLock } = await import('../apps/controller/src/session-lock.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
 
 type Request = { id: number; action: 'grant' | 'inspect' | 'ready' | 'write' | 'http' | 'stop' | 'lock' | 'shutdown';
   requesterId?: string; targetVmId?: string };

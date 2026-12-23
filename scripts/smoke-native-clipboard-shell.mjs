@@ -14,8 +14,8 @@ import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { NativeClipboard, nativeLaunch, nativeCommand } from '../server/native-clipboard.ts';
-import { nativeClipboardDescendants } from '../server/native-clipboard-descendants.ts';
+import { NativeClipboard, nativeLaunch, nativeCommand } from '../apps/controller/src/native-clipboard.ts';
+import { nativeClipboardDescendants } from '../apps/controller/src/native-clipboard-descendants.ts';
 
 assert.equal(process.platform, 'win32');
 assert.equal(process.arch, 'x64');
@@ -46,7 +46,7 @@ const sources = [
   'native/windows-clipboard/fixture-shell-dll.cpp', 'native/windows-clipboard/fixture-shell-child.cpp',
   'native/windows-clipboard/fixture-shell-parent.cpp', 'native/windows-clipboard/fixture-shell-as-invoker.manifest',
   'native/windows-clipboard/fixture-shell-provenance.cpp', 'native/windows-clipboard/fixture-descendant-terminate.cs',
-  'server/native-clipboard.ts', 'server/native-clipboard-descendants.ts',
+  'apps/controller/src/native-clipboard.ts', 'apps/controller/src/native-clipboard-descendants.ts',
   'scripts/build-native-clipboard.mjs', 'scripts/smoke-native-clipboard-shell.mjs',
 ];
 const sourceSha256 = Object.fromEntries(await Promise.all(sources.map(async (name) => [name, hash(await readFile(name))])));

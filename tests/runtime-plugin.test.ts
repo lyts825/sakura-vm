@@ -14,7 +14,7 @@ import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import { z } from 'zod';
-import type { PluginContext } from '../server/plugin-api.ts';
+import type { PluginContext } from '../apps/controller/src/plugin-api.ts';
 import { route } from '../plugins/runtimes/server.ts';
 
 /**

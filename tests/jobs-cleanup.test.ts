@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Jobs } from '../server/jobs.ts';
-import { AppError } from '../server/model.ts';
-import { sandboxExecutionSchema } from '../shared/sandbox.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { sandboxExecutionSchema } from '../packages/contracts/src/sandbox.ts';
 
 const parent = await realpath(tmpdir());
 const root = await mkdtemp(join(parent, 'sakura-jobs-cleanup-'));

@@ -4,15 +4,15 @@
  * 详细范围（中文）：公开入口包括 OrganizationCard, LibraryPanel, pages；职责覆盖实例分组、标签与批量操作的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include OrganizationCard, LibraryPanel, pages. The scope covers UI interaction and state presentation for VM grouping, tags and batch operations. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { embeddedPluginComponent } from '../../src/plugin-client';
+import { embeddedPluginComponent } from '../../apps/web/src/plugin-client';
 import { Boxes, Inbox, Play, Save, Square, Star } from 'lucide-react';
 import { Suspense, useState } from 'react';
-import type { VMView } from '../../shared/contracts/vm.ts';
-import type { Request } from '../../src/feature-shared';
-import { Feedback, formatBytes, useAction } from '../../src/feature-shared';
-import '../../src/features.css';
-import { PluginGate } from '../../src/plugin-context';
-import { PluginBoundary } from '../../src/plugin-boundary';
+import type { VMView } from '../../packages/contracts/src/contracts/vm.ts';
+import type { Request } from '../../apps/web/src/feature-shared';
+import { Feedback, formatBytes, useAction } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { PluginGate } from '../../apps/web/src/plugin-context';
+import { PluginBoundary } from '../../apps/web/src/plugin-boundary';
 /**
  * 中文：懒加载 ../recipes/client 并将指定导出适配为默认 React 组件，延后下载该功能界面所需代码
  * English: Lazily load ../recipes/client and adapt its selected export as the default React component, deferring this feature's UI code download

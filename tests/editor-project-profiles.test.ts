@@ -13,10 +13,10 @@ import { dirname, join, resolve } from 'node:path';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-editor-profiles-'));
 process.env.SAKURA_DATA_DIR = directory;
-const { Ide } = await import('../server/ide.ts');
-const { runReport } = await import('../server/capability-reports.ts');
-const { projectSchema } = await import('../server/workspaces.ts');
-const { vmDir } = await import('../server/model.ts');
+const { Ide } = await import('../apps/controller/src/ide.ts');
+const { runReport } = await import('../apps/controller/src/capability-reports.ts');
+const { projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 after(async () => {
   assert.equal(dirname(resolve(directory)), resolve(tmpdir()));
   await rm(directory, { recursive: true, force: true });

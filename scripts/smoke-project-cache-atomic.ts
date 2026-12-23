@@ -7,7 +7,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { JobView } from '../server/jobs.ts';
+import type { JobView } from '../apps/controller/src/jobs.ts';
 
 assert.equal(
   process.argv.length,
@@ -24,15 +24,15 @@ assert.equal(typeof authEvidence.vmId, 'string');
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/alpine-3.23.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { quote } = await import('../server/files.ts');
-const { guestTask } = await import('../server/guest-task.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { guestTask } = await import('../apps/controller/src/guest-task.ts');
 const { resolveDependencyAuthentication, withDependencyAuthentication } =
-  await import('../server/dependency-downloads.ts');
+  await import('../apps/controller/src/dependency-downloads.ts');
 const { projectDependencyCachePlan, pipCachePublication } =
-  await import('../server/project-dependency-cache.ts');
-const { FeatureSuite } = await import('../server/feature-suite.ts');
+  await import('../apps/controller/src/project-dependency-cache.ts');
+const { FeatureSuite } = await import('../apps/controller/src/feature-suite.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 assert.equal(machines.records.size, 1);

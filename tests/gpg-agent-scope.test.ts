@@ -14,15 +14,15 @@ import { join, dirname, basename } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import type { Machines } from '../server/machines.ts';
-import { AppError } from '../server/model.ts';
-import { projectIdentitySchema } from '../server/project-identity.ts';
-import { OwnedGpgForward, gpgHostSnapshotSha256, type GpgHostSnapshot } from '../server/gpg-agent-host.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { projectIdentitySchema } from '../apps/controller/src/project-identity.ts';
+import { OwnedGpgForward, gpgHostSnapshotSha256, type GpgHostSnapshot } from '../apps/controller/src/gpg-agent-host.ts';
 import { GpgAgentScopes, bindTaskGpg, isOwnedTaskGpg, gpgAgentResourceSchema, gpgAgentRecordSchema,
-  gpgAgentSourcePath, gpgAgentSocketPath, gpgAgentHomePath, type GpgAgentContext } from '../server/gpg-agent-scope.ts';
+  gpgAgentSourcePath, gpgAgentSocketPath, gpgAgentHomePath, type GpgAgentContext } from '../apps/controller/src/gpg-agent-scope.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-gpg-scope-unit-'));
-const source = await readFile(new URL('../server/gpg-agent-broker.py', import.meta.url));
+const source = await readFile(new URL('../apps/controller/src/gpg-agent-broker.py', import.meta.url));
 const sha256 = createHash('sha256').update(source).digest('hex');
 await writeFile(join(root, 'broker.py'), source);
 await writeFile(join(root, 'manifest.json'), JSON.stringify({ version: 1, file: 'broker.py', size: source.length, sha256 }));
@@ -647,7 +647,7 @@ for (const [scenario, purpose] of Object.entries({ context: 'strict ownership an
    */
   test(`production Python broker model: ${purpose}`, () => {
     const result = spawnSync('python', ['-I', '-S', fileURLToPath(new URL('./gpg-agent-broker-model.py', import.meta.url)),
-      scenario, fileURLToPath(new URL('../server/gpg-agent-broker.py', import.meta.url))], { encoding: 'utf8', timeout: 10_000 });
+      scenario, fileURLToPath(new URL('../apps/controller/src/gpg-agent-broker.py', import.meta.url))], { encoding: 'utf8', timeout: 10_000 });
     assert.equal(result.status, 0, result.stderr || result.error?.message);
     assert.deepEqual(JSON.parse(result.stdout), { scenario, passed: true, modelOnly: true });
   });

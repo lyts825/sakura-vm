@@ -9,14 +9,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { fetch as patchedFetch } from 'undici';
-import { apiDocument } from '../server/openapi.ts';
-import { generateSdk } from '../server/sdk.ts';
-import { apiPath } from '../shared/api-document.ts';
-import { PLUGINS } from '../shared/plugins.ts';
-import { operationEntries } from '../server/operation-catalog.ts';
-import { createOperationClient } from '../shared/api-client.ts';
-import { encodeOperationBody } from '../shared/http-transport.ts';
-import { ControllerSession } from '../src/controller-session.ts';
+import { apiDocument } from '../apps/controller/src/openapi.ts';
+import { generateSdk } from '../apps/controller/src/sdk.ts';
+import { apiPath } from '../packages/contracts/src/api-document.ts';
+import { PLUGINS } from '../packages/contracts/src/plugins.ts';
+import { operationEntries } from '../apps/controller/src/operation-catalog.ts';
+import { createOperationClient } from '../packages/contracts/src/api-client.ts';
+import { encodeOperationBody } from '../packages/contracts/src/http-transport.ts';
+import { ControllerSession } from '../apps/web/src/controller-session.ts';
 /**
  * 中文功能：完成本组用例中的受控步骤；效果通过调用记录、状态或断言观察。
  * English: Perform a controlled step in this suite; its effects are observed through call records, state or assertions.

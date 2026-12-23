@@ -11,28 +11,28 @@ import assert from 'node:assert/strict';
 import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Readable } from 'node:stream';
-import { textVersion, quote } from '../server/files.ts';
+import { textVersion, quote } from '../apps/controller/src/files.ts';
 import { mkdtemp, mkdir, readFile, writeFile, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Machines as MachinesType } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { projectVersion, projectSchema } from '../server/workspaces.ts';
-import type { GitWorkbenchOptions } from '../server/git-workbench.ts';
-import type { PluginContext } from '../server/plugin-api.ts';
-import type { Engine } from '../server/runtime.ts';
-import { isGitConflict } from '../shared/git.ts';
+import type { Machines as MachinesType } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { projectVersion, projectSchema } from '../apps/controller/src/workspaces.ts';
+import type { GitWorkbenchOptions } from '../apps/controller/src/git-workbench.ts';
+import type { PluginContext } from '../apps/controller/src/plugin-api.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { isGitConflict } from '../packages/contracts/src/git.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-git-test-'));
 process.env.SAKURA_DATA_DIR = root;
 const { GitWorkbench, gitActionSchema, parseStatus, redactGitOutput } =
-  await import('../server/git-workbench.ts');
-const { Machines } = await import('../server/machines.ts');
-const { ProjectCatalog } = await import('../server/project-catalog.ts');
-const { Jobs } = await import('../server/jobs.ts');
+  await import('../apps/controller/src/git-workbench.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { ProjectCatalog } = await import('../apps/controller/src/project-catalog.ts');
+const { Jobs } = await import('../apps/controller/src/jobs.ts');
 const { route: gitRoute } = await import('../plugins/git/server.ts');
-const { route: taskRoute } = await import('../server/plugins/tasks.ts');
+const { route: taskRoute } = await import('../apps/controller/src/plugins/tasks.ts');
 const execFile = promisify(execFileCallback);
 const env = {
   ...process.env,
@@ -508,7 +508,7 @@ async function fixture(t: TestContext) {
      * Result: Return the branch-computed value (`undefined`).
      */
     retryHandler: () => undefined,
-  } as unknown as PluginContext & Pick<import('../server/plugin-runtime.ts').PluginRuntime, 'jobStores' | 'retryHandler'>;
+  } as unknown as PluginContext & Pick<import('../apps/controller/src/plugin-runtime.ts').PluginRuntime, 'jobStores' | 'retryHandler'>;
   return {
     directory,
     bare,

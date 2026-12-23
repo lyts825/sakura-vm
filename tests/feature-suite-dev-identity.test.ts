@@ -12,16 +12,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { projectSchema, projectVersion } from '../server/workspaces.ts';
-import { AppError, setVmStorageRoot } from '../server/model.ts';
-import { Jobs } from '../server/jobs.ts';
-import { FeatureSuite } from '../server/feature-suite.ts';
-import { projectIdentityPayload } from '../server/project-identity.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { projectSchema, projectVersion } from '../apps/controller/src/workspaces.ts';
+import { AppError, setVmStorageRoot } from '../apps/controller/src/model.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
+import { FeatureSuite } from '../apps/controller/src/feature-suite.ts';
+import { projectIdentityPayload } from '../apps/controller/src/project-identity.ts';
 import { scopeIdentityFixture } from './project-scope-identity-fixture.ts';
 import { runFeatureDevTask, featureDevTaskCommand, type FeatureDevTaskOptions,
-  type FeatureDevTaskInput } from '../server/feature-suite-dev-task.ts';
+  type FeatureDevTaskInput } from '../apps/controller/src/feature-suite-dev-task.ts';
 
 const id = '11111111-1111-4111-8111-111111111111', projectId = '0123456789abcdef';
 /**

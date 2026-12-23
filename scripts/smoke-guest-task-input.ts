@@ -22,14 +22,14 @@ await assert.rejects(readFile(proofPath), { code: 'ENOENT' });
 process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root; process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/debian-12.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { quote } = await import('../server/files.ts');
-const { guestTask, guestTaskControlPaths } = await import('../server/guest-task.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { guestTask, guestTaskControlPaths } = await import('../apps/controller/src/guest-task.ts');
 /** 对传入内容计算 SHA-256 十六进制摘要，供夹具完整性和前后状态比较；不修改输入。
  * Compute a hexadecimal SHA-256 digest of the input for fixture integrity/before-and-after comparison without mutating it. */
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
-const sourceFiles = ['server/guest-task.ts', 'server/machines.ts', 'scripts/smoke-guest-task-input.ts'];
+const sourceFiles = ['apps/controller/src/guest-task.ts', 'apps/controller/src/machines.ts', 'scripts/smoke-guest-task-input.ts'];
 const sources: Record<string, string> = {};
 for (const file of sourceFiles) sources[file] = sha(await readFile(resolve(file)));
 const proof: any = { version: 1, vmId, fixture: root, distro: 'debian', client: { node: process.version,

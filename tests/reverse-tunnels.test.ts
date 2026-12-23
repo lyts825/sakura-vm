@@ -13,10 +13,10 @@ import { connect } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { ReverseTunnels } from '../server/reverse-tunnels.ts';
-import { Machines } from '../server/machines.ts';
-import type { Engine } from '../server/runtime.ts';
-import { projectSchema, type Project, type Workspaces } from '../server/workspaces.ts';
+import { ReverseTunnels } from '../apps/controller/src/reverse-tunnels.ts';
+import { Machines } from '../apps/controller/src/machines.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { projectSchema, type Project, type Workspaces } from '../apps/controller/src/workspaces.ts';
 import { reverseTunnelIdentityOptions } from './reverse-tunnel-identity-fixture.ts';
 
 const id = '11111111-1111-4111-8111-111111111111';

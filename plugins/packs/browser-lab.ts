@@ -1,4 +1,4 @@
-import { definePack, member } from '../../shared/plugin-protocol.ts';
+import { definePack, member } from '../../packages/contracts/src/plugin-protocol.ts';
 export const pack = definePack({
   id: 'browser-lab',
   name: '浏览器验收工作台',

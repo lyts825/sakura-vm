@@ -4,7 +4,7 @@
 
 ## 素材
 
-- 页面素材：[`src/assets/sakura-bough-painted.webp`](../src/assets/sakura-bough-painted.webp)
+- 页面素材：[`src/assets/sakura-bough-painted.webp`](../apps/web/src/assets/sakura-bough-painted.webp)
 - 尺寸：1774 × 887，保留透明通道。
 - 文件大小：247,668 字节，约 242 KiB。
 - 生成方式：内置 `image_gen` 工具，单张素材，使用两张用户图片作视觉参考；未使用 CLI 或额外模型 API。

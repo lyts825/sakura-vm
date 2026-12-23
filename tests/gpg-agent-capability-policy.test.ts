@@ -11,13 +11,13 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, rm, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-gpg-capability-'));
 process.env.SAKURA_DATA_DIR = directory;
-const { ExtendedFeatures } = await import('../server/extended-features.ts');
-const { capabilityParameters, capabilityViews } = await import('../server/capability-definitions.ts');
+const { ExtendedFeatures } = await import('../apps/controller/src/extended-features.ts');
+const { capabilityParameters, capabilityViews } = await import('../apps/controller/src/capability-definitions.ts');
 const id = '81e8e488-f383-4b57-a154-e7d1f1a3f884';
 after(async () => {
   const canonical = await realpath(directory), parent = await realpath(tmpdir());

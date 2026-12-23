@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { downloadManifest } from '../server/file-chunks.ts';
+import { downloadManifest } from '../apps/controller/src/file-chunks.ts';
 import { resumableDownload } from '../scripts/resumable-download.mjs';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-download-test-'));

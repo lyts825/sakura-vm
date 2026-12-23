@@ -25,7 +25,7 @@ assert.equal(prior.vmId, vm.id);
 assert.equal(prior.distro, vm.distro);
 const release = await realpath(resolve(process.argv[3]));
 const manifest = await verifyReleaseManifest(release);
-assert.equal(existsSync(join(release, 'server', 'dependency-download-broker.py')), false);
+assert.equal(existsSync(join(release, 'apps/controller/src', 'dependency-download-broker.py')), false);
 assert.ok(manifest.files.some((file) => file.path === '.sakura-server/assets/dependency-download-broker.py'));
 const pluginsFile = join(data, 'plugins.json');
 const previous = await readFile(pluginsFile).catch((error) => {

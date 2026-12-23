@@ -6,9 +6,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import { Duplex, PassThrough } from 'node:stream';
-import { projectVersion, type Project } from '../server/workspaces.ts';
-import { projectIdentitySchema, projectIdentityRunSchema } from '../server/project-identity.ts';
-import type { OwnedProjectProtocolStream, ProjectProtocolStreamRecord } from '../server/project-protocol-stream.ts';
+import { projectVersion, type Project } from '../apps/controller/src/workspaces.ts';
+import { projectIdentitySchema, projectIdentityRunSchema } from '../apps/controller/src/project-identity.ts';
+import type { OwnedProjectProtocolStream, ProjectProtocolStreamRecord } from '../apps/controller/src/project-protocol-stream.ts';
 
 /**
  * 中文功能：构造测试所需的数据、身份、协议帧或适配器，保持生成结果可被本组断言观察。

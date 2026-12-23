@@ -40,7 +40,7 @@ async function collect(directory) {
     }
   }
 }
-await Promise.all([collect('src'), collect('plugins')]);
+await Promise.all([collect('apps/web/src'), collect('plugins')]);
 const pack = Object.fromEntries([...phrases].sort().map((phrase) => [phrase, convert(phrase)])
   .filter(([source, translated]) => source !== translated));
 const fragmentPack = Object.fromEntries([['prefix', prefix], ['suffix', suffix]].map(([kind, values]) => [kind,
@@ -48,7 +48,7 @@ const fragmentPack = Object.fromEntries([['prefix', prefix], ['suffix', suffix]]
     .sort((a, b) => b[0].length - a[0].length || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
 ]));
 for (const [name, value] of [['zh-TW.json', pack], ['zh-TW-fragments.json', fragmentPack]]) {
-  const file = resolve(root, 'src/locales', name);
+  const file = resolve(root, 'apps/web/src/locales', name);
   const output = JSON.stringify(value, null, 2) + '\n';
   if (process.argv.includes('--check')) {
     if (await readFile(file, 'utf8') !== output) throw new Error(`${name} 需要重新生成`);

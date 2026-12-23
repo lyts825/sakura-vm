@@ -7,9 +7,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSchema } from '../server/model.ts';
-import { hardwareCompatibility } from '../server/hardware-compatibility.ts';
-import type { Machines } from '../server/machines.ts';
+import { createSchema } from '../apps/controller/src/model.ts';
+import { hardwareCompatibility } from '../apps/controller/src/hardware-compatibility.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const deviceOutput = [
   'name "virtio-net-pci", bus PCI',

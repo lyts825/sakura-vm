@@ -5,10 +5,10 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: sync accepts manual text through the authorized body callback with its larger limit; scoped feature endpoints hand the selected project through to views and jobs.
  */
-type GatewayFixtureHost = import('../server/features.ts').Features;
+type GatewayFixtureHost = import('../apps/controller/src/features.ts').Features;
 type GatewayFixtureBody = Parameters<GatewayFixtureHost['route']>[3];
 const admittedRouteFixtures = new WeakMap<GatewayFixtureHost, {
-  gateway: import('../server/operation-gateway.ts').OperationGateway;
+  gateway: import('../apps/controller/src/operation-gateway.ts').OperationGateway;
   bodies: WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>;
 }>();
 /** Preserve the fixture's data-directory setup before loading the real operation admission modules. */
@@ -26,7 +26,7 @@ async function routeThroughGateway(host: GatewayFixtureHost, req: import('node:h
   let fixture = admittedRouteFixtures.get(host);
   if (!fixture) {
     const [{ OperationGateway }, { operationEntries }] = await Promise.all([
-      import('../server/operation-gateway.ts'), import('../server/operation-catalog.ts'),
+      import('../apps/controller/src/operation-gateway.ts'), import('../apps/controller/src/operation-catalog.ts'),
     ]);
     const bodies = new WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>();
     const gateway = new OperationGateway({
@@ -79,7 +79,7 @@ async function routeThroughGateway(host: GatewayFixtureHost, req: import('node:h
   if (input.kind !== 'none') req.headers['content-type'] ||= input.media;
   return await fixture.gateway.dispatch(req, res, url) as boolean;
 }
-import { PLUGINS } from '../shared/plugins.ts';
+import { PLUGINS } from '../packages/contracts/src/plugins.ts';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -87,15 +87,15 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import type { FeatureDevTaskOptions } from '../server/feature-suite-dev-task.ts';
-import { vmLiveView } from '../server/vm-reference.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { FeatureDevTaskOptions } from '../apps/controller/src/feature-suite-dev-task.ts';
+import { vmLiveView } from '../apps/controller/src/vm-reference.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-feature-lifecycle-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Features } = await import('../server/features.ts');
-const { MAX_TEXT_REQUEST_BYTES } = await import('../server/http.ts');
-const { projectVersion } = await import('../server/workspaces.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
+const { MAX_TEXT_REQUEST_BYTES } = await import('../apps/controller/src/http.ts');
+const { projectVersion } = await import('../apps/controller/src/workspaces.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-feature-lifecycle-'));
@@ -309,7 +309,7 @@ test('scoped feature endpoints hand the selected project through to views and jo
       return { stdout: '', stderr: '', code: 0 };
     },
   };
-  Reflect.set(features.serviceValue<import('../server/feature-suite.ts').FeatureSuite>('suite')!, 'devTaskOptions', devTaskOptions);
+  Reflect.set(features.serviceValue<import('../apps/controller/src/feature-suite.ts').FeatureSuite>('suite')!, 'devTaskOptions', devTaskOptions);
   const request = Object.assign(new EventEmitter(), { method: 'GET', headers: {} }) as IncomingMessage;
   /**
    * 中文功能：生成或核对本组验证所需的摘要与身份材料。
@@ -419,7 +419,7 @@ test('disconnect cancels an active import and permits a new import after cleanup
   const began = new Promise<void>((resolve) => {
     started = resolve;
   });
-  features.serviceValue<import('../server/bundles.ts').Bundles>('bundles')!.importExternal = /**
+  features.serviceValue<import('../apps/controller/src/bundles.ts').Bundles>('bundles')!.importExternal = /**
    * 中文功能：改变测试状态或保存受控输入，为后续调用和故障分支安排条件。
    * English: Change test state or save controlled input to arrange conditions for later calls and fault branches.
    * 输入 / Inputs: _name; _source; currentSignal。
@@ -451,7 +451,7 @@ test('disconnect cancels an active import and permits a new import after cleanup
   assert.equal(signal?.aborted, true);
   await rejected;
   assert.equal(res.listenerCount('close'), 0);
-  features.serviceValue<import('../server/bundles.ts').Bundles>('bundles')!.importExternal = /**
+  features.serviceValue<import('../apps/controller/src/bundles.ts').Bundles>('bundles')!.importExternal = /**
    * 中文功能：完成本组用例中的受控步骤；效果通过调用记录、状态或断言观察。
    * English: Perform a controlled step in this suite; its effects are observed through call records, state or assertions.
    * 输入 / Inputs: 无 / none。
@@ -507,7 +507,7 @@ test('shutdown waits for request cleanup and rejects new feature operations', as
   const began = new Promise<void>((resolve) => {
     started = resolve;
   });
-  features.serviceValue<import('../server/bundles.ts').Bundles>('bundles')!.clone = /**
+  features.serviceValue<import('../apps/controller/src/bundles.ts').Bundles>('bundles')!.clone = /**
    * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。
    * English: Compute or supply the controlled result required by this suite for subsequent execution or assertions.
    * 输入 / Inputs: _id; _name; _snapshot; currentSignal。
@@ -584,7 +584,7 @@ test('shutdown also waits for in-flight read operations before releasing the run
   const began = new Promise<void>((resolve) => {
     started = resolve;
   });
-  features.serviceValue<import('../server/workspaces.ts').Workspaces>('workspaces')!.runtime = /**
+  features.serviceValue<import('../apps/controller/src/workspaces.ts').Workspaces>('workspaces')!.runtime = /**
    * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。
    * English: Compute or supply the controlled result required by this suite for subsequent execution or assertions.
    * 输入 / Inputs: 无 / none。

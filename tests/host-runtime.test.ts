@@ -6,7 +6,7 @@
  * 重点情景 / Key scenarios: phase quantiles use a bounded rolling window and separate resource lifetime from task execution; atomic admission never holds an available dimension while queued for another.
  */
 import assert from 'node:assert/strict';
-import { RuntimeTimings } from '../server/runtime-timings.ts';
+import { RuntimeTimings } from '../apps/controller/src/runtime-timings.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
@@ -36,8 +36,8 @@ test('phase quantiles use a bounded rolling window and separate resource lifetim
   clock = 60_011; assert.deepEqual(timings.snapshot().series, []);
 });
 import test from 'node:test';
-import { HostRuntime, withResourceContext, resourceContext, captureResourceContext } from '../server/host-runtime/index.ts';
-import { ResourceScope } from '../server/resource-scope.ts';
+import { HostRuntime, withResourceContext, resourceContext, captureResourceContext } from '../apps/controller/src/host-runtime/index.ts';
+import { ResourceScope } from '../apps/controller/src/resource-scope.ts';
 
 /**
  * 中文功能：提供本组用例使用的执行、请求或启动入口，按受控状态生成结果、事件或失败。

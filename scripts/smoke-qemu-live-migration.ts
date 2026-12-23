@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { migrateQemuWithMirroredDisk } from '../server/live-migration-transport.ts';
-import { HostPeers } from '../server/host-peers.ts';
-import { freePort, qmp } from '../server/qmp.ts';
-import { qemuCpuModel } from '../shared/hardware.ts';
+import { migrateQemuWithMirroredDisk } from '../apps/controller/src/live-migration-transport.ts';
+import { HostPeers } from '../apps/controller/src/host-peers.ts';
+import { freePort, qmp } from '../apps/controller/src/qmp.ts';
+import { qemuCpuModel } from '../packages/contracts/src/hardware.ts';
 
 if (!['linux', 'win32'].includes(process.platform)) {
   console.log('QEMU migration smoke requires Linux or Windows; skipped.');

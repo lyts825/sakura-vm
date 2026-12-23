@@ -4,16 +4,16 @@
  * 详细范围（中文）：公开入口包括 SyncPanel, tabs；职责覆盖双向目录同步、冲突与回滚的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include SyncPanel, tabs. The scope covers UI interaction and state presentation for bidirectional directory sync, conflicts and rollback. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDecimal } from '../../src/localization';
-import { formatDateTime } from '../../src/localization';
+import { formatDecimal } from '../../apps/web/src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { Save, FolderSync as SyncIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { SyncConfig, SyncDecisions, SyncManualMerges, SyncMergeContext, SyncPreview, SyncView } from './view-types';
-import { TimeWindowFields } from '../../src/TimeWindowFields';
-import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../src/feature-shared';
-import '../../src/features.css';
-import { policyAllows } from '../../shared/sync-policy';
-import { ThreeWayMerge } from '../../src/ThreeWayMerge';
+import { TimeWindowFields } from '../../apps/web/src/TimeWindowFields';
+import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { policyAllows } from '../../packages/contracts/src/sync-policy';
+import { ThreeWayMerge } from '../../apps/web/src/ThreeWayMerge';
 
 const driverNames = {
   manual: '手动处理',

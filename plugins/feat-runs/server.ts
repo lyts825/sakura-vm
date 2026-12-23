@@ -1,10 +1,10 @@
 /** 特征生成：绑定本插件元数据、直接提供者和固定计算。 */
-import type {PluginContext,PluginRoute} from '../../server/plugin-api.ts';
-import {suiteAuthorize,suiteService,suiteRoute} from '../../server/suite-http.ts';
-import {FeatRuns} from '../../server/seventh-domains.generated.ts';
-import {requiredSeventhComputePort} from '../../server/seventh-compute-port-required.ts';
-import {seventhSchemas} from '../../shared/contracts/seventh-http.ts';
-import {featRouteMetadata} from '../../shared/contracts/feat-routes.generated.ts';
+import type {PluginContext,PluginRoute} from '../../apps/controller/src/plugin-api.ts';
+import {suiteAuthorize,suiteService,suiteRoute} from '../../apps/controller/src/suite-http.ts';
+import {FeatRuns} from '../../apps/controller/src/seventh-domains.generated.ts';
+import {requiredSeventhComputePort} from '../../apps/controller/src/seventh-compute-port-required.ts';
+import {seventhSchemas} from '../../packages/contracts/src/contracts/seventh-http.ts';
+import {featRouteMetadata} from '../../packages/contracts/src/contracts/feat-routes.generated.ts';
 import {services} from './services.ts';
 import {services as peer0} from '../feat-spaces/services.ts';
 import {services as peer1} from '../feat-sources/services.ts';

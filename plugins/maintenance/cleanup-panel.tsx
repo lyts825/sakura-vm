@@ -1,8 +1,8 @@
 /** 中文：展示逐提供者的清理范围、保护理由及一次性确认。English: Show provider-specific candidates, protection reasons and one-use confirmation. */
 import { useState } from 'react';
-import { cleanupPreviewSchema, cleanupProvidersSchema, cleanupResultSchema, type CleanupPreview, type CleanupResult } from '../../shared/contracts/cleanup-plan.ts';
-import type { Request } from '../../src/feature-shared';
-import { Feedback, formatBytes, useAction, useRemote } from '../../src/feature-shared';
+import { cleanupPreviewSchema, cleanupProvidersSchema, cleanupResultSchema, type CleanupPreview, type CleanupResult } from '../../packages/contracts/src/contracts/cleanup-plan.ts';
+import type { Request } from '../../apps/web/src/feature-shared';
+import { Feedback, formatBytes, useAction, useRemote } from '../../apps/web/src/feature-shared';
 
 export function CleanupPanel({ request }: { request: Request }) {
   const remote = useRemote<unknown>(request, '/cleanup');

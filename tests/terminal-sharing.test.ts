@@ -10,12 +10,12 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TerminalSharing } from '../server/terminal-sharing.ts';
-import type { Machines } from '../server/machines.ts';
-import type { ProjectTerminals } from '../server/project-terminals.ts';
-import { encodeSocketOutput, parseSocketInput, socketContracts, socketChannels, socketContractSchema } from '../shared/contracts/websocket.ts';
-import { terminalConnectionFailure } from '../server/application-websocket.ts';
-import { AppError } from '../shared/errors.ts';
+import { TerminalSharing } from '../apps/controller/src/terminal-sharing.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { ProjectTerminals } from '../apps/controller/src/project-terminals.ts';
+import { encodeSocketOutput, parseSocketInput, socketContracts, socketChannels, socketContractSchema } from '../packages/contracts/src/contracts/websocket.ts';
+import { terminalConnectionFailure } from '../apps/controller/src/application-websocket.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

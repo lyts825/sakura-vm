@@ -7,14 +7,14 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checksumFor } from '../server/images.ts';
-import { validateDiskHeader } from '../server/bundles.ts';
-import { safeRelative, validateSyncPaths } from '../server/sync.ts';
-import { mutablePath, quote } from '../server/files.ts';
-import { parseMetrics, projectSchema, provisionScript, setupFingerprint } from '../server/workspaces.ts';
-import { cloudUserData, cloudNetwork } from '../server/seed.ts';
-import { desktopCommands, imeInstall } from '../server/desktop-guest.ts';
-import { Jobs } from '../server/jobs.ts';
+import { checksumFor } from '../apps/controller/src/images.ts';
+import { validateDiskHeader } from '../apps/controller/src/bundles.ts';
+import { safeRelative, validateSyncPaths } from '../apps/controller/src/sync.ts';
+import { mutablePath, quote } from '../apps/controller/src/files.ts';
+import { parseMetrics, projectSchema, provisionScript, setupFingerprint } from '../apps/controller/src/workspaces.ts';
+import { cloudUserData, cloudNetwork } from '../apps/controller/src/seed.ts';
+import { desktopCommands, imeInstall } from '../apps/controller/src/desktop-guest.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

@@ -7,7 +7,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import ssh2 from 'ssh2';
 import { z } from 'zod';
-import type { ProjectIdentityRun } from '../server/project-identity.ts';
+import type { ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
 
 const supported = ['first-check-failure', 'first-stop-failure', 'all-check-failures'] as const;
 const unsupported: Record<string, string> = {
@@ -42,17 +42,17 @@ process.env.SAKURA_IMAGE_PATH = resolve(
   '.data/images/' +
     { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro],
 );
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { ProjectSsh, projectSshPaths, projectSshRecordSchema } = await import('../server/project-ssh.ts');
-const { ProjectIdentities } = await import('../server/project-identity.ts');
-const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
-const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-const { ProjectNetworkBridges } = await import('../server/project-network-bridges.ts');
-const { vmDir } = await import('../server/model.ts');
-const { quote } = await import('../server/files.ts');
-const { freePort } = await import('../server/qmp.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectSsh, projectSshPaths, projectSshRecordSchema } = await import('../apps/controller/src/project-ssh.ts');
+const { ProjectIdentities } = await import('../apps/controller/src/project-identity.ts');
+const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
+const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+const { ProjectNetworkBridges } = await import('../apps/controller/src/project-network-bridges.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 assert.equal(machines.records.size, 1);
@@ -135,9 +135,9 @@ const folder = join(vmDir(vm.id), 'project-ssh', 'default');
 const recordPath = join(folder, 'runtime.json');
 const proofPath = join(root, 'project-ssh-rollback-evidence-' + invocation + '.json');
 const sourceFiles = [
-  'scripts/smoke-project-ssh-rollback.ts', 'server/project-ssh.ts', 'server/project-identity.ts',
-  'server/project-run-scope.ts', 'server/project-directory-migration.ts',
-  'server/project-network-bridges.ts', 'server/workspaces.ts', 'server/machines.ts',
+  'scripts/smoke-project-ssh-rollback.ts', 'apps/controller/src/project-ssh.ts', 'apps/controller/src/project-identity.ts',
+  'apps/controller/src/project-run-scope.ts', 'apps/controller/src/project-directory-migration.ts',
+  'apps/controller/src/project-network-bridges.ts', 'apps/controller/src/workspaces.ts', 'apps/controller/src/machines.ts',
   'native/project-identity/protocol.h', 'native/project-identity/launcher.c',
   'native/project-identity/controller.py',
 ];

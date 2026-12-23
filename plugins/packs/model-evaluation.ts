@@ -1,4 +1,4 @@
-import { definePack, member } from '../../shared/plugin-protocol.ts';
+import { definePack, member } from '../../packages/contracts/src/plugin-protocol.ts';
 export const pack = definePack({
   id: 'model-evaluation',
   name: '模型评测工作台',

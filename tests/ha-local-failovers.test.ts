@@ -20,16 +20,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
-import type { HaFailureMonitor } from '../server/ha-failure-monitor.ts';
-import type { HostPeers } from '../server/host-peers.ts';
-import type { SnapshotReplications } from '../server/snapshot-replications.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import type { HaFailureMonitor } from '../apps/controller/src/ha-failure-monitor.ts';
+import type { HostPeers } from '../apps/controller/src/host-peers.ts';
+import type { SnapshotReplications } from '../apps/controller/src/snapshot-replications.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-ha-local-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { HaLocalFailovers } = await import('../server/ha-local-failovers.ts');
-const { createSchema } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { HaLocalFailovers } = await import('../apps/controller/src/ha-local-failovers.ts');
+const { createSchema } = await import('../apps/controller/src/model.ts');
 after(async () => {
   const path = await realpath(root);
   if (!basename(path).startsWith('sakura-ha-local-') || resolve(path) === resolve(tmpdir()))

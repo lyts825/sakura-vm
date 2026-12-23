@@ -10,12 +10,12 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { NativeClipboard, type NativeClipboardLaunch } from '../server/native-clipboard.ts';
-import type { NativeClipboardProcess } from '../shared/native-clipboard.ts';
+import { NativeClipboard, type NativeClipboardLaunch } from '../apps/controller/src/native-clipboard.ts';
+import type { NativeClipboardProcess } from '../packages/contracts/src/native-clipboard.ts';
 import type {
   NativeClipboardDescendantFactory,
   NativeClipboardDescendantRequest,
-} from '../server/native-clipboard-descendants.ts';
+} from '../apps/controller/src/native-clipboard-descendants.ts';
 
 const parent: NativeClipboardProcess = {
   pid: 1001,

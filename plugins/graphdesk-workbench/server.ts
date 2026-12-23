@@ -1,10 +1,10 @@
 /** 关系图工作台：绑定本插件元数据、直接提供者和固定计算。 */
-import type {PluginContext,PluginRoute} from '../../server/plugin-api.ts';
-import {suiteAuthorize,suiteService,suiteRoute} from '../../server/suite-http.ts';
-import {GraphdeskWorkbench} from '../../server/seventh-domains.generated.ts';
-import {requiredSeventhComputePort} from '../../server/seventh-compute-port-required.ts';
-import {seventhSchemas} from '../../shared/contracts/seventh-http.ts';
-import {graphdeskRouteMetadata} from '../../shared/contracts/graphdesk-routes.generated.ts';
+import type {PluginContext,PluginRoute} from '../../apps/controller/src/plugin-api.ts';
+import {suiteAuthorize,suiteService,suiteRoute} from '../../apps/controller/src/suite-http.ts';
+import {GraphdeskWorkbench} from '../../apps/controller/src/seventh-domains.generated.ts';
+import {requiredSeventhComputePort} from '../../apps/controller/src/seventh-compute-port-required.ts';
+import {seventhSchemas} from '../../packages/contracts/src/contracts/seventh-http.ts';
+import {graphdeskRouteMetadata} from '../../packages/contracts/src/contracts/graphdesk-routes.generated.ts';
 import {services} from './services.ts';
 import {services as peer0} from '../graphdesk-spaces/services.ts';
 import {services as peer1} from '../graphdesk-sources/services.ts';

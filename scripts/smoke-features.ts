@@ -1,6 +1,6 @@
 /** 烟雾验收：验证可选功能在真实来宾中的集成行为和任务结果。
  * Smoke acceptance for optional feature integration and actual guest-task results. */
-import { PLUGINS } from '../shared/plugins.ts';
+import { PLUGINS } from '../packages/contracts/src/plugins.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { createReadStream, createWriteStream } from 'node:fs';
@@ -12,11 +12,11 @@ const root = await mkdtemp(join(tmpdir(), 'sakura-features-'));
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/alpine-3.23.qcow2');
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Features } = await import('../server/features.ts');
-const { freePort } = await import('../server/qmp.ts');
-const { vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 const engine = await createRuntime();
 const machines = new Machines(engine);
 await machines.init();
@@ -227,7 +227,7 @@ try {
         console.log('PASS template', template);
       }
     }
-    const host = join(root, 'shared');
+    const host = join(root, 'packages/contracts/src');
     await mkdir(host);
     await mkdir(join(host, 'empty-directory'));
     await writeFile(join(host, 'hello.txt'), 'host-one');
@@ -341,8 +341,8 @@ try {
       await boot(other.id);
       assert.equal(await machines.readGuestFile(other.id, '/workspace/persistence.txt'), distro);
       if (process.env.SAKURA_TEST_DISTRO_DESKTOP === '1') {
-        const { Desktops } = await import('../server/desktop.ts');
-        const { imeInstall } = await import('../server/desktop-guest.ts');
+        const { Desktops } = await import('../apps/controller/src/desktop.ts');
+        const { imeInstall } = await import('../apps/controller/src/desktop-guest.ts');
         const desktops = new Desktops(machines);
         desktops.start(other.id, 'install');
         const deadline = Date.now() + 1200000;

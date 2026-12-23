@@ -14,9 +14,9 @@ import { createServer as httpServer, request } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import ts from 'typescript';
-import { NetworkRuntime, NetworkScope, networkDefaults } from '../server/network/index.ts';
-import { availablePort } from '../server/network/vm-backend.ts';
-import { ROOT } from '../server/paths.ts';
+import { NetworkRuntime, NetworkScope, networkDefaults } from '../apps/controller/src/network/index.ts';
+import { availablePort } from '../apps/controller/src/network/vm-backend.ts';
+import { ROOT } from '../apps/controller/src/paths.ts';
 import { qemuToolPath } from '../scripts/qemu-tools.mjs';
 import { networkBoundaryErrors } from '../scripts/network-boundaries.ts';
 
@@ -425,7 +425,7 @@ test('network boundary detects raw primitives, global fetch and SDK defaults, wh
    */
   const check = (code: string) =>
     networkBoundaryErrors(
-      'server/example.ts',
+      'apps/controller/src/example.ts',
       ts.createSourceFile('example.ts', code, ts.ScriptTarget.Latest, true),
     );
   assert.equal(

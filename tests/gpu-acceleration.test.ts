@@ -7,8 +7,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkGpuAcceleration, runGpuAcceleration } from '../server/gpu-acceleration.ts';
-import type { Machines } from '../server/machines.ts';
+import { checkGpuAcceleration, runGpuAcceleration } from '../apps/controller/src/gpu-acceleration.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

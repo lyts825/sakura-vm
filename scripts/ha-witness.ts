@@ -2,12 +2,12 @@
  * Load HA witness configuration and dispatch initialization, preflight, observation, reviewed drills, migration and recovery. */
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { HaWitness } from '../server/ha-witness-core.ts';
+import { HaWitness } from '../apps/controller/src/ha-witness-core.ts';
 import { haWitnessServerConfigSchema, startHaWitnessServer,
-  witnessVms } from '../server/ha-witness-server.ts';
-import { checkHaWitnessDeployment } from '../server/ha-witness-preflight.ts';
-import { observeHaFailoverDrill, prepareHaFailoverDrill } from '../server/ha-witness-drill.ts';
-import { maintainHaWitnessState } from '../server/ha-witness-maintenance.ts';
+  witnessVms } from '../apps/controller/src/ha-witness-server.ts';
+import { checkHaWitnessDeployment } from '../apps/controller/src/ha-witness-preflight.ts';
+import { observeHaFailoverDrill, prepareHaFailoverDrill } from '../apps/controller/src/ha-witness-drill.ts';
+import { maintainHaWitnessState } from '../apps/controller/src/ha-witness-maintenance.ts';
 
 const mode = process.argv[2];
 const command = ['--initialize', '--preflight', '--drill-plan', '--observe',

@@ -15,13 +15,13 @@ import { tmpdir } from 'node:os';
 import { Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Machines as MachinesType } from '../server/machines.ts';
-import type { Bundles } from '../server/bundles.ts';
+import type { Machines as MachinesType } from '../apps/controller/src/machines.ts';
+import type { Bundles } from '../apps/controller/src/bundles.ts';
 const root = await mkdtemp(join(tmpdir(), 'sakura-backup-blocks-'));
 process.env.SAKURA_DATA_DIR = root;
-const { BackupBlocks, backupBlocks } = await import('../server/backup-blocks.ts');
-const { Backups } = await import('../server/backups.ts');
-const { Machines } = await import('../server/machines.ts');
+const { BackupBlocks, backupBlocks } = await import('../apps/controller/src/backup-blocks.ts');
+const { Backups } = await import('../apps/controller/src/backups.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
 after(() => rm(root, { recursive: true, force: true }));
 /**
  * 中文功能：核对测试输入、权威证据或输出条件；具体判定、断言或拒绝方式由函数体规定。
@@ -83,7 +83,7 @@ function sink() {
  * Design: Advance controlled steps in the source await order, allowing responses, cancellation or state changes to be arranged at asynchronous boundaries.
  */
 test('content blocks deduplicate across machines, survive restart and reconstruct an identical portable file', async () => {
-  const directory = join(root, 'shared'),
+  const directory = join(root, 'packages/contracts/src'),
     store = new BackupBlocks(directory),
     vm = randomUUID(),
     peer = randomUUID();

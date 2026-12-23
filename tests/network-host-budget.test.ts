@@ -12,9 +12,9 @@ import { fork, spawn, type ChildProcess } from 'node:child_process';
 import { PassThrough, Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
-import { HostRuntime } from '../server/host-runtime/index.ts';
-import { HostNetworkPool } from '../server/network/host-pool.ts';
-import { ROOT } from '../server/paths.ts';
+import { HostRuntime } from '../apps/controller/src/host-runtime/index.ts';
+import { HostNetworkPool } from '../apps/controller/src/network/host-pool.ts';
+import { ROOT } from '../apps/controller/src/paths.ts';
 import { qemuToolPath } from '../scripts/qemu-tools.mjs';
 
 const binary = qemuToolPath(ROOT, 'qemu-system-x86_64');

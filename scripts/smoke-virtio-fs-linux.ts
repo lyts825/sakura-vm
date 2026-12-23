@@ -7,8 +7,8 @@ import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Machines, BootAttachment } from '../server/machines.ts';
-import { vmBootProviders } from '../server/vm-lifetime.ts';
+import type { Machines, BootAttachment } from '../apps/controller/src/machines.ts';
+import { vmBootProviders } from '../apps/controller/src/vm-lifetime.ts';
 
 if (process.platform !== 'linux') {
   console.log('Virtio-FS backend smoke requires Linux; skipped.');
@@ -18,7 +18,7 @@ if (process.platform !== 'linux') {
 const root = await mkdtemp(join(tmpdir(), 'sakura-vfs-real-'));
 process.env.SAKURA_DATA_DIR = join(root, 'data');
 process.env.SAKURA_QEMU_DIR ||= '/usr/bin';
-const { VirtioFsShares, virtioFsPaths } = await import('../server/virtio-fs.ts');
+const { VirtioFsShares, virtioFsPaths } = await import('../apps/controller/src/virtio-fs.ts');
 const share = join(root, 'share');
 await mkdir(share);
 const id = 'c3915729-d526-4c60-9224-df29862864f3';

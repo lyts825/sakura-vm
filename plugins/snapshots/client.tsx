@@ -4,15 +4,15 @@
  * 详细范围（中文）：公开入口包括 SnapshotsPanel, tabs；职责覆盖快照、克隆、救援、黄金镜像和签名包的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include SnapshotsPanel, tabs. The scope covers UI interaction and state presentation for snapshots, clones, rescue, golden images and signed bundles. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { embeddedPluginComponent } from '../../src/plugin-client';
-import { formatDateTime } from '../../src/localization';
+import { embeddedPluginComponent } from '../../apps/web/src/plugin-client';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { Copy, Download, Plus, Trash2 } from 'lucide-react';
 import { Suspense, useState } from 'react';
-import type { Snapshot } from '../../shared/contracts/vm.ts';
-import { Feedback, download, useAction, type FeatureProps } from '../../src/feature-shared';
-import '../../src/features.css';
-import { PluginGate } from '../../src/plugin-context';
-import { PluginBoundary } from '../../src/plugin-boundary';
+import type { Snapshot } from '../../packages/contracts/src/contracts/vm.ts';
+import { Feedback, download, useAction, type FeatureProps } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { PluginGate } from '../../apps/web/src/plugin-context';
+import { PluginBoundary } from '../../apps/web/src/plugin-boundary';
 import { GoldenImageLibrary } from './GoldenImages';
 import { RescuePanel } from './RescuePanel';
 import { SnapshotDiffPanel } from './SnapshotDiffPanel';

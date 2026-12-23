@@ -7,8 +7,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectSchema } from '../server/workspaces.ts';
-import { projectNetworkCommand, projectPrivateShellCommand } from '../server/project-network-isolation.ts';
+import { projectSchema } from '../apps/controller/src/workspaces.ts';
+import { projectNetworkCommand, projectPrivateShellCommand } from '../apps/controller/src/project-network-isolation.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

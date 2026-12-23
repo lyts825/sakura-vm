@@ -7,7 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DesktopRecorder, type RecordingResult, type RecordingProgress } from '../src/desktop-recorder.ts';
+import { DesktopRecorder, type RecordingResult, type RecordingProgress } from '../apps/web/src/desktop-recorder.ts';
 
 class Encoder extends EventTarget {
   state: 'inactive' | 'recording' | 'paused' = 'inactive';

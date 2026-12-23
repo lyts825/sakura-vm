@@ -7,10 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ControllerSession, RefreshQueue } from '../src/controller-session.ts';
-import { watchController } from '../src/controller-watch.ts';
-import { connectTerminal } from '../src/terminal-connection.ts';
-import { GraphApi } from '../server/graphql-api.ts';
+import { ControllerSession, RefreshQueue } from '../apps/web/src/controller-session.ts';
+import { watchController } from '../apps/web/src/controller-watch.ts';
+import { connectTerminal } from '../apps/web/src/terminal-connection.ts';
+import { GraphApi } from '../apps/controller/src/graphql-api.ts';
 
 /**
  * 中文功能：改变测试状态或保存受控输入，为后续调用和故障分支安排条件。

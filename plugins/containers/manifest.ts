@@ -4,7 +4,7 @@
  * 详细范围（中文）：公开入口包括 manifest；职责覆盖声明容器、Compose 与开发容器的依赖、服务、准入策略和界面贡献，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include manifest. The scope covers declarations of dependencies, services, admission policy and UI contributions for containers, Compose and development containers. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { definePlugin, pin, http } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin, http } from '../../packages/contracts/src/plugin-protocol.ts';
 
 export const manifest = definePlugin({
   id: 'containers',

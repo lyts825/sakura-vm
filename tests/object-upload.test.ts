@@ -11,10 +11,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { S3Client } from '@aws-sdk/client-s3';
-import { HostRuntime } from '../server/host-runtime/index.ts';
-import { StorageRuntime, type StorageLease } from '../server/storage-runtime.ts';
-import { OBJECT_PART_BYTES, OBJECT_UPLOAD_BUFFERS, uploadObjectFile } from '../server/object-upload.ts';
-import { captureOperationCheck, withOperationCheck } from '../server/operation-context.ts';
+import { HostRuntime } from '../apps/controller/src/host-runtime/index.ts';
+import { StorageRuntime, type StorageLease } from '../apps/controller/src/storage-runtime.ts';
+import { OBJECT_PART_BYTES, OBJECT_UPLOAD_BUFFERS, uploadObjectFile } from '../apps/controller/src/object-upload.ts';
+import { captureOperationCheck, withOperationCheck } from '../apps/controller/src/operation-context.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

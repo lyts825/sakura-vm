@@ -7,9 +7,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PluginGeneration } from '../src/plugin-generation.ts';
-import { PluginDirectory } from '../server/plugin-directory.ts';
-import { OperationGateway } from '../server/operation-gateway.ts';
+import { PluginGeneration } from '../apps/web/src/plugin-generation.ts';
+import { PluginDirectory } from '../apps/controller/src/plugin-directory.ts';
+import { OperationGateway } from '../apps/controller/src/operation-gateway.ts';
 import type { IncomingMessage } from 'node:http';
 
 /**

@@ -6,7 +6,7 @@
  * 重点情景 / Key scenarios: task center distinguishes queued, cancelling, retained cleanup and interrupted work on mobile.
  */
 import { expect, test } from '@playwright/test';
-import { emptySelection, PLUGINS, PLUGIN_PACKS } from '../shared/plugins.ts';
+import { emptySelection, PLUGINS, PLUGIN_PACKS } from '../packages/contracts/src/plugins.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

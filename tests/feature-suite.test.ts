@@ -17,14 +17,14 @@ import {
   implementedFeatureCatalogView,
   resourcePresets,
   FeatureSuite,
-} from '../server/feature-suite.ts';
-import { projectSchema, projectVersion } from '../server/workspaces.ts';
-import { projectIdentityPayload } from '../server/project-identity.ts';
-import { Jobs } from '../server/jobs.ts';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces, Project } from '../server/workspaces.ts';
-import type { ProjectTerminals } from '../server/project-terminals.ts';
-import { AppError, setVmStorageRoot } from '../server/model.ts';
+} from '../apps/controller/src/feature-suite.ts';
+import { projectSchema, projectVersion } from '../apps/controller/src/workspaces.ts';
+import { projectIdentityPayload } from '../apps/controller/src/project-identity.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces, Project } from '../apps/controller/src/workspaces.ts';
+import type { ProjectTerminals } from '../apps/controller/src/project-terminals.ts';
+import { AppError, setVmStorageRoot } from '../apps/controller/src/model.ts';
 import { scopeIdentityFixture } from './project-scope-identity-fixture.ts';
 
 /**

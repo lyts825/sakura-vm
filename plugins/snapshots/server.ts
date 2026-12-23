@@ -5,29 +5,29 @@
  * Detailed scope (English): Public entry points include activate, operations, route, httpHandlers, responseContracts. The scope covers service composition for snapshots, clones, rescue, golden images and signed bundles, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { services as transfersServices } from '../transfers/services.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { requestHasBody } from '../../server/http.ts';
-import { pluginRouteResponses, pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { requestHasBody } from '../../apps/controller/src/http.ts';
+import { pluginRouteResponses, pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as snapshotsServices } from './services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext, PluginOperation } from '../../server/plugin-api.ts';
+import type { PluginContext, PluginOperation } from '../../apps/controller/src/plugin-api.ts';
 
 import { z } from 'zod';
-import { AppError } from '../../shared/errors.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 
-import { importEncrypted } from '../../server/encrypted-backups.ts';
-import { Bundles } from '../../server/bundles.ts';
-import { GoldenImages } from '../../server/golden-images.ts';
-import { goldenActionSchema } from '../../shared/golden-images.ts';
-import { Rescue } from '../../server/rescue.ts';
-import { SnapshotDiff } from '../../server/snapshot-diff.ts';
-import { SnapshotMerge } from '../../server/snapshot-merge.ts';
-import { snapshotMergeInputSchema } from '../../shared/snapshot-merge.ts';
-import { snapshotDiffInputSchema } from '../../shared/snapshot-diff.ts';
-import { SignedBundles, signedBundleActionSchema } from '../../server/signed-bundles.ts';
-import { rescueRunSchema } from '../../shared/rescue.ts';
+import { importEncrypted } from '../../apps/controller/src/encrypted-backups.ts';
+import { Bundles } from '../../apps/controller/src/bundles.ts';
+import { GoldenImages } from '../../apps/controller/src/golden-images.ts';
+import { goldenActionSchema } from '../../packages/contracts/src/golden-images.ts';
+import { Rescue } from '../../apps/controller/src/rescue.ts';
+import { SnapshotDiff } from '../../apps/controller/src/snapshot-diff.ts';
+import { SnapshotMerge } from '../../apps/controller/src/snapshot-merge.ts';
+import { snapshotMergeInputSchema } from '../../packages/contracts/src/snapshot-merge.ts';
+import { snapshotDiffInputSchema } from '../../packages/contracts/src/snapshot-diff.ts';
+import { SignedBundles, signedBundleActionSchema } from '../../apps/controller/src/signed-bundles.ts';
+import { rescueRunSchema } from '../../packages/contracts/src/rescue.ts';
 
 /**
  * 中文：在本次插件激活中构造 SignedBundles、Bundles、GoldenImages、Rescue、SnapshotDiff、SnapshotMerge，发布 snapshotsServices.signedBundles、snapshotsServices.bundles、snapshotsServices.goldenImages、snapshotsServices.rescue、snapshotsServices.snapshotDiff、snapshotsServices.snapshotMerge 服务引用；依赖通过 host 获取，登记的任务和清理由本激活寿命拥有
@@ -325,7 +325,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.post.import": route,
   "legacy.post.vms.vmId.snapshots": route,
   "legacy.patch.vms.vmId.snapshots.snapshotId": route,

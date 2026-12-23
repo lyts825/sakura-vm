@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { desktopCommands, desktopProjectPrepare, desktopProjectImePrepare, imeInstall } from '../server/desktop-guest.ts';
+import { desktopCommands, desktopProjectPrepare, desktopProjectImePrepare, imeInstall } from '../apps/controller/src/desktop-guest.ts';
 
 // Execute the generated POSIX shell, with guest commands replaced by fixtures.
 // Git for Windows supplies sh on the project's Windows development host.

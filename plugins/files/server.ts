@@ -6,23 +6,23 @@
  */
 import { services as transfersServices } from '../transfers/services.ts';
 import { services as migrationServices } from '../migration/services.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as filesServices } from './services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext } from '../../server/plugin-api.ts';
+import type { PluginContext } from '../../apps/controller/src/plugin-api.ts';
 import { posix } from 'node:path';
 import { z } from 'zod';
-import { AppError } from '../../shared/errors.ts';
-import { guestPath } from '../../shared/paths.ts';
-import { MAX_TEXT_REQUEST_BYTES } from '../../server/http.ts';
-import { Files, textVersion } from '../../server/files.ts';
-import { FileHistory } from '../../server/file-history.ts';
-import { FileLocks } from '../../server/file-locks.ts';
-import { downloadManifest } from '../../server/file-chunks.ts';
-import { FilesCapture } from '../../server/files-capture.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
+import { guestPath } from '../../packages/contracts/src/paths.ts';
+import { MAX_TEXT_REQUEST_BYTES } from '../../apps/controller/src/http.ts';
+import { Files, textVersion } from '../../apps/controller/src/files.ts';
+import { FileHistory } from '../../apps/controller/src/file-history.ts';
+import { FileLocks } from '../../apps/controller/src/file-locks.ts';
+import { downloadManifest } from '../../apps/controller/src/file-chunks.ts';
+import { FilesCapture } from '../../apps/controller/src/files-capture.ts';
 import { services as projectCaptureServices } from '../projects/services.ts';
 
 /**
@@ -210,7 +210,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.get.vms.vmId.files": route,
   "legacy.get.vms.vmId.file": route,
   "legacy.put.vms.vmId.file": route,

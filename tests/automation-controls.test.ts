@@ -14,17 +14,17 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { withinWindow } from '../shared/time-windows.ts';
-import { ByteRate } from '../server/byte-rate.ts';
-import type { Engine } from '../server/runtime.ts';
-import type { Bundles } from '../server/bundles.ts';
+import { withinWindow } from '../packages/contracts/src/time-windows.ts';
+import { ByteRate } from '../apps/controller/src/byte-rate.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import type { Bundles } from '../apps/controller/src/bundles.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-automation-controls-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { Backups, backupLocked } = await import('../server/backups.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Backups, backupLocked } = await import('../apps/controller/src/backups.ts');
 const { saveMaintenancePolicy, inMaintenance, timeWindowSchema } =
-  await import('../server/automation-policy.ts');
+  await import('../apps/controller/src/automation-policy.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-automation-controls-'));

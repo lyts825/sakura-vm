@@ -25,24 +25,24 @@ const attemptPath = join(root, 'project-execution-identity-attempt-' + randomUUI
 process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root; process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/debian-12.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { quote } = await import('../server/files.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { ProjectTerminals } = await import('../server/project-terminals.ts');
-const { ProjectExecution } = await import('../server/project-execution.ts');
-const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-const { ServiceHealth } = await import('../server/service-health.ts');
-const { Secrets } = await import('../server/secrets.ts');
-const { vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectTerminals } = await import('../apps/controller/src/project-terminals.ts');
+const { ProjectExecution } = await import('../apps/controller/src/project-execution.ts');
+const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+const { ServiceHealth } = await import('../apps/controller/src/service-health.ts');
+const { Secrets } = await import('../apps/controller/src/secrets.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 /** 对传入内容计算 SHA-256 十六进制摘要，供夹具完整性和前后状态比较；不修改输入。
  * Compute a hexadecimal SHA-256 digest of the input for fixture integrity/before-and-after comparison without mutating it. */
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
-const files = ['server/project-execution.ts', 'server/project-run-scope.ts', 'server/guest-task.ts',
-  'server/project-identity.ts', 'server/project-directory-migration.ts', 'server/workspaces.ts',
-  'server/project-service-scope.ts', 'server/project-main.ts', 'server/project-services.ts',
-  'server/project-terminals.ts', 'server/service-health.ts', 'server/jobs.ts', 'server/machines.ts', 'scripts/smoke-project-execution-identity.ts',
+const files = ['apps/controller/src/project-execution.ts', 'apps/controller/src/project-run-scope.ts', 'apps/controller/src/guest-task.ts',
+  'apps/controller/src/project-identity.ts', 'apps/controller/src/project-directory-migration.ts', 'apps/controller/src/workspaces.ts',
+  'apps/controller/src/project-service-scope.ts', 'apps/controller/src/project-main.ts', 'apps/controller/src/project-services.ts',
+  'apps/controller/src/project-terminals.ts', 'apps/controller/src/service-health.ts', 'apps/controller/src/jobs.ts', 'apps/controller/src/machines.ts', 'scripts/smoke-project-execution-identity.ts',
   'native/project-identity/protocol.h', 'native/project-identity/launcher.c', 'native/project-identity/controller.py'];
 const sources: Record<string, string> = {};
 for (const file of files) sources[file] = sha(await readFile(resolve(file)));

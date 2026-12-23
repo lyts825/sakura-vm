@@ -5,10 +5,10 @@
  * Detailed scope (English): Public entry points include HealthEditor, HealthPanel. The scope covers UI interaction and state presentation for continuous project-service health checks. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import type { HealthView, ServiceHealthPolicy } from './contracts.ts';
-import '../../src/development.css';
-import type { FeatureProps } from '../../src/feature-shared';
-import { Feedback, JobLog, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
+import '../../apps/web/src/development.css';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { Feedback, JobLog, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
 
 /**
  * 中文：呈现项目服务持续健康检查的界面交互与状态呈现中的 HealthEditor 界面，将表单输入和用户动作绑定到当前传入上下文；错误与在途状态由本组件调用的反馈入口显示

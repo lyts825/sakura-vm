@@ -14,9 +14,9 @@ import { tmpdir } from 'node:os';
 const root = await mkdtemp(join(tmpdir(), 'sakura-workspaces-main-test-'));
 process.env.SAKURA_DATA_DIR = root;
 const { mainFixture, scopeRequest } = await import('./project-main-fixture.ts');
-const { ProjectServiceScopes } = await import('../server/project-service-scope.ts');
-const { serviceSchema } = await import('../server/project-services.ts');
-const { writeStore } = await import('../server/local-store.ts');
+const { ProjectServiceScopes } = await import('../apps/controller/src/project-service-scope.ts');
+const { serviceSchema } = await import('../apps/controller/src/project-services.ts');
+const { writeStore } = await import('../apps/controller/src/local-store.ts');
 after(async () => {
   const owned = await realpath(root);
   assert.equal(dirname(owned), await realpath(tmpdir())); assert.match(basename(owned), /^sakura-workspaces-main-test-/);
@@ -39,7 +39,7 @@ test('runtime reads exact identity ticket without installing or advancing the ho
   const f = await mainFixture();
   try {
     await f.startMain();
-    const { vmDir } = await import('../server/model.ts');
+    const { vmDir } = await import('../apps/controller/src/model.ts');
     const file = join(vmDir(f.id), 'project-identities/default.json'), before = await readFile(file, 'utf8');
     const ensures = f.identity.state.ensureCalls;
     assert.equal((await f.spaces.runtime(f.id)).status, 'running');
@@ -336,7 +336,7 @@ test('whole-project stop freezes the original network before either scope cleanu
     assert.equal(job.status, 'done', job.error); assert.equal(checkedStops, 2);
     assert.equal(f.identity.state.networkReleaseCalls, 1); assert.equal(f.state.namespaceRemovals, 0);
     assert.deepEqual([...f.identity.releasedNetworks.values()][0].network, original);
-    const { vmDir } = await import('../server/model.ts');
+    const { vmDir } = await import('../apps/controller/src/model.ts');
     const journal = JSON.parse(await readFile(join(vmDir(f.id), 'project-identities/default.json'), 'utf8'));
     assert.equal(journal.networkRelease.phase, 'released'); assert.equal(journal.runs.every((run: any) => run.phase === 'closed'), true);
   } finally { await f.spaces.close(); }

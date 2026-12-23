@@ -12,10 +12,10 @@ import {Duplex,PassThrough} from 'node:stream';
 import {randomUUID} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import type {ChildProcessWithoutNullStreams} from 'node:child_process';
-import type {Machines} from '../server/machines.ts';
-import type {GpgAgentContext} from '../server/gpg-agent-scope.ts';
-import {projectIdentitySchema} from '../server/project-identity.ts';
-import {OwnedGpgForward,captureHostGpgSource,closeGpgHostLease,gpgHostSnapshotSchema,gpgHostSnapshotSha256,canonicalGpgMetadata,type GpgHostOptions} from '../server/gpg-agent-host.ts';
+import type {Machines} from '../apps/controller/src/machines.ts';
+import type {GpgAgentContext} from '../apps/controller/src/gpg-agent-scope.ts';
+import {projectIdentitySchema} from '../apps/controller/src/project-identity.ts';
+import {OwnedGpgForward,captureHostGpgSource,closeGpgHostLease,gpgHostSnapshotSchema,gpgHostSnapshotSha256,canonicalGpgMetadata,type GpgHostOptions} from '../apps/controller/src/gpg-agent-host.ts';
 import {syntheticGpgHostSnapshot} from './gpg-agent-fixture.ts';
 
 // These models exercise controller ordering and physical-close observations.

@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import { PassThrough, Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import test from 'node:test';
-import { vmStreamPort } from '../server/vm-stream-port.ts';
-import { vmTransportPort } from '../server/vm-transport-port.ts';
+import { vmStreamPort } from '../apps/controller/src/vm-stream-port.ts';
+import { vmTransportPort } from '../apps/controller/src/vm-transport-port.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

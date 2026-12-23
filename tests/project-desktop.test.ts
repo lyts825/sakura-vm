@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixture, vmDir, AppError, assertProjectTerminalsStopped } from './desktop-identity-fixture.ts';
-import { Desktops } from '../server/desktop.ts';
+import { Desktops } from '../apps/controller/src/desktop.ts';
 
 /**
  * 中文功能：装配本组用例的受控依赖和可观察状态，返回用例需要的操作入口。

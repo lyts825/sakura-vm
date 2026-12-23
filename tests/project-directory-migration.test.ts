@@ -5,19 +5,19 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: allowlist excludes root, system folders, parent traversals and ambiguous paths; GET only reads saved host view, with no account reservation, source install or SSH.
  */
-import { projectMetadataFile } from '../server/project-catalog.ts';
-import { setVmStorageRoot } from '../server/paths.ts';
+import { projectMetadataFile } from '../apps/controller/src/project-catalog.ts';
+import { setVmStorageRoot } from '../apps/controller/src/paths.ts';
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { projectSchema } from '../server/workspaces.ts';
-import { projectIdentitySchema, projectIdentityAssetNames } from '../server/project-identity.ts';
-import { AppError } from '../server/model.ts';
-import { ProjectTerminals, assertProjectTerminalsStopped } from '../server/project-terminals.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { projectSchema } from '../apps/controller/src/workspaces.ts';
+import { projectIdentitySchema, projectIdentityAssetNames } from '../apps/controller/src/project-identity.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { ProjectTerminals, assertProjectTerminalsStopped } from '../apps/controller/src/project-terminals.ts';
 import {
   ProjectDirectoryMigrations,
   migrationDirectoryAllowed,
@@ -25,7 +25,7 @@ import {
   directoryMigrationPlanSchema,
   directoryMigrationApplySchema,
   assertNoPendingProjectDirectoryMigration,
-} from '../server/project-directory-migration.ts';
+} from '../apps/controller/src/project-directory-migration.ts';
 
 const parent = resolve('.data/project-directory-migration-unit-tests');
 await mkdir(parent, { recursive: true });

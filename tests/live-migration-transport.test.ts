@@ -7,7 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateQemuWithMirroredDisk, type MigrationQmp } from '../server/live-migration-transport.ts';
+import { migrateQemuWithMirroredDisk, type MigrationQmp } from '../apps/controller/src/live-migration-transport.ts';
 
 /**
  * 中文功能：完成本组用例中的受控步骤；效果通过调用记录、状态或断言观察。

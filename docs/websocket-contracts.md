@@ -2,7 +2,7 @@
 
 核对版本：`2.3.3`（2026-10-06），基于 `v2.3.2 / 0dd28ca`。基线六个原始 entry 标记 partial，但目录组装已强制改为 declared；本轮删除这一掩盖，补齐共享类型、身份与关闭描述以及生成门禁。协议版本仍为 1，不改变既有消息字节、权限或重连策略。
 
-声明：[共享协议](../shared/contracts/websocket.ts)、[操作目录](../server/operation-catalog.ts)、[查询参数](../server/http-request-contracts.ts)。生成产物：[浏览器类型](../shared/contracts/websocket-client.generated.ts)、[完整机器可读清单](schemas/websockets.json)；清单包括每个通道的实际 query/header Schema、操作身份、消息方向、鉴权和关闭语义。
+声明：[共享协议](../packages/contracts/src/contracts/websocket.ts)、[操作目录](../apps/controller/src/operation-catalog.ts)、[查询参数](../apps/controller/src/http-request-contracts.ts)。生成产物：[浏览器类型](../packages/contracts/src/contracts/websocket-client.generated.ts)、[完整机器可读清单](schemas/websockets.json)；清单包括每个通道的实际 query/header Schema、操作身份、消息方向、鉴权和关闭语义。
 
 ## 六通道与身份
 
@@ -21,7 +21,7 @@
 
 `project` 是 `default` 或 16 位小写十六进制；`session` 匹配 `[a-z0-9-]{1,48}`。普通项目通道省略 project 时由网关捕获当前项目并在后续检查复核；旧 terminal-view 授权省略 project 时维持旧会话绑定，不重解释为当前项目。有 session 的连接还要求启用 terminal-session 能力（logs 的兼容参数也保留）；桌面要求 desktop 能力。app 桌面仍保留原查询项目准入，再由应用服务核对既有应用的实际归属及固定端口。
 
-鉴权代码：[socketAuthorization 与撤权回调](../server/application-http.ts)、[操作身份捕获/复核](../server/operation-authority.ts)、[网关准入](../server/operation-gateway.ts)、[终端授权](../server/terminal-sharing.ts)。账户 ID、凭证、VM、终端授权和插件代次分别关联连接；账户/授权过期、撤权或会话锁定会清理连接。
+鉴权代码：[socketAuthorization 与撤权回调](../apps/controller/src/application-http.ts)、[操作身份捕获/复核](../apps/controller/src/operation-authority.ts)、[网关准入](../apps/controller/src/operation-gateway.ts)、[终端授权](../apps/controller/src/terminal-sharing.ts)。账户 ID、凭证、VM、终端授权和插件代次分别关联连接；账户/授权过期、撤权或会话锁定会清理连接。
 
 ## JSON 消息字段
 
@@ -37,15 +37,15 @@
 | exit | `{ type: 'exit', data: true }` | 仅两个终端通道；终端流关闭时发送，再执行无状态 close；SSH 提前关闭等路径不保证收到 exit |
 | change | `{ type: 'change', data: null }` | events；连接后立即发送一次，随后响应 machines change；浏览器已有 data.resources 扩展及不可解析旧信号的全量刷新容错保留，但不是当前服务端生成帧的字段 |
 
-服务端收发：[application-websocket.ts](../server/application-websocket.ts)。浏览器：[终端和日志](../src/terminal-connection.ts)、[终端页面](../src/TerminalPanel.tsx)、[只读视图](../src/AccessControl.tsx)、[事件刷新](../src/controller-watch.ts)。浏览器消费继续保留旧主机的宽容读取，不新增严格 Schema 解析；当前发送与 ready 回调使用生成类型，旧字段检查及错误处理保持。
+服务端收发：[application-websocket.ts](../apps/controller/src/application-websocket.ts)。浏览器：[终端和日志](../apps/web/src/terminal-connection.ts)、[终端页面](../apps/web/src/TerminalPanel.tsx)、[只读视图](../apps/web/src/AccessControl.tsx)、[事件刷新](../apps/web/src/controller-watch.ts)。浏览器消费继续保留旧主机的宽容读取，不新增严格 Schema 解析；当前发送与 ready 回调使用生成类型，旧字段检查及错误处理保持。
 
 所有通道的客户端 message 上限为 65,536 字节；服务端 message 上限为 1,048,576 字节。JSON 的序列化字节限额与字段字符限额分别生效，转义和多字节文本不能只按 string.length 计算。服务端 JSON 待发送缓冲大于 1 MiB 时拒绝慢消费者。
 
 ## RFB 字节流
 
-[桌面桥](../server/desktop.ts)使用 SSH exec 和流背压，向客户端按最多 1 MiB 切片；客户端必须发送二进制帧。`Uint8Array` 表示可跨 JS 环境使用的字节片段类型，不代表协议包边界或 JSON 包装。noVNC 负责浏览器侧 RFB 编解码：[桌面](../src/DesktopPanel.tsx)、[共享桌面](../src/AccessControl.tsx)、[单应用](../src/single-app-page.ts)。
+[桌面桥](../apps/controller/src/desktop.ts)使用 SSH exec 和流背压，向客户端按最多 1 MiB 切片；客户端必须发送二进制帧。`Uint8Array` 表示可跨 JS 环境使用的字节片段类型，不代表协议包边界或 JSON 包装。noVNC 负责浏览器侧 RFB 编解码：[桌面](../apps/web/src/DesktopPanel.tsx)、[共享桌面](../apps/web/src/AccessControl.tsx)、[单应用](../apps/web/src/single-app-page.ts)。
 
-普通 desktop 的客户端字节透明转发，版本和认证由 guest/noVNC 协商；描述中的 3.7/3.8 不能被理解为普通桥做了版本验证。desktop-view 使用 [ReadOnlyRfb](../server/readonly-rfb.ts)，允许跨帧或同帧多包：
+普通 desktop 的客户端字节透明转发，版本和认证由 guest/noVNC 协商；描述中的 3.7/3.8 不能被理解为普通桥做了版本验证。desktop-view 使用 [ReadOnlyRfb](../apps/controller/src/readonly-rfb.ts)，允许跨帧或同帧多包：
 
 - 握手限 RFB `003.007` / `003.008`；security type 1；ClientInit 为 0 或 1。此 no-auth 是 guest RFB 握手，外层 Sakura 凭证仍必需。
 - 只转发 SetPixelFormat(0)、SetEncodings(2)、FramebufferUpdateRequest(3)、EnableContinuousUpdates(150)、Fence(248)。编码数最多 256，pending 最多 65,536 字节；Fence flags 仅低两位、payload 最多 64 字节。

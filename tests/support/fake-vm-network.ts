@@ -4,7 +4,7 @@
  * 阅读方式：先看本模块的情景与夹具，再沿具名辅助函数、受控接口和复杂回调阅读；测试替身与模型不构成真实资源隔离的证明。
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  */
-import type { NetworkRuntime, VmNetworkLease } from '../../server/network/index.ts';
+import type { NetworkRuntime, VmNetworkLease } from '../../apps/controller/src/network/index.ts';
 
 /** Unit fixtures run fake VM engines and must not start a real QEMU networking process. */
 export const fakeVmNetwork: Pick<NetworkRuntime, 'attachVm'> = {

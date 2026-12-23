@@ -15,18 +15,18 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Engine } from '../server/runtime.ts';
-import type { SandboxArtifacts } from '../server/sandbox-artifacts.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import type { SandboxArtifacts } from '../apps/controller/src/sandbox-artifacts.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-rescue-test-'));
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_PATH = join(root, 'alpine.qcow2');
 await writeFile(process.env.SAKURA_IMAGE_PATH, 'image');
-const { Machines } = await import('../server/machines.ts');
-const { Rescue, rescueSetup } = await import('../server/rescue.ts');
-const { rescueRunSchema } = await import('../shared/rescue.ts');
-const { Jobs } = await import('../server/jobs.ts');
-const { vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Rescue, rescueSetup } = await import('../apps/controller/src/rescue.ts');
+const { rescueRunSchema } = await import('../packages/contracts/src/rescue.ts');
+const { Jobs } = await import('../apps/controller/src/jobs.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-rescue-test-'));

@@ -1,6 +1,6 @@
 /** 所有者领域入口及固定依赖。 Explicit owner routes and pinned dependencies. */
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { knowledgeRoutes, knowledgeHttp } from '../../shared/contracts/knowledge-http.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { knowledgeRoutes, knowledgeHttp } from '../../packages/contracts/src/contracts/knowledge-http.ts';
 export const manifest = definePlugin({
   id: 'knowledge-extract',
   name: '固定解析',

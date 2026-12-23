@@ -5,13 +5,13 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: project exec resolves the captured non-enumerable config once and pins its original Live for native admission; malformed captured lease scope/hash/Live is refused before environment resolution or execution.
  */
-import type { ProjectPreparationV1 } from '../server/service-contracts/v1.ts';
+import type { ProjectPreparationV1 } from '../apps/controller/src/service-contracts/v1.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ProjectExecution } from '../server/project-execution.ts';
+import { ProjectExecution } from '../apps/controller/src/project-execution.ts';
 
-import { AppError } from '../server/model.ts';
-import { projectIdentityPayload } from '../server/project-identity.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { projectIdentityPayload } from '../apps/controller/src/project-identity.ts';
 import {
   syscallIdentityFixture as fixture,
   syscallVmId as id,

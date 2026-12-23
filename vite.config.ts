@@ -14,13 +14,17 @@ export default defineConfig(
    * 返回 / Returns: React 插件、输出目录、入口和分块策略组成的配置对象 / Configuration for React, output location, entries and chunk selection.
    */
   ({ isSsrBuild }) => ({
+  root: isSsrBuild ? resolve('.') : resolve('apps/web'),
+  publicDir: resolve('apps/web/public'),
+  server: { fs: { allow: [resolve('.')] } },
   plugins: [react()],
   build: {
-    outDir: 'dist',
+    outDir: resolve('dist'),
+    emptyOutDir: true,
     manifest: !isSsrBuild,
     chunkSizeWarningLimit: 650,
     rollupOptions: {
-      input: { main: resolve('index.html'), singleApp: resolve('single-app.html') },
+      input: { main: resolve('apps/web/index.html'), singleApp: resolve('apps/web/single-app.html') },
       output: {
         /**
          * 中文功能：依据模块路径选择终端、操作目录、插件契约或插件清单的浏览器分块；其它模块交由 Rollup 默认处理。
@@ -35,12 +39,12 @@ export default defineConfig(
           const path = id.replaceAll('\\', '/');
           // 仅浏览器拆公共目录；SSR 保留独立入口 / Split shared catalogs only in browser builds; retain independent SSR entries.
           if (!isSsrBuild) {
-            if (/\/shared\/plugin-protocol\.ts$/.test(path)) return 'plugin-protocol';
-            if (/\/(?:shared\/plugin-(?:surfaces\.generated|surface-queries)|src\/plugin-surfaces)\.ts$/.test(path)) return 'plugin-surfaces';
+            if (/\/packages\/contracts\/src\/plugin-protocol\.ts$/.test(path)) return 'plugin-protocol';
+            if (/\/(?:packages\/contracts\/src\/plugin-(?:surfaces\.generated|surface-queries)|apps\/web\/src\/plugin-surfaces)\.ts$/.test(path)) return 'plugin-surfaces';
             // 路由目录与界面独立缓存 / Keep generated wire routing independently cacheable from UI changes.
-            if (/\/shared\/contracts\/api-client\.generated\.ts$/.test(path)) return 'operation-catalog';
-            if (/\/shared\/plugin-(?:schema|resolver|selection)\.ts$/.test(path)) return 'plugin-contracts';
-            if (/\/shared\/(?:plugins|plugin-catalog\.generated)\.ts$/.test(path) ||
+            if (/\/packages\/contracts\/src\/contracts\/api-client\.generated\.ts$/.test(path)) return 'operation-catalog';
+            if (/\/packages\/contracts\/src\/plugin-(?:schema|resolver|selection)\.ts$/.test(path)) return 'plugin-contracts';
+            if (/\/packages\/contracts\/src\/(?:plugins|plugin-catalog\.generated)\.ts$/.test(path) ||
               /\/plugins\/[^/]+\/manifest\.ts$/.test(path) || /\/plugins\/packs\/[^/]+\.ts$/.test(path))
               return 'plugin-catalog';
           }

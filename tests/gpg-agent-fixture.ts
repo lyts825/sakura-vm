@@ -4,7 +4,7 @@
  * 阅读方式：先看本模块的情景与夹具，再沿具名辅助函数、受控接口和复杂回调阅读；测试替身与模型不构成真实资源隔离的证明。
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  */
-import { gpgHostSnapshotSha256, type GpgHostSnapshot } from '../server/gpg-agent-host.ts';
+import { gpgHostSnapshotSha256, type GpgHostSnapshot } from '../apps/controller/src/gpg-agent-host.ts';
 
 /** Synthetic metadata for task ownership tests; this does not attest a host Agent. */
 /**

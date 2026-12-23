@@ -6,12 +6,12 @@
  */
 import { Download, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
-import '../../src/development.css';
-import type { FeatureProps } from '../../src/feature-shared';
-import { Feedback, JobLog, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
-import { stopped } from '../../src/guest-state';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
+import '../../apps/web/src/development.css';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { Feedback, JobLog, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { stopped } from '../../apps/web/src/guest-state';
 
 type ContainersResponse = OperationResponse<'containers.legacy.get.vms.vmId.containers'>;
 type ContainersView = Extract<ContainersResponse, { supported: boolean }>;

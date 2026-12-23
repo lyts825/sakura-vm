@@ -115,9 +115,9 @@ WebSocket 入口仍是宿主支持的固定通道。页面、标签和开发功�
 
 ## 服务访问与生命周期
 
-内置插件通过同包 `services.ts` 导出绑定独立 V1 接口与契约 ID 的 `ServiceRef`，使用 `host.provide(services.commands, value)` 和 `host.use(services.commands)` 注册与访问服务。`host.optional(ref)` 返回可选服务。宿主检查提供者、声明归属、直接依赖、接口版本与两端原代实例。公共接口由 `server/service-contracts/v1.ts` 维护，运行时描述符从契约生成，不从实现类推导。字符串注册/读取 API 已删除，声明的上下文字段也返回同一 Broker 的公共句柄。详见 [架构与依赖边界](architecture.md)。
+内置插件通过同包 `services.ts` 导出绑定独立 V1 接口与契约 ID 的 `ServiceRef`，使用 `host.provide(services.commands, value)` 和 `host.use(services.commands)` 注册与访问服务。`host.optional(ref)` 返回可选服务。宿主检查提供者、声明归属、直接依赖、接口版本与两端原代实例。公共接口由 `apps/controller/src/service-contracts/v1.ts` 维护，运行时描述符从契约生成，不从实现类推导。字符串注册/读取 API 已删除，声明的上下文字段也返回同一 Broker 的公共句柄。详见 [架构与依赖边界](architecture.md)。
 
-`server.ts` 导出同包 `manifest`、`activate(context)` 和当前模块类型要求的 `route`，按声明导出 `operations` 或以操作 ID 为键的 `httpHandlers`，可选导出 `deactivate(context)`。纯声明式操作插件的 `route` 可以返回 false；legacy `route(...)` 作为适配器时必须由 `httpHandlers` 逐项绑定，仅导出通用路由函数不能发布操作。完整签名在 [plugin-api.ts](../server/plugin-api.ts)。新服务声明类型化引用，再通过 `provide(ref, value)` 注册，通过 `use(ref)` 或 `optional(ref)` 读取直接依赖提供的公共接口；消费者不能关闭提供者、取得实现对象或修改服务字段。
+`server.ts` 导出同包 `manifest`、`activate(context)` 和当前模块类型要求的 `route`，按声明导出 `operations` 或以操作 ID 为键的 `httpHandlers`，可选导出 `deactivate(context)`。纯声明式操作插件的 `route` 可以返回 false；legacy `route(...)` 作为适配器时必须由 `httpHandlers` 逐项绑定，仅导出通用路由函数不能发布操作。完整签名在 [plugin-api.ts](../apps/controller/src/plugin-api.ts)。新服务声明类型化引用，再通过 `provide(ref, value)` 注册，通过 `use(ref)` 或 `optional(ref)` 读取直接依赖提供的公共接口；消费者不能关闭提供者、取得实现对象或修改服务字段。
 
 1. 初始化前校验完整目录：数据结构、未知依赖、必需/可选版本、重复服务、路由/WS 冲突、核心入口、项目作用域和循环。
 2. 按必需依赖顺序导入入口，验证入口声明与目录一致，然后提供 `PluginContext`。

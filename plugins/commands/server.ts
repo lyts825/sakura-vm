@@ -4,13 +4,13 @@
  * 详细范围（中文）：公开入口包括 activate, operations, route, responseContracts；职责覆盖装配项目命令预设与执行的服务，发布清单中声明的操作并随插件关闭清理，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include activate, operations, route, responseContracts. The scope covers service composition for project command presets and execution, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { pluginRouteResponses, pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
+import { pluginRouteResponses, pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
 import { services as commandsServices } from './services.ts';
 import { services as projectsServices } from '../projects/services.ts';
 export { manifest } from './manifest.ts';
-import type { PluginContext, PluginOperation } from '../../server/plugin-api.ts';
+import type { PluginContext, PluginOperation } from '../../apps/controller/src/plugin-api.ts';
 import { z } from 'zod';
-import { CommandPresets, presetSchema } from '../../server/command-presets.ts';
+import { CommandPresets, presetSchema } from '../../apps/controller/src/command-presets.ts';
 /**
  * 中文：在本次插件激活中构造 CommandPresets，发布 commandsServices.commands 服务引用；依赖通过 host 获取，登记的任务和清理由本激活寿命拥有
  * English: Construct CommandPresets within this activation and publish commandsServices.commands service references. Resolve dependencies through host; this activation owns registered jobs/cleanup

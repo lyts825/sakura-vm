@@ -13,15 +13,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import type { Engine } from '../server/runtime.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { parseGuestDns } from '../server/guest-dns.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { parseGuestDns } from '../apps/controller/src/guest-dns.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-guest-dns-test-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { NextFeatures, nextFeatureCatalog } = await import('../server/next-features.ts');
-const { createSchema } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { NextFeatures, nextFeatureCatalog } = await import('../apps/controller/src/next-features.ts');
+const { createSchema } = await import('../apps/controller/src/model.ts');
 const baseResult = z.object({ ready: z.boolean(), executed: z.boolean() }).passthrough();
 
 after(async () => {

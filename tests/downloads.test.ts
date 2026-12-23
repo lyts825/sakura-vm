@@ -12,16 +12,16 @@ import { createServer, type ServerResponse } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Downloads as DownloadsType } from '../server/downloads.ts';
-import type { Machines } from '../server/machines.ts';
-import type { Files } from '../server/files.ts';
-import type { Bundles } from '../server/bundles.ts';
+import type { Downloads as DownloadsType } from '../apps/controller/src/downloads.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Files } from '../apps/controller/src/files.ts';
+import type { Bundles } from '../apps/controller/src/bundles.ts';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-downloads-'));
 process.env.SAKURA_DATA_DIR = root;
-const { DownloadTickets, Downloads } = await import('../server/downloads.ts');
+const { DownloadTickets, Downloads } = await import('../apps/controller/src/downloads.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-downloads-'));

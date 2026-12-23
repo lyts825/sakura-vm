@@ -37,7 +37,7 @@ export async function checkSeventhDistribution(root,{sourceRoot}={}){
   try { await lstat(dir); } catch(error) { if(error.code==='ENOENT')continue; throw error; }
   throw new Error('非 Windows 运行包混入 Windows 原生资源：'+name);
  }
- if(sourceRoot)for(const file of ['seventh-worker.mjs','seventh-engineering-worker.py','seventh-creation-native-worker.py'])if(!(await readFile(join(sourceRoot,'server',file))).equals(await readFile(join(server,file))))throw new Error('第七批 worker 与源码不符：'+file);
+ if(sourceRoot)for(const file of ['seventh-worker.mjs','seventh-engineering-worker.py','seventh-creation-native-worker.py'])if(!(await readFile(join(sourceRoot,'apps/controller/src',file))).equals(await readFile(join(server,file))))throw new Error('第七批 worker 与源码不符：'+file);
  for (const name of guides) {
    const path = join(server, 'docs', name), info = await lstat(path);
    if (!info.isFile() || info.isSymbolicLink()) throw new Error('发行指南不是普通文件：' + name);

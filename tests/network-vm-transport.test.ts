@@ -13,15 +13,15 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import ssh2 from 'ssh2';
-import { createSshKey } from '../server/seed.ts';
-import type { Machines } from '../server/machines.ts';
-import type { Live } from '../server/vm-state.ts';
+import { createSshKey } from '../apps/controller/src/seed.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Live } from '../apps/controller/src/vm-state.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-network-ssh-'));
 process.env.SAKURA_DATA_DIR = directory;
-const { MachineTransport } = await import('../server/vm-transport.ts');
-const { networkRuntime } = await import('../server/network/index.ts');
-const { vmDir } = await import('../server/paths.ts');
+const { MachineTransport } = await import('../apps/controller/src/vm-transport.ts');
+const { networkRuntime } = await import('../apps/controller/src/network/index.ts');
+const { vmDir } = await import('../apps/controller/src/paths.ts');
 const key = createSshKey();
 after(async () => {
   await networkRuntime.close();

@@ -1,4 +1,4 @@
-import { definePack, member } from '../../shared/plugin-protocol.ts';
+import { definePack, member } from '../../packages/contracts/src/plugin-protocol.ts';
 export const pack = definePack({
   id: 'learning-lab',
   name: '交互式实验',

@@ -11,8 +11,8 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { CommunityPlugins, signedPluginPayload, validatePluginWasm } from '../server/community-plugins.ts';
-import { computeRuntime } from '../server/compute-runtime.ts';
+import { CommunityPlugins, signedPluginPayload, validatePluginWasm } from '../apps/controller/src/community-plugins.ts';
+import { computeRuntime } from '../apps/controller/src/compute-runtime.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

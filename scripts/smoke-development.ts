@@ -1,7 +1,7 @@
 /** 烟雾验收：验证来宾开发工作区、命令执行和相关开发服务集成。
  * Smoke acceptance for real guest development workspaces, execution and service integration. */
-import type { JobsV1 } from '../server/service-contracts/v1.ts';
-import { PLUGINS } from '../shared/plugins.ts';
+import type { JobsV1 } from '../apps/controller/src/service-contracts/v1.ts';
+import { PLUGINS } from '../packages/contracts/src/plugins.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, copyFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,11 +16,11 @@ await copyFile(resolve('.data/images/alpine-3.23.qcow2'), join(source, 'images/a
 process.env.SAKURA_DATA_DIR = source;
 process.env.SAKURA_IMAGE_PATH = join(source, 'images/alpine-3.23.qcow2');
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Features } = await import('../server/features.ts');
-const { dataDirectory } = await import('../server/data-directory.ts');
-const { textVersion } = await import('../server/files.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
+const { dataDirectory } = await import('../apps/controller/src/data-directory.ts');
+const { textVersion } = await import('../apps/controller/src/files.ts');
 const engine = await createRuntime(),
   machines = new Machines(engine);
 await machines.init();

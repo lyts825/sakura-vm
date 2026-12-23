@@ -12,8 +12,8 @@ import { mkdtemp, mkdir, realpath, rename, rm, stat, symlink } from 'node:fs/pro
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { DataDirectoryOwner } from '../server/data-directory-owner.ts';
-import { hostRuntime } from '../server/host-runtime/index.ts';
+import { DataDirectoryOwner } from '../apps/controller/src/data-directory-owner.ts';
+import { hostRuntime } from '../apps/controller/src/host-runtime/index.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

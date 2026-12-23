@@ -5,8 +5,8 @@
  * Detailed scope (English): Public entry points include activate, route, httpHandlers, responseContracts. The scope covers service composition for resource policy, packages and engineering tasks, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { services as projectsServices } from '../projects/services.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as serviceHealthServices } from '../service-health/services.ts';
 import { services as secretsServices } from '../secrets/services.ts';
 import { services as containersServices } from '../containers/services.ts';
@@ -14,11 +14,11 @@ import { services as automationServices } from './services.ts';
 import { services as ideServices } from '../ide/services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
 
-import { FeatureSuite } from '../../server/feature-suite.ts';
-import { retryInProject, retryTarget } from '../../server/plugins/retry.ts';
-import { AppError } from '../../shared/errors.ts';
+import { FeatureSuite } from '../../apps/controller/src/feature-suite.ts';
+import { retryInProject, retryTarget } from '../../apps/controller/src/plugins/retry.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 import { z } from 'zod';
 
 
@@ -197,7 +197,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.get.feature-suite": route,
   "legacy.get.vms.vmId.advanced": route,
   "legacy.put.vms.vmId.advanced": route,

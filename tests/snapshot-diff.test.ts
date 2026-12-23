@@ -11,14 +11,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { Machines } from '../server/machines.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-snapshot-diff-test-'));
 process.env.SAKURA_DATA_DIR = root;
 const { SnapshotDiff, parseSnapshotManifest, compareSnapshotManifests, snapshotManifestCommand } =
-  await import('../server/snapshot-diff.ts');
-const { snapshotDiffInputSchema } = await import('../shared/snapshot-diff.ts');
-const { vmDir } = await import('../server/model.ts');
+  await import('../apps/controller/src/snapshot-diff.ts');
+const { snapshotDiffInputSchema } = await import('../packages/contracts/src/snapshot-diff.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-snapshot-diff-test-'));

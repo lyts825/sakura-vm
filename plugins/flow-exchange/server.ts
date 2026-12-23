@@ -1,8 +1,8 @@
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { flowHttpSchemas } from '../../shared/contracts/flow-http.ts';
-import { flowRouteMetadata } from '../../shared/contracts/flow-routes.generated.ts';
-import { FlowExchange } from '../../server/flow-exchange.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { flowHttpSchemas } from '../../packages/contracts/src/contracts/flow-http.ts';
+import { flowRouteMetadata } from '../../packages/contracts/src/contracts/flow-routes.generated.ts';
+import { FlowExchange } from '../../apps/controller/src/flow-exchange.ts';
 import { services } from './services.ts';
 import { services as definitionsServices } from '../flow-definitions/services.ts';
 import { services as inputsServices } from '../flow-inputs/services.ts';
@@ -13,7 +13,7 @@ import { services as journalServices } from '../flow-journal/services.ts';
 import { services as runsServices } from '../flow-runs/services.ts';
 import { services as timersServices } from '../flow-timers/services.ts';
 
-import { suiteMaterialsPort } from '../../server/suite-materials-port.ts';
+import { suiteMaterialsPort } from '../../apps/controller/src/suite-materials-port.ts';
 export { manifest } from './manifest.ts';
 export async function activate(host: PluginContext) {
   const authorize = suiteAuthorize(host),

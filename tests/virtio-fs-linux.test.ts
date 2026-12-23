@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { chmod, mkdtemp, mkdir, readFile, writeFile, lstat, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import { vmBootProviders } from '../server/vm-lifetime.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { vmBootProviders } from '../apps/controller/src/vm-lifetime.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
@@ -52,7 +52,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
     process.env.SAKURA_DATA_DIR = join(root, 'data');
     process.env.SAKURA_QEMU_DIR = qemuDir;
     process.env.SAKURA_VIRTIOFSD_PATH = daemon;
-    const { VirtioFsShares } = await import('../server/virtio-fs.ts');
+    const { VirtioFsShares } = await import('../apps/controller/src/virtio-fs.ts');
     const id = 'c3915729-d526-4c60-9224-df29862864f3';
     const vm = { id, memoryMiB: 512, architecture: 'x86_64' };
     const boot = {};

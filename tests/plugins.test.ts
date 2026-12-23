@@ -5,10 +5,10 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: a fresh install has no optional plugins, listeners, job stores or optional UI surfaces; every pack resolves version pins and dependencies before consumers without duplicates.
  */
-type GatewayFixtureHost = import('../server/features.ts').Features;
+type GatewayFixtureHost = import('../apps/controller/src/features.ts').Features;
 type GatewayFixtureBody = Parameters<GatewayFixtureHost['route']>[3];
 const admittedRouteFixtures = new WeakMap<GatewayFixtureHost, {
-  gateway: import('../server/operation-gateway.ts').OperationGateway;
+  gateway: import('../apps/controller/src/operation-gateway.ts').OperationGateway;
   bodies: WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>;
 }>();
 /** Preserve the fixture's data-directory setup before loading the real operation admission modules. */
@@ -26,7 +26,7 @@ async function routeThroughGateway(host: GatewayFixtureHost, req: import('node:h
   let fixture = admittedRouteFixtures.get(host);
   if (!fixture) {
     const [{ OperationGateway }, { operationEntries }] = await Promise.all([
-      import('../server/operation-gateway.ts'), import('../server/operation-catalog.ts'),
+      import('../apps/controller/src/operation-gateway.ts'), import('../apps/controller/src/operation-catalog.ts'),
     ]);
     const bodies = new WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>();
     const gateway = new OperationGateway({
@@ -84,12 +84,12 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
-import { AppError } from '../shared/errors.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Machines } from '../server/machines.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 import {
   PLUGINS,
   PLUGIN_PACKS,
@@ -97,16 +97,16 @@ import {
   pluginSurfaceEnabled,
   PLUGIN_API_VERSION,
   developmentSections,
-} from '../shared/plugins.ts';
-import { resolvePlugins, validateCatalog } from '../shared/plugin-selection.ts';
-import { coreHttpNamespaces } from '../shared/plugin-resolver.ts';
-import { pluginManifestSchema, pluginPackSchema } from '../shared/plugin-schema.ts';
+} from '../packages/contracts/src/plugins.ts';
+import { resolvePlugins, validateCatalog } from '../packages/contracts/src/plugin-selection.ts';
+import { coreHttpNamespaces } from '../packages/contracts/src/plugin-resolver.ts';
+import { pluginManifestSchema, pluginPackSchema } from '../packages/contracts/src/plugin-schema.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-plugins-'));
 process.env.SAKURA_DATA_DIR = directory;
-const { PluginManager } = await import('../server/plugin-manager.ts');
-const { Features } = await import('../server/features.ts');
-const { loaders, routeContribution, socketOwner } = await import('../server/plugins/registry.ts');
+const { PluginManager } = await import('../apps/controller/src/plugin-manager.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
+const { loaders, routeContribution, socketOwner } = await import('../apps/controller/src/plugins/registry.ts');
 after(async () => {
   assert.equal(dirname(directory), resolve(tmpdir()));
   assert.ok(basename(directory).startsWith('sakura-plugins-'));
@@ -602,7 +602,7 @@ test('snapshot and desktop routes use path segment lengths after extraction', as
    * 协作入口 / Collaborators: `snapshot`.
    */
   async (_id, name) => snapshot(name, 'vmstate');
-  const restoredVm: import('../shared/contracts/vm.ts').VMView = {
+  const restoredVm: import('../packages/contracts/src/contracts/vm.ts').VMView = {
     id: 'vm', name: 'example', memoryMiB: 512, cpus: 1, diskGiB: 8,
     accelerator: 'tcg', forwards: [], createdAt: new Date(0).toISOString(), snapshots: [],
     status: 'stopped', poweredOn: false, diskBytes: 0,
@@ -621,7 +621,7 @@ test('snapshot and desktop routes use path segment lengths after extraction', as
     restoreArguments = { id, snapshotId, backup };
     return restoredVm;
   };
-  (host.serviceValue('desktops') as import('../server/desktop.ts').Desktops).view = /**
+  (host.serviceValue('desktops') as import('../apps/controller/src/desktop.ts').Desktops).view = /**
    * 中文功能：读取或解析本组夹具的可观察状态，供业务调用或后续断言使用。
    * English: Read or resolve observable fixture state for business calls or subsequent assertions.
    * 输入 / Inputs: 无 / none。
@@ -740,13 +740,13 @@ test('the complete pack activates all adapters and releases every lifecycle list
     { SeventhComputePort }, { SuiteExecutionSessions }, { SeventhProtocolSessions, SeventhVirtualizationSessions },
     { seventhScheduleExecutionProfile, seventhExtensionExecutionProfile,
       seventhProtocolExecutionProfile, seventhVirtualizationExecutionProfile }, { suiteCapacity }] = await Promise.all([
-    import('../server/plugin-directory.ts'), import('../server/system-services.ts'),
-    import('../server/image-assets.ts'), import('../server/egress-rules.ts'),
-    import('../server/prepared-worker-sessions.ts'), import('../server/core-worker-metadata.ts'),
-    import('../server/core-drill-service.ts'),
-    import('../server/seventh-compute.ts'), import('../server/suite-execution-sessions.ts'),
-    import('../server/seventh-combined-sessions.ts'), import('../server/seventh-engineering-profiles.ts'),
-    import('../server/suite-capacity.ts'),
+    import('../apps/controller/src/plugin-directory.ts'), import('../apps/controller/src/system-services.ts'),
+    import('../apps/controller/src/image-assets.ts'), import('../apps/controller/src/egress-rules.ts'),
+    import('../apps/controller/src/prepared-worker-sessions.ts'), import('../apps/controller/src/core-worker-metadata.ts'),
+    import('../apps/controller/src/core-drill-service.ts'),
+    import('../apps/controller/src/seventh-compute.ts'), import('../apps/controller/src/suite-execution-sessions.ts'),
+    import('../apps/controller/src/seventh-combined-sessions.ts'), import('../apps/controller/src/seventh-engineering-profiles.ts'),
+    import('../apps/controller/src/suite-capacity.ts'),
   ]);
   const pluginDirectory = new PluginDirectory(), system = new SystemServices(pluginDirectory);
   system.ready('@machines', vm);
@@ -1170,7 +1170,7 @@ test('manifest schemas and catalog checks reject ambiguous or unsupported contra
 });
 
 test('reserved HTTP namespaces follow the core routes and preserve plugin paths', async () => {
-  const { coreOperations } = await import('../server/core-operations.ts');
+  const { coreOperations } = await import('../apps/controller/src/core-operations.ts');
   const global = new Set<string>(), vm = new Set<string>();
   for (const operation of coreOperations) {
     const [api, resource, instance, child] = operation.path.slice(1).split('/');
@@ -1188,7 +1188,7 @@ test('reserved HTTP namespaces follow the core routes and preserve plugin paths'
   assert.deepEqual([...coreHttpNamespaces.vm].sort(), [...vm].sort());
   validateCatalog(PLUGINS, PLUGIN_PACKS);
 
-  const { PluginGeneration } = await import('../src/plugin-generation.ts');
+  const { PluginGeneration } = await import('../apps/web/src/plugin-generation.ts');
   const disabled = new PluginGeneration();
   disabled.update({ version: 1, instances: [] });
   const instance = '/vms/12345678-1234-4123-8123-123456789abc';

@@ -7,7 +7,7 @@ import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { ProjectIdentityRun } from '../server/project-identity.ts';
+import type { ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
 
 // This entry creates a fresh disposable VM. Historical Browser IDE root
 // observations remain historical; only a new run can establish UID evidence.
@@ -19,17 +19,17 @@ const marker = 'browser-ide-smoke-' + randomUUID();
 const signal = new AbortController().signal;
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { BrowserIde, browserIdePackage, browserIdeSessionSchema } = await import('../server/browser-ide.ts');
-const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
-const { ProjectIdentities, projectIdentityRunSchema, projectIdentitySchema } = await import('../server/project-identity.ts');
-const { ProjectBrowserIdeScope, projectBrowserIdeRecordSchema } = await import('../server/project-service-scope.ts');
-const { quote } = await import('../server/files.ts');
-const { vmDir } = await import('../server/model.ts');
-const { freePort } = await import('../server/qmp.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { BrowserIde, browserIdePackage, browserIdeSessionSchema } = await import('../apps/controller/src/browser-ide.ts');
+const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
+const { ProjectIdentities, projectIdentityRunSchema, projectIdentitySchema } = await import('../apps/controller/src/project-identity.ts');
+const { ProjectBrowserIdeScope, projectBrowserIdeRecordSchema } = await import('../apps/controller/src/project-service-scope.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 const workspaces = new Workspaces(machines);

@@ -45,13 +45,13 @@ await assert.rejects(readFile(proofPath), { code: 'ENOENT' }, 'Keep any earlier 
 /** 对传入内容计算 SHA-256 十六进制摘要，供夹具完整性和前后状态比较；不修改输入。
  * Compute a hexadecimal SHA-256 digest of the input for fixture integrity/before-and-after comparison without mutating it. */
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
-const machinesSource = resolve('server/machines.ts');
+const machinesSource = resolve('apps/controller/src/machines.ts');
 const machinesSourceSha256 = sha256(await readFile(machinesSource));
 const mainSources = [
-  'server/project-main.ts',
-  'server/project-service-scope.ts',
-  'server/project-services.ts',
-  'server/workspaces.ts',
+  'apps/controller/src/project-main.ts',
+  'apps/controller/src/project-service-scope.ts',
+  'apps/controller/src/project-services.ts',
+  'apps/controller/src/workspaces.ts',
 ];
 assert.deepEqual(Object.keys(prior.sourceSha256).sort(), mainSources.sort());
 for (const source of mainSources)
@@ -61,10 +61,10 @@ process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/debian-12.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { quote } = await import('../server/files.ts');
-const { DATA, VM_ROOT } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { DATA, VM_ROOT } = await import('../apps/controller/src/model.ts');
 assert.equal(await realpath(DATA), root);
 assert.equal(await realpath(VM_ROOT), dirname(machineDirectory));
 
@@ -111,7 +111,7 @@ const proof: {
   },
   prior: { path: priorPath, sha256: sha256(priorBytes), caseCount: prior.cases.length, vmStopped: true },
   sourceSha256: {
-    'server/machines.ts': machinesSourceSha256,
+    'apps/controller/src/machines.ts': machinesSourceSha256,
     'scripts/smoke-command-input.ts': sha256(await readFile(resolve('scripts/smoke-command-input.ts'))),
   },
   helper: { sha256: sha256(Buffer.from(helper)), maxRead: maxInput + 1, readOnly: true, printsBody: false },

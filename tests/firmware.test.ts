@@ -17,8 +17,8 @@ assert.equal(dirname(root), resolve(tmpdir()));
 assert.ok(basename(root).startsWith('sakura-firmware-'));
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_QEMU_DIR = join(root, 'qemu');
-const { firmwareSupport, ensureUefiFirmware, requireUefiSupport } = await import('../server/firmware.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
+const { firmwareSupport, ensureUefiFirmware, requireUefiSupport } = await import('../apps/controller/src/firmware.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 /**

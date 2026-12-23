@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { runSyscallProfile, syscallProfileInput } from '../server/syscall-profile.ts';
+import { runSyscallProfile, syscallProfileInput } from '../apps/controller/src/syscall-profile.ts';
 import { syscallIdentityFixture, syscallVmId } from './helpers/syscall-identity.ts';
 
 /**

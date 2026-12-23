@@ -10,8 +10,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import ssh2 from 'ssh2';
 import type { AgentProtocol as AgentProtocolType, ParsedKey } from 'ssh2';
-import type { ProjectIdentity, ProjectIdentityRun } from '../server/project-identity.ts';
-import type { SshAgentContext, OwnedForwardAgent } from '../server/ssh-agent-scope.ts';
+import type { ProjectIdentity, ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
+import type { SshAgentContext, OwnedForwardAgent } from '../apps/controller/src/ssh-agent-scope.ts';
 
 // ssh2 is CommonJS. A runtime named import fails under the actual Node ESM
 // client even when an earlier require() model succeeds.
@@ -34,19 +34,19 @@ const fixtures = {
 const farmSummaryName = 'build-farm-identity-final-summary-7bd1d3f3-4c7f-4550-bb85-1881f82e602b.json';
 const farmSummarySha256 = 'cb2ebff8b623a8a54262a6ac481bb36d8aa0d49c7b55927d0cb283562c6e133c';
 const requiredSources = [
-  'server/runtime-versions.ts', 'server/runtime-probe.ts', 'server/runtime-config.ts', 'server/runtime-install.ts',
-  'server/workspaces.ts', 'server/guest-task.ts', 'server/project-run-scope.ts', 'server/project-identity.ts',
-  'server/project-main.ts', 'server/project-services.ts', 'server/project-service-scope.ts',
-  'server/project-directory-migration.ts', 'server/project-terminals.ts', 'server/jobs.ts',
+  'apps/controller/src/runtime-versions.ts', 'apps/controller/src/runtime-probe.ts', 'apps/controller/src/runtime-config.ts', 'apps/controller/src/runtime-install.ts',
+  'apps/controller/src/workspaces.ts', 'apps/controller/src/guest-task.ts', 'apps/controller/src/project-run-scope.ts', 'apps/controller/src/project-identity.ts',
+  'apps/controller/src/project-main.ts', 'apps/controller/src/project-services.ts', 'apps/controller/src/project-service-scope.ts',
+  'apps/controller/src/project-directory-migration.ts', 'apps/controller/src/project-terminals.ts', 'apps/controller/src/jobs.ts',
   'plugins/runtimes/server.ts', 'native/project-identity/controller.py', 'native/project-identity/launcher.c',
-  'native/project-identity/protocol.h', 'server/local-store.ts', 'server/build-farm.ts', 'server/project-execution.ts',
-  'server/project-network-isolation.ts', 'server/secrets.ts', 'server/machines.ts', 'server/runtime.ts',
-  'server/project-catalog.ts', 'server/index.ts', 'server/sdk.ts', 'server/ssh-agent-forward.ts',
-  'server/ssh-agent-scope.ts', 'server/ssh-agent-broker.py', 'server/capability-actions.ts',
-  'server/capability-definitions.ts', 'server/extended-features.ts', 'server/feature-suite.ts',
+  'native/project-identity/protocol.h', 'apps/controller/src/local-store.ts', 'apps/controller/src/build-farm.ts', 'apps/controller/src/project-execution.ts',
+  'apps/controller/src/project-network-isolation.ts', 'apps/controller/src/secrets.ts', 'apps/controller/src/machines.ts', 'apps/controller/src/runtime.ts',
+  'apps/controller/src/project-catalog.ts', 'apps/controller/src/index.ts', 'apps/controller/src/sdk.ts', 'apps/controller/src/ssh-agent-forward.ts',
+  'apps/controller/src/ssh-agent-scope.ts', 'apps/controller/src/ssh-agent-broker.py', 'apps/controller/src/capability-actions.ts',
+  'apps/controller/src/capability-definitions.ts', 'apps/controller/src/extended-features.ts', 'apps/controller/src/feature-suite.ts',
   'scripts/prepare-ssh-agent.mjs', 'scripts/prepare-server-assets.mjs', 'scripts/check-distribution.mjs',
-  'scripts/audit-features.ts', 'scripts/package-release.mjs', 'src/feature-shared.tsx',
-  'src/CapabilityActionsPanel.tsx', 'package.json',
+  'scripts/audit-features.ts', 'scripts/package-release.mjs', 'apps/web/src/feature-shared.tsx',
+  'apps/web/src/CapabilityActionsPanel.tsx', 'package.json',
 ];
 const caseNames = [
   'owned-agent-real-ed25519-list-and-sign-and-original-guest-baseline',
@@ -619,7 +619,7 @@ async function validate(args: string[]): Promise<Setup> {
   assert.equal(typeof freeze.sourceSha256, 'object');
   for (const file of requiredSources) assert.match(freeze.sourceSha256[file] || '', /^[a-f0-9]{64}$/);
   for (const [file, expected] of Object.entries(freeze.sourceSha256) as [string, string][]) {
-    assert.ok(file === 'package.json' || /^(server|plugins|native|shared|src|scripts)\/[A-Za-z0-9/_.-]+$/.test(file));
+    assert.ok(file === 'package.json' || /^(apps\/controller\/src|plugins|native|packages\/contracts\/src|apps\/web\/src|scripts)\/[A-Za-z0-9/_.-]+$/.test(file));
     assert.ok(file.split('/').every(part => part && !['.', '..'].includes(part))); assert.match(expected, /^[a-f0-9]{64}$/);
     assert.equal(hash(await readFile(join(workspace, file))), expected, 'Source changed: ' + file);
   }
@@ -636,7 +636,7 @@ async function validate(args: string[]): Promise<Setup> {
   const brokerBytes = await readFile(join(asset, 'broker.py'));
   assert.equal(brokerBytes.length, brokerManifest.size); assert.equal(hash(brokerBytes), brokerManifest.sha256);
   assert.equal(brokerManifest.sha256, freeze.asset.brokerSha256);
-  assert.equal(brokerManifest.sha256, freeze.sourceSha256['server/ssh-agent-broker.py']);
+  assert.equal(brokerManifest.sha256, freeze.sourceSha256['apps/controller/src/ssh-agent-broker.py']);
   const identityAsset = join(workspace, '.sakura-server', 'assets', 'project-identity');
   const manifest = JSON.parse(await readFile(join(identityAsset, 'manifest.json'), 'utf8'));
   assert.equal(manifest.version, 1); assert.deepEqual(manifest.files.map((value: any) => value.name), ['protocol.h', 'launcher.c', 'controller.py']);
@@ -837,17 +837,17 @@ async function runSmoke(setup: Setup) {
   process.env.TEMP = process.env.TMP = parent;
   process.env.SAKURA_DATA_DIR = root; process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
   process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images', { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro]);
-  const { Machines } = await import('../server/machines.ts');
-  const { createRuntime } = await import('../server/runtime.ts');
-  const { Workspaces, projectVersion } = await import('../server/workspaces.ts');
-  const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../server/project-terminals.ts');
-  const { ProjectRunScopes, projectIdentityTask } = await import('../server/project-run-scope.ts');
-  const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-  const { SshAgentForwarder } = await import('../server/ssh-agent-forward.ts');
-  const { SshAgentScopes, sshAgentContextSchema, sshAgentRecordSchema, OwnedForwardAgent } = await import('../server/ssh-agent-scope.ts');
-  const { Secrets } = await import('../server/secrets.ts');
-  const { Jobs } = await import('../server/jobs.ts');
-  const { AppError } = await import('../server/model.ts');
+  const { Machines } = await import('../apps/controller/src/machines.ts');
+  const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+  const { Workspaces, projectVersion } = await import('../apps/controller/src/workspaces.ts');
+  const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../apps/controller/src/project-terminals.ts');
+  const { ProjectRunScopes, projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
+  const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+  const { SshAgentForwarder } = await import('../apps/controller/src/ssh-agent-forward.ts');
+  const { SshAgentScopes, sshAgentContextSchema, sshAgentRecordSchema, OwnedForwardAgent } = await import('../apps/controller/src/ssh-agent-scope.ts');
+  const { Secrets } = await import('../apps/controller/src/secrets.ts');
+  const { Jobs } = await import('../apps/controller/src/jobs.ts');
+  const { AppError } = await import('../apps/controller/src/model.ts');
   const packaged = await projectIdentitySources(); proof.packagedIdentityManifest = packaged.manifest;
   await mkdir(hostScope); await persist();
   const runtime = await createRuntime(), nativeRun = runtime.run.bind(runtime);

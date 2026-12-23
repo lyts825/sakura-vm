@@ -52,13 +52,13 @@ process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
 process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images', 'debian-12.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-const { ProjectIdentities } = await import('../server/project-identity.ts');
-const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
-const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-const { quote } = await import('../server/files.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectIdentities } = await import('../apps/controller/src/project-identity.ts');
+const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
+const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
 const machines = new Machines(await createRuntime()),
   spaces = new Workspaces(machines);
 const core = new ProjectIdentities(machines, { sourceDirectory: join(root, 'identity-sources') });
@@ -82,8 +82,8 @@ const proof: any = {
   cases: [],
 };
 for (const file of [
-  'server/project-directory-migration.ts',
-  'server/project-run-scope.ts',
+  'apps/controller/src/project-directory-migration.ts',
+  'apps/controller/src/project-run-scope.ts',
   'scripts/smoke-project-directory-migration-physical-overlap.ts',
 ])
   proof.sourceSha256[file] = createHash('sha256')

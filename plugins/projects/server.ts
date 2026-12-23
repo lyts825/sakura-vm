@@ -6,20 +6,20 @@
  */
 import { services as secretsServices } from '../secrets/services.ts';
 import { services as networkServices } from '../network/services.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as projectsServices } from './services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext } from '../../server/plugin-api.ts';
-import { retryInProject, retryTarget } from '../../server/plugins/retry.ts';
-import { AppError } from '../../shared/errors.ts';
+import type { PluginContext } from '../../apps/controller/src/plugin-api.ts';
+import { retryInProject, retryTarget } from '../../apps/controller/src/plugins/retry.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 
 import { z } from 'zod';
 
-import { Workspaces } from '../../server/workspaces.ts';
-import { ProjectDirectoryMigrations } from '../../server/project-directory-migration.ts';
+import { Workspaces } from '../../apps/controller/src/workspaces.ts';
+import { ProjectDirectoryMigrations } from '../../apps/controller/src/project-directory-migration.ts';
 
 const directoryMigrations = new WeakMap<PluginContext, ProjectDirectoryMigrations>();
 
@@ -169,7 +169,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.get.vms.vmId.projects": route,
   "legacy.post.vms.vmId.projects": route,
   "legacy.get.vms.vmId.project": route,

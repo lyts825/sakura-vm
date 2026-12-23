@@ -4,7 +4,7 @@
  * 详细范围（中文）：公开入口包括 NetworkView, NetworkProfile, NetworkPreview, ServicesView, SavedNetworkProfile, DependencyAuthentication；职责覆盖从已公开操作响应派生端口、网络档案、入口与证书的界面数据视图，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include NetworkView, NetworkProfile, NetworkPreview, ServicesView, SavedNetworkProfile, DependencyAuthentication. The scope covers deriving UI data views for ports, network profiles, ingress and certificates from published operation responses. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
 
 export type NetworkView = OperationResponse<'network.legacy.get.vms.vmId.network'>;
 export type NetworkProfile = NetworkView['config'];

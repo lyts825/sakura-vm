@@ -5,7 +5,7 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: saved commands use the captured project, protected payload, declared parameters and exact live instance; command cancellation holds its preparation lease until cleanup finishes and preserves a 503 failure.
  */
-import { projectMetadataFile } from '../server/project-catalog.ts';
+import { projectMetadataFile } from '../apps/controller/src/project-catalog.ts';
 import { fakeVmNetwork } from './support/fake-vm-network.ts';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,16 +14,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { Files } from '../server/files.ts';
-import type { projectIdentityTask } from '../server/project-run-scope.ts';
+import type { Files } from '../apps/controller/src/files.ts';
+import type { projectIdentityTask } from '../apps/controller/src/project-run-scope.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-project-command-tasks-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { CommandPresets } = await import('../server/command-presets.ts');
-const { Pipelines } = await import('../server/pipelines.ts');
-const { AppError, vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { CommandPresets } = await import('../apps/controller/src/command-presets.ts');
+const { Pipelines } = await import('../apps/controller/src/pipelines.ts');
+const { AppError, vmDir } = await import('../apps/controller/src/model.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 /**

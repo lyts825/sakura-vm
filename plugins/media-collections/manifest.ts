@@ -1,5 +1,5 @@
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { mediaRoutes, mediaHttp } from '../../shared/contracts/media-routes.generated.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { mediaRoutes, mediaHttp } from '../../packages/contracts/src/contracts/media-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'media-collections',
   name: '资源集合',

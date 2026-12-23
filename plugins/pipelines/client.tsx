@@ -1,14 +1,14 @@
 /** 项目流水线编辑、依赖预览及受控重跑。 Pipeline editing, dependency preview and explicit reruns. */
-import { formatDateTime } from '../../src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { Play, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { z } from 'zod';
-import type { pipelinesGetVmsVmIdPipelinesResponseSchema } from '../../shared/contracts/plugin-route-responses';
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
-import type { FeatureProps } from '../../src/feature-shared';
-import { Feedback, JobLog, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/development.css';
-import '../../src/features.css';
+import type { pipelinesGetVmsVmIdPipelinesResponseSchema } from '../../packages/contracts/src/contracts/plugin-route-responses';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { Feedback, JobLog, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/development.css';
+import '../../apps/web/src/features.css';
 
 type View = z.infer<typeof pipelinesGetVmsVmIdPipelinesResponseSchema>;
 type DraftStep = { id: string; name: string; command: string; timeout: number; dependencies: string; rerunnable: boolean };

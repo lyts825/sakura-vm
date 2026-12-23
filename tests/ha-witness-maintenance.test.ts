@@ -5,7 +5,7 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: target and threshold replacement require a withdrawn source entry and preserve failed-attempt evidence; CLI migration refuses an active lock and never replaces an unknown legacy phase.
  */
-const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../server/host-peers.ts').HostPeerDependencies>();
+const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../apps/controller/src/host-peers.ts').HostPeerDependencies>();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID, X509Certificate } from 'node:crypto';
@@ -16,15 +16,15 @@ import { createServer, type Server } from 'node:https';
 import { createServer as createTcpServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { generate } from 'selfsigned';
-import { HaWitness, type HaWitnessReplicaInventory } from '../server/ha-witness-core.ts';
-import { HaWitnessClient } from '../server/ha-witness-client.ts';
-import { haWitnessServerConfigSchema, startHaWitnessServer, witnessVms } from '../server/ha-witness-server.ts';
-import { maintainHaWitnessState } from '../server/ha-witness-maintenance.ts';
-import { createHostImportReceiver } from '../server/host-import-receiver.ts';
-import { HostPeers } from '../server/host-peers.ts';
-import { haHttpsRequest } from '../server/ha-witness-http.ts';
-import type { Machines } from '../server/machines.ts';
-import type { Bundles } from '../server/bundles.ts';
+import { HaWitness, type HaWitnessReplicaInventory } from '../apps/controller/src/ha-witness-core.ts';
+import { HaWitnessClient } from '../apps/controller/src/ha-witness-client.ts';
+import { haWitnessServerConfigSchema, startHaWitnessServer, witnessVms } from '../apps/controller/src/ha-witness-server.ts';
+import { maintainHaWitnessState } from '../apps/controller/src/ha-witness-maintenance.ts';
+import { createHostImportReceiver } from '../apps/controller/src/host-import-receiver.ts';
+import { HostPeers } from '../apps/controller/src/host-peers.ts';
+import { haHttpsRequest } from '../apps/controller/src/ha-witness-http.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Bundles } from '../apps/controller/src/bundles.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

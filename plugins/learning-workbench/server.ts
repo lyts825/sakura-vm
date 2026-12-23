@@ -1,8 +1,8 @@
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { learningHttpSchemas } from '../../shared/contracts/learning-http.ts';
-import { learningRouteMetadata } from '../../shared/contracts/learning-routes.generated.ts';
-import { LearningWorkbench } from '../../server/suite-learning-workbench.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { learningHttpSchemas } from '../../packages/contracts/src/contracts/learning-http.ts';
+import { learningRouteMetadata } from '../../packages/contracts/src/contracts/learning-routes.generated.ts';
+import { LearningWorkbench } from '../../apps/controller/src/suite-learning-workbench.ts';
 import { services } from './services.ts';
 import { services as coursesServices } from '../learning-courses/services.ts';
 import { services as assetsServices } from '../learning-assets/services.ts';

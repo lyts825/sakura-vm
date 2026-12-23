@@ -15,11 +15,11 @@ import { spawnSync } from 'node:child_process';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-engineering-regression-'));
 process.env.SAKURA_DATA_DIR = directory;
-const { ExtendedFeatures, extendedFeatureCatalog } = await import('../server/extended-features.ts');
-const { NextFeatures, nextFeatureCatalog } = await import('../server/next-features.ts');
-const { FeatureSuite } = await import('../server/feature-suite.ts');
-const { engineeringOperations, validateOperation } = await import('../server/engineering-operations.ts');
-const { Machines } = await import('../server/machines.ts');
+const { ExtendedFeatures, extendedFeatureCatalog } = await import('../apps/controller/src/extended-features.ts');
+const { NextFeatures, nextFeatureCatalog } = await import('../apps/controller/src/next-features.ts');
+const { FeatureSuite } = await import('../apps/controller/src/feature-suite.ts');
+const { engineeringOperations, validateOperation } = await import('../apps/controller/src/engineering-operations.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
 const id = '11111111-1111-4111-8111-111111111111';
 after(async () => {
   assert.equal(dirname(directory), resolve(tmpdir()));

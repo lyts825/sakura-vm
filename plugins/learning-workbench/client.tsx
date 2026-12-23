@@ -1,6 +1,6 @@
-import type { PluginPageProps } from '../../src/plugin-client';
-import { LearningLabPanel } from '../../src/LearningLabPanel';
-import '../../src/plugin-fonts.css';
+import type { PluginPageProps } from '../../apps/web/src/plugin-client';
+import { LearningLabPanel } from '../../apps/web/src/LearningLabPanel';
+import '../../apps/web/src/plugin-fonts.css';
 const Page = ({ request, token }: PluginPageProps) => (
   <LearningLabPanel request={request} accessEpoch={token} authorized={!!token} />
 );

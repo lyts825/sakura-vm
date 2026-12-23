@@ -11,8 +11,8 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { SyncWatchers } from '../server/sync-watch.ts';
-import type { Machines } from '../server/machines.ts';
+import { SyncWatchers } from '../apps/controller/src/sync-watch.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 /**
  * 中文功能：控制异步完成或观察时序，使用例能够安排并发、取消或清理阶段。

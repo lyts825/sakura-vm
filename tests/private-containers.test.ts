@@ -7,18 +7,18 @@
  */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Engine } from '../server/runtime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 import { fakeVmNetwork } from './support/fake-vm-network.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { Machines as MachinesType } from '../server/machines.ts';
+import type { Machines as MachinesType } from '../apps/controller/src/machines.ts';
 const directory = await mkdtemp(join(tmpdir(), 'sakura-private-container-unit-'));
 process.env.SAKURA_DATA_DIR = directory;
-const { Machines } = await import('../server/machines.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { Containers } = await import('../server/containers.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { Containers } = await import('../apps/controller/src/containers.ts');
 type Runtime = {
   present: boolean;
   running: boolean;

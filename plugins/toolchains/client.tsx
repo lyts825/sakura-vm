@@ -4,12 +4,12 @@
  * 详细范围（中文）：公开入口包括 ToolsPanel, developmentSections；职责覆盖客户机开发工具探测和安装的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include ToolsPanel, developmentSections. The scope covers UI interaction and state presentation for guest development-tool discovery and installation. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
-import '../../src/development.css';
-import type { FeatureProps } from '../../src/feature-shared';
-import { Feedback, JobLog, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
-import { stopped } from '../../src/guest-state';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
+import '../../apps/web/src/development.css';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { Feedback, JobLog, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { stopped } from '../../apps/web/src/guest-state';
 
 /**
  * 中文：呈现客户机开发工具探测和安装的界面交互与状态呈现中的 ToolsPanel 界面，订阅 /vms/{vm.id}/tools，将表单输入和用户动作绑定到当前传入上下文；错误与在途状态由本组件调用的反馈入口显示

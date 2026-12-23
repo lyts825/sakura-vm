@@ -9,8 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { singleAppFixture } from './single-app-fixture.ts';
-import { appIdentity, appCleanupScript } from '../server/single-app-sandbox.ts';
-import { projectSchema } from '../server/workspaces.ts';
+import { appIdentity, appCleanupScript } from '../apps/controller/src/single-app-sandbox.ts';
+import { projectSchema } from '../apps/controller/src/workspaces.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

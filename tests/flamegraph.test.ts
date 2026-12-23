@@ -7,8 +7,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkFlamegraph, renderFlamegraph, runFlamegraph } from '../server/flamegraph.ts';
-import type { Machines } from '../server/machines.ts';
+import { checkFlamegraph, renderFlamegraph, runFlamegraph } from '../apps/controller/src/flamegraph.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const trace = `web<svc> 123 [001] 1.000: cycles:
   abc work+0x1 (/usr/bin/web)

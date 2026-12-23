@@ -1,8 +1,8 @@
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { eventHttpSchemas } from '../../shared/contracts/event-http.ts';
-import { eventRouteMetadata } from '../../shared/contracts/event-routes.generated.ts';
-import { EventContracts } from '../../server/suite-event.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { eventHttpSchemas } from '../../packages/contracts/src/contracts/event-http.ts';
+import { eventRouteMetadata } from '../../packages/contracts/src/contracts/event-routes.generated.ts';
+import { EventContracts } from '../../apps/controller/src/suite-event.ts';
 import { services } from './services.ts';
 
 export { manifest } from './manifest.ts';

@@ -4,15 +4,15 @@
  * 详细范围（中文）：公开入口包括 activate, operations, route, responseContracts；职责覆盖装配客户机资源与进程采样的服务，发布清单中声明的操作并随插件关闭清理，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include activate, operations, route, responseContracts. The scope covers service composition for guest resource and process sampling, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { pluginRouteResponses, pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
+import { pluginRouteResponses, pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
 import { services as metricsServices } from './services.ts';
 export { manifest } from './manifest.ts';
-import type { PluginContext } from '../../server/plugin-api.ts';
+import type { PluginContext } from '../../apps/controller/src/plugin-api.ts';
 
-import { Metrics } from '../../server/metrics.ts';
-import type { PluginOperation } from '../../server/plugin-api.ts';
-import { IncidentSnapshotProvider } from '../../server/incident-snapshot-provider.ts';
-import { suiteJson } from '../../shared/contracts/suite-common.ts';
+import { Metrics } from '../../apps/controller/src/metrics.ts';
+import type { PluginOperation } from '../../apps/controller/src/plugin-api.ts';
+import { IncidentSnapshotProvider } from '../../apps/controller/src/incident-snapshot-provider.ts';
+import { suiteJson } from '../../packages/contracts/src/contracts/suite-common.ts';
 /**
  * 中文：在本次插件激活中构造 Metrics，发布 metricsServices.metrics 服务引用；依赖通过 host 获取，登记的任务和清理由本激活寿命拥有
  * English: Construct Metrics within this activation and publish metricsServices.metrics service references. Resolve dependencies through host; this activation owns registered jobs/cleanup

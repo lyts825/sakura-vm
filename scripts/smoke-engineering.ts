@@ -6,16 +6,16 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { authorizeOwnedProjectFixture } from './owned-project-fixture.ts';
-import { quote } from '../server/shell.ts';
+import { quote } from '../apps/controller/src/shell.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'sakura-engineering-vm-'));
 await mkdir(join(directory, 'images'), { recursive: true });
 await copyFile(resolve('.data/images/alpine-3.23.qcow2'), join(directory, 'images/alpine-3.23.qcow2'));
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_PATH = join(directory, 'images/alpine-3.23.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Features } = await import('../server/features.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 const features = await Features.create(machines, ['extensions', 'platform', 'git', 'commands']);
@@ -114,7 +114,7 @@ try {
   );
   assert.equal(install.code, 0, install.stderr);
   for (const file of [
-    'server/engineering-runner.py',
+    'apps/controller/src/engineering-runner.py',
     'tests/engineering_runner_test.py',
     'tests/capability_runner_test.py',
   ])
@@ -260,7 +260,7 @@ PY`);
   assert.equal(gitSetup.code, 0, gitSetup.stderr);
   await authorizeOwnedProjectFixture(machines, features.workspaces, id);
   console.log('Checking worktree project switching');
-  const { CapabilityActions } = await import('../server/capability-actions.ts');
+  const { CapabilityActions } = await import('../apps/controller/src/capability-actions.ts');
   const capabilities = new CapabilityActions(projectVm, features.workspaces);
   const capabilitySignal = new AbortController().signal;
   let captureFinished = false;
@@ -295,7 +295,7 @@ PY`);
   assert.doesNotMatch(JSON.stringify(captured), /\b(?:\d{1,3}\.){3}\d{1,3}\b/);
   console.log('PASS bounded guest tcpdump capture with anonymous flows');
   const httpPid = await startGuestHttpServer(id, '/workspace/app', 8765, 'file.txt');
-  const { ReverseTunnels } = await import('../server/reverse-tunnels.ts');
+  const { ReverseTunnels } = await import('../apps/controller/src/reverse-tunnels.ts');
   const tunnels = new ReverseTunnels(projectVm, features.workspaces);
   // Software emulation must finish the real UID, cgroup and listener proofs within the lease.
   const leaseSeconds = software ? 300 : 60;

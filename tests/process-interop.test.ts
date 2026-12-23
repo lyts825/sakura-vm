@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Machines } from '../server/machines.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。
@@ -32,7 +32,7 @@ test('Windows process interop permits only registered, unchanged EXEs from an in
     const previous = process.env.SAKURA_DATA_DIR;
     process.env.SAKURA_DATA_DIR = directory;
     try {
-      const { ProcessInterop } = await import('../server/process-interop.ts');
+      const { ProcessInterop } = await import('../apps/controller/src/process-interop.ts');
       const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
       const executable = join(directory, 'node.exe');
       await copyFile(process.execPath, executable);
@@ -162,9 +162,9 @@ test('Windows process interop permits only registered, unchanged EXEs from an in
  * Design: Advance controlled steps in the source await order, allowing responses, cancellation or state changes to be arranged at asynchronous boundaries.
  */
 test('queued guest host launches recheck their specific grant, program and VM generation', async () => {
-  const { ProcessInterop } = await import('../server/process-interop.ts');
-  const { HostRuntime } = await import('../server/host-runtime/index.ts');
-  const { vmLifetime } = await import('../server/vm-lifetime.ts');
+  const { ProcessInterop } = await import('../apps/controller/src/process-interop.ts');
+  const { HostRuntime } = await import('../apps/controller/src/host-runtime/index.ts');
+  const { vmLifetime } = await import('../apps/controller/src/vm-lifetime.ts');
   const { createHash } = await import('node:crypto');
   const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', token = 'a'.repeat(64);
   for (const change of ['disabled', 'program', 'live', 'generation']) {

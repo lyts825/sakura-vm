@@ -5,7 +5,7 @@
  * Detailed scope (English): Public entry points include VirtioFsSettings. The scope covers UI interaction and state presentation for resource policy, packages and engineering tasks. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { useEffect, useState } from 'react';
-import { Feedback, useAction, useRemote, type Request } from '../../src/feature-shared';
+import { Feedback, useAction, useRemote, type Request } from '../../apps/web/src/feature-shared';
 
 type View = {
   policy: { enabled: boolean; hostPath: string; readOnly: boolean };

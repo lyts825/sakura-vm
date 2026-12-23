@@ -15,10 +15,10 @@ import { tmpdir } from 'node:os';
 const root = await mkdtemp(join(tmpdir(), 'sakura-project-main-test-'));
 process.env.SAKURA_DATA_DIR = root;
 const { mainFixture } = await import('./project-main-fixture.ts');
-const { ProjectMainScope, ProjectServiceScopes, projectMainRecordSchema, projectServiceRecordSchema } = await import('../server/project-service-scope.ts');
-const { serviceSchema } = await import('../server/project-services.ts');
-const { runProjectMain, stopProjectMain } = await import('../server/project-main.ts');
-const { writeStore } = await import('../server/local-store.ts');
+const { ProjectMainScope, ProjectServiceScopes, projectMainRecordSchema, projectServiceRecordSchema } = await import('../apps/controller/src/project-service-scope.ts');
+const { serviceSchema } = await import('../apps/controller/src/project-services.ts');
+const { runProjectMain, stopProjectMain } = await import('../apps/controller/src/project-main.ts');
+const { writeStore } = await import('../apps/controller/src/local-store.ts');
 after(async () => {
   const owned = await realpath(root);
   assert.equal(dirname(owned), await realpath(tmpdir())); assert.match(basename(owned), /^sakura-project-main-test-/);

@@ -1,6 +1,6 @@
 /** 软件供应审查独立领域入口。 */
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { supplyRoutes, supplyHttp } from '../../shared/contracts/supply-routes.generated.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { supplyRoutes, supplyHttp } from '../../packages/contracts/src/contracts/supply-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'supply-inventory',
   name: '依赖清单',

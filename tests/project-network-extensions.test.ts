@@ -8,14 +8,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
-import type { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { projectSchema, projectVersion } from '../server/workspaces.ts';
-import { RuntimeVersions } from '../server/runtime-versions.ts';
-import { runtimeEnvironment } from '../server/runtime-config.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { projectSchema, projectVersion } from '../apps/controller/src/workspaces.ts';
+import { RuntimeVersions } from '../apps/controller/src/runtime-versions.ts';
+import { runtimeEnvironment } from '../apps/controller/src/runtime-config.ts';
 import { randomUUID } from 'node:crypto';
-import { Toolchains } from '../server/toolchains.ts';
-import { Ide } from '../server/ide.ts';
+import { Toolchains } from '../apps/controller/src/toolchains.ts';
+import { Ide } from '../apps/controller/src/ide.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

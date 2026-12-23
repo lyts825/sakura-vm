@@ -6,10 +6,10 @@
  */
 import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
-import type { FeatureProps } from '../../src/feature-shared';
-import { Feedback, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { Feedback, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
 
 /**
  * 中文：呈现项目编辑器连接的界面交互与状态呈现中的 IdeConnection 界面，订阅 /vms/{vm.id}/ide，组合 ExternalLink，将表单输入和用户动作绑定到当前传入上下文；错误与在途状态由本组件调用的反馈入口显示

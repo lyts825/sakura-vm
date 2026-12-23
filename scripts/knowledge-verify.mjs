@@ -1,8 +1,8 @@
 /** 无服务器离线复核；校验不认证作者身份。 Pure Node offline verification without trusting claimed authors. */
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-const workerUrl = existsSync(new URL('../server/knowledge-worker.mjs', import.meta.url))
-  ? new URL('../server/knowledge-worker.mjs', import.meta.url)
+const workerUrl = existsSync(new URL('../apps/controller/src/knowledge-worker.mjs', import.meta.url))
+  ? new URL('../apps/controller/src/knowledge-worker.mjs', import.meta.url)
   : new URL('../.sakura-server/assets/knowledge-worker.mjs', import.meta.url);
 const { parseMaterial } = await import(workerUrl.href);
 export const canonical = (v) =>

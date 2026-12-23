@@ -4,23 +4,23 @@
  * 详细范围（中文）：公开入口包括 activate, operations, route, httpHandlers, responseContracts；职责覆盖装配端口、网络档案、入口与证书的服务，发布清单中声明的操作并随插件关闭清理，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include activate, operations, route, httpHandlers, responseContracts. The scope covers service composition for ports, network profiles, ingress and certificates, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginRouteResponses, pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginRouteResponses, pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as networkServices } from './services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext, PluginOperation, PluginRoute } from '../../server/plugin-api.ts';
+import type { PluginContext, PluginOperation, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
 
-import { AppError } from '../../shared/errors.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 
-import { NetworkProfiles } from '../../server/network-profiles.ts';
-import { HttpIngress } from '../../server/http-ingress.ts';
-import { ingressActionSchema } from '../../shared/http-ingress.ts';
-import { IngressCertificates } from '../../server/ingress-certificates.ts';
-import { certificateActionSchema } from '../../shared/ingress-certificates.ts';
-import { LocalAliases } from '../../server/local-aliases.ts';
-import { localAliasActionSchema } from '../../shared/local-aliases.ts';
+import { NetworkProfiles } from '../../apps/controller/src/network-profiles.ts';
+import { HttpIngress } from '../../apps/controller/src/http-ingress.ts';
+import { ingressActionSchema } from '../../packages/contracts/src/http-ingress.ts';
+import { IngressCertificates } from '../../apps/controller/src/ingress-certificates.ts';
+import { certificateActionSchema } from '../../packages/contracts/src/ingress-certificates.ts';
+import { LocalAliases } from '../../apps/controller/src/local-aliases.ts';
+import { localAliasActionSchema } from '../../packages/contracts/src/local-aliases.ts';
 
 /**
  * 中文：在本次插件激活中构造 NetworkProfiles、IngressCertificates、HttpIngress、LocalAliases，发布 networkServices.network、networkServices.certificates、networkServices.ingress、networkServices.localAliases 服务引用；依赖通过 host 获取，登记的任务和清理由本激活寿命拥有
@@ -220,7 +220,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.get.network-profiles": route,
   "legacy.post.network-profiles": route,
   "legacy.delete.network-profiles": route,

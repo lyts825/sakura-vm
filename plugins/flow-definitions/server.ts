@@ -1,8 +1,8 @@
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { flowHttpSchemas } from '../../shared/contracts/flow-http.ts';
-import { flowRouteMetadata } from '../../shared/contracts/flow-routes.generated.ts';
-import { FlowDefinitions } from '../../server/flow-studio.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { flowHttpSchemas } from '../../packages/contracts/src/contracts/flow-http.ts';
+import { flowRouteMetadata } from '../../packages/contracts/src/contracts/flow-routes.generated.ts';
+import { FlowDefinitions } from '../../apps/controller/src/flow-studio.ts';
 import { services } from './services.ts';
 
 export { manifest } from './manifest.ts';

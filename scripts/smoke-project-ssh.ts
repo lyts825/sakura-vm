@@ -32,16 +32,16 @@ process.env.SAKURA_IMAGE_PATH = resolve(
   '.data/images',
   { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro]!,
 );
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { Secrets } = await import('../server/secrets.ts');
-const { Ide } = await import('../server/ide.ts');
-const { quote } = await import('../server/files.ts');
-const { vmDir } = await import('../server/model.ts');
-const { runReport } = await import('../server/capability-reports.ts');
-const { secureSshPaths } = await import('../server/ssh-files.ts');
-const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { Secrets } = await import('../apps/controller/src/secrets.ts');
+const { Ide } = await import('../apps/controller/src/ide.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { runReport } = await import('../apps/controller/src/capability-reports.ts');
+const { secureSshPaths } = await import('../apps/controller/src/ssh-files.ts');
+const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
 const { projectVscodeClientSmoke } = await import('./project-vscode-client-smoke.ts');
 const { projectNeovimClientSmoke } = await import('./project-neovim-client-smoke.ts');
 const { projectJetbrainsClientSmoke } = await import('./project-jetbrains-client-smoke.ts');

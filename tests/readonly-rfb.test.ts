@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { ReadOnlyRfb } from '../server/readonly-rfb.ts';
+import { ReadOnlyRfb } from '../apps/controller/src/readonly-rfb.ts';
 
 const version = Buffer.from('RFB 003.008\n');
 const setup = Buffer.concat([version, Buffer.from([1, 1])]);

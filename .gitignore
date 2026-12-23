@@ -45,8 +45,12 @@ id_ed25519
 /docs/schemas/operations.json.*.tmp
 /shared/contracts/api-client.generated.ts
 /shared/contracts/api-client.generated.ts.*.tmp
+/packages/contracts/src/contracts/api-client.generated.ts
+/packages/contracts/src/contracts/api-client.generated.ts.*.tmp
 /server/service-contracts/releases/*.json
 /server/service-contracts/releases/*.json.*.tmp
+/apps/controller/src/service-contracts/releases/*.json
+/apps/controller/src/service-contracts/releases/*.json.*.tmp
 
 # Promotion assets, internal plans and audit records stay on the local disk.
 /sakura-promo-video/

@@ -13,8 +13,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { setTimeout as delay } from 'node:timers/promises';
 import ssh2 from 'ssh2';
 import ts from 'typescript';
-import type { Engine } from '../server/runtime.ts';
-import { diskOptions } from '../shared/hardware.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { diskOptions } from '../packages/contracts/src/hardware.ts';
 import { startAlpineApkFixture } from './project-egress-apk-fixture.ts';
 
 if (process.argv.length === 2 || process.argv[2] === '--describe') {
@@ -187,7 +187,7 @@ async function run(diagnosticDirectory?: string) {
     '.sakura-server/assets/project-identity/launcher.c',
     '.sakura-server/assets/project-identity/controller.py',
     'scripts/smoke-project-identity-fds-linux.py',
-    'server/project-repository-broker.py',
+    'apps/controller/src/project-repository-broker.py',
     'package-lock.json',
     'node_modules/ssh2/package.json',
     'node_modules/tsx/package.json',
@@ -218,15 +218,15 @@ async function run(diagnosticDirectory?: string) {
   process.env.SAKURA_IMAGE_DIR = ownImages;
   process.env.SAKURA_IMAGE_PATH = base;
   process.env.TEMP = process.env.TMP = root;
-  const { projectMetadataFile } = await import('../server/project-catalog.ts');
-  const { Machines } = await import('../server/machines.ts');
-  const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-  const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-  const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-  const { ProjectSsh } = await import('../server/project-ssh.ts');
-  const { createSshKey } = await import('../server/seed.ts');
-  const { quote } = await import('../server/files.ts');
-  const { writeStore } = await import('../server/local-store.ts');
+  const { projectMetadataFile } = await import('../apps/controller/src/project-catalog.ts');
+  const { Machines } = await import('../apps/controller/src/machines.ts');
+  const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+  const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+  const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+  const { ProjectSsh } = await import('../apps/controller/src/project-ssh.ts');
+  const { createSshKey } = await import('../apps/controller/src/seed.ts');
+  const { quote } = await import('../apps/controller/src/files.ts');
+  const { writeStore } = await import('../apps/controller/src/local-store.ts');
   const source = await projectIdentitySources();
   proof.identityBuild = source.manifest;
   for (const entry of source.manifest.files)

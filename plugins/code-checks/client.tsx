@@ -5,8 +5,8 @@
  * Detailed scope (English): Public entry points include DebugPanel. The scope covers UI interaction and state presentation for code checks, language services and debugging. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { useEffect, useState } from 'react';
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
-import { Feedback, useAction, useRemote, type Request } from '../../src/feature-shared';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
+import { Feedback, useAction, useRemote, type Request } from '../../apps/web/src/feature-shared';
 
 type DebugView = OperationResponse<'code-checks.legacy.get.vms.vmId.debugger'>;
 type VariableResult = Extract<OperationResponse<'code-checks.legacy.post.vms.vmId.debugger'>, { variables: unknown[] }>;

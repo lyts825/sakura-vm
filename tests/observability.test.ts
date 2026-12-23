@@ -13,11 +13,11 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 const root = await mkdtemp(join(tmpdir(), 'sakura-observability-'));
 process.env.SAKURA_DATA_DIR = root;
-const { parseMetrics, networkRates } = await import('../server/metrics.ts');
-const { FeatureSuite } = await import('../server/feature-suite.ts');
-const { saveMaintenancePolicy } = await import('../server/automation-policy.ts');
-const { CapabilityActions } = await import('../server/capability-actions.ts');
-const { secretRotation } = await import('../server/secret-rotation.ts');
+const { parseMetrics, networkRates } = await import('../apps/controller/src/metrics.ts');
+const { FeatureSuite } = await import('../apps/controller/src/feature-suite.ts');
+const { saveMaintenancePolicy } = await import('../apps/controller/src/automation-policy.ts');
+const { CapabilityActions } = await import('../apps/controller/src/capability-actions.ts');
+const { secretRotation } = await import('../apps/controller/src/secret-rotation.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-observability-'));

@@ -12,16 +12,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
-import type { HostPeers } from '../server/host-peers.ts';
-import { createSshKey, seedIso } from '../server/seed.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import type { HostPeers } from '../apps/controller/src/host-peers.ts';
+import { createSshKey, seedIso } from '../apps/controller/src/seed.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-live-target-'));
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_PATH = join(root, 'base.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { LiveMigrationReceiver } = await import('../server/live-migration-receiver.ts');
-const { vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { LiveMigrationReceiver } = await import('../apps/controller/src/live-migration-receiver.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 after(async () => {
   const [resolved, temporary] = await Promise.all([realpath(root), realpath(tmpdir())]);
   if (dirname(resolved).toLowerCase() !== temporary.toLowerCase() ||

@@ -1,6 +1,6 @@
-import type { PluginPageProps } from '../../src/plugin-client';
-import { MediaStudioPanel } from '../../src/MediaStudioPanel';
-import '../../src/plugin-fonts.css';
+import type { PluginPageProps } from '../../apps/web/src/plugin-client';
+import { MediaStudioPanel } from '../../apps/web/src/MediaStudioPanel';
+import '../../apps/web/src/plugin-fonts.css';
 const Page = ({ request, token }: PluginPageProps) => (
   <MediaStudioPanel request={request} accessEpoch={token} />
 );

@@ -12,14 +12,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import type { Engine } from '../server/runtime';
+import type { Engine } from '../apps/controller/src/runtime';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-network-test-'));
 process.env.SAKURA_DATA_DIR = root;
-const { NetworkProfiles, networkSchema } = await import('../server/network-profiles.ts');
-const { Machines } = await import('../server/machines.ts');
-const { createSchema } = await import('../server/model.ts');
-const { textVersion } = await import('../server/files.ts');
+const { NetworkProfiles, networkSchema } = await import('../apps/controller/src/network-profiles.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createSchema } = await import('../apps/controller/src/model.ts');
+const { textVersion } = await import('../apps/controller/src/files.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-network-test-'));

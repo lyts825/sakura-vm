@@ -1,4 +1,4 @@
 /** 独立的版本服务引用。 */
-import { serviceRef } from '../../server/service-ref.ts';
-import { serviceContracts } from '../../server/service-contracts.ts';
+import { serviceRef } from '../../apps/controller/src/service-ref.ts';
+import { serviceContracts } from '../../apps/controller/src/service-contracts.ts';
 export const services = { terminology: serviceRef('locale-terminology', 'localeTerminology', serviceContracts.LocaleTerminology) };

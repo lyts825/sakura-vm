@@ -8,18 +8,18 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
-import { Features } from '../server/features.ts';
-import type { Machines } from '../server/machines.ts';
-import type { PluginContext } from '../server/plugin-api.ts';
-import { PluginDirectory } from '../server/plugin-directory.ts';
-import { ServiceBroker } from '../server/service-broker.ts';
-import { serviceRef } from '../server/service-ref.ts';
-import { definePlugin, pin } from '../shared/plugin-protocol.ts';
-import { HostRuntime, resourceContext } from '../server/host-runtime/index.ts';
-import { pluginAuthority } from '../server/plugin-authority.ts';
-import { PluginScope } from '../server/plugin-scope.ts';
-import { AppError } from '../shared/errors.ts';
-import { ServiceLifecycle } from '../server/service-lifecycle.ts';
+import { Features } from '../apps/controller/src/features.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { PluginContext } from '../apps/controller/src/plugin-api.ts';
+import { PluginDirectory } from '../apps/controller/src/plugin-directory.ts';
+import { ServiceBroker } from '../apps/controller/src/service-broker.ts';
+import { serviceRef } from '../apps/controller/src/service-ref.ts';
+import { definePlugin, pin } from '../packages/contracts/src/plugin-protocol.ts';
+import { HostRuntime, resourceContext } from '../apps/controller/src/host-runtime/index.ts';
+import { pluginAuthority } from '../apps/controller/src/plugin-authority.ts';
+import { PluginScope } from '../apps/controller/src/plugin-scope.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
+import { ServiceLifecycle } from '../apps/controller/src/service-lifecycle.ts';
 
 const provider = definePlugin({ id: 'provider', name: 'Provider', description: 'test',
   category: 'operations', services: ['example'] });
@@ -138,7 +138,7 @@ test('lifecycle resolvers enforce declarations, readiness and drain dependency r
    * 验证场景 / Scenario: lifecycle resolvers enforce declarations, readiness and drain dependency retention
    */
   dispose: () => {} });
-  let resolver: import('../server/service-lifecycle.ts').ServiceDependencyResolver | undefined;
+  let resolver: import('../apps/controller/src/service-lifecycle.ts').ServiceDependencyResolver | undefined;
   graph.register({ id: 'consumer', requires: ['provider', '@external'], lateRequires: ['late'], /**
    * 中文功能：构造测试所需的数据、身份、协议帧或适配器，保持生成结果可被本组断言观察。
    * English: Construct test data, identity, protocol frames or adapters with results observable by this suite.

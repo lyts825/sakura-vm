@@ -5,16 +5,16 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: fleet rollout requires per-peer permission, reviews versions, publishes and survives restart.
  */
-const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../server/host-peers.ts').HostPeerDependencies>();
+const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../apps/controller/src/host-peers.ts').HostPeerDependencies>();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HostPeers } from '../server/host-peers.ts';
-import { FeatureRollouts } from '../server/feature-rollouts.ts';
-import { FleetPolicyRollouts } from '../server/fleet-policy-rollouts.ts';
+import { HostPeers } from '../apps/controller/src/host-peers.ts';
+import { FeatureRollouts } from '../apps/controller/src/feature-rollouts.ts';
+import { FleetPolicyRollouts } from '../apps/controller/src/fleet-policy-rollouts.ts';
 
 /**
  * 中文功能：提供可控的失败路径，使调用者的拒绝、保留或恢复行为能够被断言。

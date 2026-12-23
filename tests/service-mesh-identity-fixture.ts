@@ -9,14 +9,14 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Machines, type Machines as MachineType } from '../server/machines.ts';
-import type { Engine } from '../server/runtime.ts';
-import { Workspaces, projectVersion, type Project } from '../server/workspaces.ts';
-import { ServiceMesh, type ServiceMeshOptions } from '../server/service-mesh.ts';
-import { AppError, DATA, vmDir } from '../server/model.ts';
-import { projectIdentityPayload, projectIdentitySchema, projectIdentityRunSchema, type ProjectIdentity, type ProjectIdentityRun } from '../server/project-identity.ts';
-import { projectMeshRecordSchema, type ProjectMeshRecord } from '../server/project-service-scope.ts';
-import { meshConfigSchema, type MeshConfig } from '../server/service-mesh-identity.ts';
+import { Machines, type Machines as MachineType } from '../apps/controller/src/machines.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { Workspaces, projectVersion, type Project } from '../apps/controller/src/workspaces.ts';
+import { ServiceMesh, type ServiceMeshOptions } from '../apps/controller/src/service-mesh.ts';
+import { AppError, DATA, vmDir } from '../apps/controller/src/model.ts';
+import { projectIdentityPayload, projectIdentitySchema, projectIdentityRunSchema, type ProjectIdentity, type ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
+import { projectMeshRecordSchema, type ProjectMeshRecord } from '../apps/controller/src/project-service-scope.ts';
+import { meshConfigSchema, type MeshConfig } from '../apps/controller/src/service-mesh-identity.ts';
 
 /**
  * 中文功能：组合真实 ServiceMesh/Workspaces 与受控客户机执行器，构造边车、身份票据、有限任务和清理失败的共享回归环境。

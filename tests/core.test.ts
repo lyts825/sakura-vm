@@ -9,10 +9,10 @@ import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Socket } from 'node:net';
 import { once } from 'node:events';
-import { createSchema, checkedId, guestPath } from '../server/model.ts';
-import { seedIso, createSshKey, userData } from '../server/seed.ts';
-import { sameOrigin, tokenMatches } from '../server/security.ts';
-import { qmp } from '../server/qmp.ts';
+import { createSchema, checkedId, guestPath } from '../apps/controller/src/model.ts';
+import { seedIso, createSshKey, userData } from '../apps/controller/src/seed.ts';
+import { sameOrigin, tokenMatches } from '../apps/controller/src/security.ts';
+import { qmp } from '../apps/controller/src/qmp.ts';
 import ssh2 from 'ssh2';
 const { utils } = ssh2;
 

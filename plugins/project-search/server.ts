@@ -4,15 +4,15 @@
  * 详细范围（中文）：公开入口包括 activate, route, httpHandlers, responseContracts；职责覆盖装配项目文件索引和内容搜索的服务，发布清单中声明的操作并随插件关闭清理，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include activate, route, httpHandlers, responseContracts. The scope covers service composition for project file indexing and content search, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as projectSearchServices } from './services.ts';
 import { services as projectsServices } from '../projects/services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
 
-import { ProjectFiles } from '../../server/project-files.ts';
+import { ProjectFiles } from '../../apps/controller/src/project-files.ts';
 /**
  * 中文：在本次插件激活中构造 ProjectFiles，发布 projectSearchServices.projectFiles 服务引用；依赖通过 host 获取，登记的任务和清理由本激活寿命拥有
  * English: Construct ProjectFiles within this activation and publish projectSearchServices.projectFiles service references. Resolve dependencies through host; this activation owns registered jobs/cleanup

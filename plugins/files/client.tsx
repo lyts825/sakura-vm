@@ -4,24 +4,24 @@
  * 详细范围（中文）：公开入口包括 FileBrowser, tabs；职责覆盖文件、编辑、历史和上传下载的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include FileBrowser, tabs. The scope covers UI interaction and state presentation for files, editing, history and uploads/downloads. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { embeddedPluginComponent } from '../../src/plugin-client';
-import { formatDateTime } from '../../src/localization';
+import { embeddedPluginComponent } from '../../apps/web/src/plugin-client';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { ArrowUp, Download, FileText, Folder, Plus, RefreshCw, Save, Trash2, Upload, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { anyDirty, restoreDrafts, saveDraftResult, type EditorDraft } from '../../src/editor-drafts';
-import { download, Feedback, useAction, useRemote, type FeatureProps } from '../../src/feature-shared';
-import '../../src/features.css';
-import { dirtyEdit, registerEditorGuard, type FileEdit } from '../../src/file-editor-state';
-import { PluginGate, usePlugin } from '../../src/plugin-context';
-import { PluginBoundary } from '../../src/plugin-boundary';
-import { pluginGeneration } from '../../src/plugin-generation';
-import { ProjectNavigator } from '../../src/ProjectNavigator';
-import { transferBytes, uploadFiles, type UploadProgress } from '../../src/transfers';
-import { BinaryPreview } from '../../src/BinaryPreview';
-import { ThreeWayMerge } from '../../src/ThreeWayMerge';
-import { clipboardFiles } from '../../src/clipboard-files';
-import { NativeOpenButtons } from '../../src/NativeIntegration';
-import { applyTextEdits, type LspPosition, type LspRange } from '../../shared/language-service';
+import { anyDirty, restoreDrafts, saveDraftResult, type EditorDraft } from '../../apps/web/src/editor-drafts';
+import { download, Feedback, useAction, useRemote, type FeatureProps } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { dirtyEdit, registerEditorGuard, type FileEdit } from '../../apps/web/src/file-editor-state';
+import { PluginGate, usePlugin } from '../../apps/web/src/plugin-context';
+import { PluginBoundary } from '../../apps/web/src/plugin-boundary';
+import { pluginGeneration } from '../../apps/web/src/plugin-generation';
+import { ProjectNavigator } from '../../apps/web/src/ProjectNavigator';
+import { transferBytes, uploadFiles, type UploadProgress } from '../../apps/web/src/transfers';
+import { BinaryPreview } from '../../apps/web/src/BinaryPreview';
+import { ThreeWayMerge } from '../../apps/web/src/ThreeWayMerge';
+import { clipboardFiles } from '../../apps/web/src/clipboard-files';
+import { NativeOpenButtons } from '../../apps/web/src/NativeIntegration';
+import { applyTextEdits, type LspPosition, type LspRange } from '../../packages/contracts/src/language-service';
 /**
  * 中文：懒加载 ../code-checks/client 并将指定导出适配为默认 React 组件，延后下载该功能界面所需代码
  * English: Lazily load ../code-checks/client and adapt its selected export as the default React component, deferring this feature's UI code download
@@ -33,7 +33,7 @@ const loadDebugPanel = () =>
  * English: Lazily load ../../src/CodeEditor and adapt its selected export as the default React component, deferring this feature's UI code download
  */
 const loadCodeEditor = () =>
-  import('../../src/CodeEditor').then((module) => ({ default: module.CodeEditor }));
+  import('../../apps/web/src/CodeEditor').then((module) => ({ default: module.CodeEditor }));
 
 type Entry = { name: string; size: number; directory: boolean; symlink: boolean; modified: number };
 /**

@@ -13,16 +13,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { PluginContext } from '../server/plugin-api.ts';
-import type { JobView } from '../server/jobs.ts';
+import type { PluginContext } from '../apps/controller/src/plugin-api.ts';
+import type { JobView } from '../apps/controller/src/jobs.ts';
 
 const parent = await realpath(tmpdir()), root = await mkdtemp(join(parent, 'sakura-ime-project-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Jobs } = await import('../server/jobs.ts');
-const { AppError } = await import('../server/model.ts');
+const { Jobs } = await import('../apps/controller/src/jobs.ts');
+const { AppError } = await import('../apps/controller/src/model.ts');
 const { activate, installIme } = await import('../plugins/desktop/server.ts');
-const { pluginCapabilities } = await import('../server/plugin-capabilities.ts');
-const { PluginScope } = await import('../server/plugin-scope.ts');
+const { pluginCapabilities } = await import('../apps/controller/src/plugin-capabilities.ts');
+const { PluginScope } = await import('../apps/controller/src/plugin-scope.ts');
 after(async () => {
   const owned = await realpath(root);
   assert.equal(dirname(owned), parent); assert.match(basename(owned), /^sakura-ime-project-/);
@@ -333,7 +333,7 @@ test('registered IME retry restores the saved project before capturing its new t
       callbacks.set(jobs === activation.jobs ? 'ime' : randomUUID(), retry),
   } as unknown as PluginContext;
   await activate(activation);
-  const installed = activation.desktops as import('../server/desktop.ts').Desktops, jobStore = activation.jobs;
+  const installed = activation.desktops as import('../apps/controller/src/desktop.ts').Desktops, jobStore = activation.jobs;
   t.after(async () => { await installed.close(); await jobStore.close(); await scope.dispose(); });
   Object.assign(activation, { vm: f.host.vm, workspaces: f.host.workspaces,
     desktops: f.host.desktops, jobs: f.jobs });

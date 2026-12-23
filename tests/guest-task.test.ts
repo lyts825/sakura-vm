@@ -7,11 +7,11 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guestTask, guestTaskControlPaths, guestTaskControlRoot } from '../server/guest-task.ts';
-import type { Machines } from '../server/machines.ts';
+import { guestTask, guestTaskControlPaths, guestTaskControlRoot } from '../apps/controller/src/guest-task.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 import { randomUUID } from 'node:crypto';
-import { OwnedForwardAgent, bindTaskAgent } from '../server/ssh-agent-scope.ts';
-import { projectIdentitySchema } from '../server/project-identity.ts';
+import { OwnedForwardAgent, bindTaskAgent } from '../apps/controller/src/ssh-agent-scope.ts';
+import { projectIdentitySchema } from '../apps/controller/src/project-identity.ts';
 
 const result = { stdout: 'worker output', stderr: '', code: 7 };
 
@@ -240,7 +240,7 @@ test('identity receipt cleanup failures retain their error code and cannot retir
   const f = fixture();
   await assert.rejects(guestTask(f.machines, 'owned', 'true', new AbortController().signal,
     undefined, 10000, undefined, async () => {
-      throw new (await import('../server/model.ts')).AppError('identity still unconfirmed', 503, 'PROJECT_IDENTITY_CLEANUP_FAILED');
+      throw new (await import('../apps/controller/src/model.ts')).AppError('identity still unconfirmed', 503, 'PROJECT_IDENTITY_CLEANUP_FAILED');
     }), { code: 'PROJECT_IDENTITY_CLEANUP_FAILED' });
   assert.equal(f.commands.some(command => command.startsWith('# SAKURA_GUEST_TASK_RETIRE\n')), false);
 });

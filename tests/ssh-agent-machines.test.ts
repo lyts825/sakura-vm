@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { once } from 'node:events';
 import ssh2, { type BaseAgent, type Connection } from 'ssh2';
-import { Machines } from '../server/machines.ts';
-import { OwnedForwardAgent } from '../server/ssh-agent-scope.ts';
+import { Machines } from '../apps/controller/src/machines.ts';
+import { OwnedForwardAgent } from '../apps/controller/src/ssh-agent-scope.ts';
 
 const { Server } = ssh2;
 /**

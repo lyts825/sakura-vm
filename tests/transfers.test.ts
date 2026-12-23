@@ -7,7 +7,7 @@
  */
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { uploadFiles, type UploadProgress } from '../src/transfers.ts';
+import { uploadFiles, type UploadProgress } from '../apps/web/src/transfers.ts';
 
 class Request {
   static sent: Request[] = [];

@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { EventEmitter } from 'node:events';
-import { vmTransportPort } from '../server/vm-transport-port.ts';
+import { vmTransportPort } from '../apps/controller/src/vm-transport-port.ts';
 import { PassThrough } from 'node:stream';
 
 /**

@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const root = process.cwd();
-const bytes = await readFile(join(root, 'server', 'gpg-agent-broker.py'));
+const bytes = await readFile(join(root, 'apps/controller/src', 'gpg-agent-broker.py'));
 if (!bytes.length || bytes.length > 262144 || Buffer.from(bytes.toString('utf8'), 'utf8').compare(bytes) !== 0)
   throw new Error('GPG Agent broker source is invalid');
 const target = join(root, '.sakura-server', 'assets', 'gpg-agent');

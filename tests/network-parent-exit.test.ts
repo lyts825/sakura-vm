@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
-import { ROOT } from '../server/paths.ts';
+import { ROOT } from '../apps/controller/src/paths.ts';
 
 const binary = join(process.env.SAKURA_QEMU_DIR || join(ROOT, '.tools/qemu'), 'qemu-system-x86_64.exe');
 const run = promisify(execFile);
@@ -28,7 +28,7 @@ const run = promisify(execFile);
  */
 async function crashParent(phase: 'starting' | 'ready', detached: boolean) {
   const probe = `
-    import { HostNetworkPool } from './server/network/host-pool.ts';
+    import { HostNetworkPool } from './apps/controller/src/network/host-pool.ts';
     import { spawn } from 'node:child_process';
     const pool = new HostNetworkPool({maxWorkers:1,connectionsPerWorker:8,scaleAt:1,idleMs:60000,reserveBackend:true},
       ${detached ? `{spawnBackend:(file,args)=>spawn(file,args,{detached:true,windowsHide:true,stdio:['pipe','pipe','pipe']})}` : '{}'});
@@ -103,7 +103,7 @@ test('Windows host death reaps original CPU-less backend and worker handles befo
 async function crashLinuxParent(phase: 'starting' | 'ready', unmanaged: boolean) {
   const linuxBinary = join(process.env.SAKURA_QEMU_DIR || '/usr/bin', 'qemu-system-x86_64');
   const probe = `
-    import { HostNetworkPool } from './server/network/host-pool.ts';
+    import { HostNetworkPool } from './apps/controller/src/network/host-pool.ts';
     import { spawn } from 'node:child_process';
     const pool = new HostNetworkPool({maxWorkers:1,connectionsPerWorker:8,scaleAt:1,idleMs:60000,reserveBackend:true},
       ${unmanaged ? `{spawnBackend:(file,args)=>spawn(file,args,{stdio:['pipe','pipe','pipe']})}` : '{}'});
@@ -171,6 +171,6 @@ test('Linux parent-death exec handoff reaps original CPU-less backend and worker
 test('Linux parent-death helper refuses a stale parent before executing the program', {
   skip: process.platform !== 'linux',
 }, async () => {
-  await assert.rejects(run('python3', ['-I', '-S', join(ROOT, 'server/network/parent-exec.py'),
+  await assert.rejects(run('python3', ['-I', '-S', join(ROOT, 'apps/controller/src/network/parent-exec.py'),
     '1', '/usr/bin/true']), (error: any) => error.code === 125 && /parent/.test(error.stderr));
 });

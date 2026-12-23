@@ -11,8 +11,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { readVersionedStore, writeVersionedStore } from '../server/plugin-data.ts';
-import { MetadataStore } from '../server/metadata-store.ts';
+import { readVersionedStore, writeVersionedStore } from '../apps/controller/src/plugin-data.ts';
+import { MetadataStore } from '../apps/controller/src/metadata-store.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

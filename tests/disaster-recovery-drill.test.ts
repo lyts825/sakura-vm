@@ -11,11 +11,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import type { Backups } from '../server/backups.ts';
-import type { Bundles } from '../server/bundles.ts';
-import { storageRuntime, type StorageLease } from '../server/storage-runtime.ts';
-import { DisasterRecoveryDrill } from '../server/disaster-recovery-drill.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { Backups } from '../apps/controller/src/backups.ts';
+import type { Bundles } from '../apps/controller/src/bundles.ts';
+import { storageRuntime, type StorageLease } from '../apps/controller/src/storage-runtime.ts';
+import { DisasterRecoveryDrill } from '../apps/controller/src/disaster-recovery-drill.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-drill-test-'));
 assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep));

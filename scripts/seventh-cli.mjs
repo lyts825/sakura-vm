@@ -5,7 +5,7 @@ import {verifySeventhFile} from './seventh-verify.mjs';
 import {seventhImageCli,seventhVmDomains} from './seventh-image-cli.mjs';
 import {seventhMaterialCli} from './seventh-material-cli.mjs';
 let catalog;
-async function packs(){if(!catalog){const packaged=new URL('../.sakura-server/seventh-catalog.json',import.meta.url);const source=new URL('../shared/seventh-catalog.json',import.meta.url);catalog=JSON.parse(await readFile(await lstat(packaged).then(()=>packaged,()=>source),'utf8'));}return catalog;}
+async function packs(){if(!catalog){const packaged=new URL('../.sakura-server/seventh-catalog.json',import.meta.url);const source=new URL('../packages/contracts/src/seventh-catalog.json',import.meta.url);catalog=JSON.parse(await readFile(await lstat(packaged).then(()=>packaged,()=>source),'utf8'));}return catalog;}
 export const seventhAliases=new Set(['quality-desk','lineage-atlas','entity-desk','temporal-desk','geo-desk','graph-desk','experiment-plan','features','trainlab','solve','extractdoc','designsys','forms','notifytpl','schedule-lab','extension-forge','dependency-solve','protocol-state','replica-lab','service-virtualization']);
 async function executeSeventhCli(alias,args,options={}){
  const pack=(await packs()).find(p=>p.alias===alias);if(!pack)throw new Error('未知插件包别名');

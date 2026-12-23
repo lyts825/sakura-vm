@@ -16,11 +16,11 @@ import test, { after } from 'node:test';
 
 const root = await fs.mkdtemp(join(tmpdir(), 'sakura-metadata-business-'));
 process.env.SAKURA_DATA_DIR = root;
-const { FeatureSuite } = await import('../server/feature-suite.ts');
-const { ExtendedFeatures } = await import('../server/extended-features.ts');
-const { NextFeatures } = await import('../server/next-features.ts');
-const { bootGuardStatus, recordBootAttempt, resetBootGuard } = await import('../server/boot-guard.ts');
-const { MetadataStore } = await import('../server/metadata-store.ts');
+const { FeatureSuite } = await import('../apps/controller/src/feature-suite.ts');
+const { ExtendedFeatures } = await import('../apps/controller/src/extended-features.ts');
+const { NextFeatures } = await import('../apps/controller/src/next-features.ts');
+const { bootGuardStatus, recordBootAttempt, resetBootGuard } = await import('../apps/controller/src/boot-guard.ts');
+const { MetadataStore } = await import('../apps/controller/src/metadata-store.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   await fs.rm(root, { recursive: true, force: true });

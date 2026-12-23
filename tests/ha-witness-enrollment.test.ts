@@ -12,12 +12,12 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-ha-enrollment-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { createSchema } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createSchema } = await import('../apps/controller/src/model.ts');
 const engine = { runtime: { /**
  * 中文功能：执行夹具或受控资源的关闭、释放或收尾步骤，供清理断言及退出路径复用。
  * English: Close, release or finalize fixture-controlled resources for cleanup assertions and exit paths.

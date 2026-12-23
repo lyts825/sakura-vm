@@ -1,5 +1,5 @@
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { flowRoutes, flowHttp } from '../../shared/contracts/flow-routes.generated.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { flowRoutes, flowHttp } from '../../packages/contracts/src/contracts/flow-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'flow-workbench',
   name: '流程工作台',

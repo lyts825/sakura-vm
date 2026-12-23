@@ -34,7 +34,7 @@ for (const entry of oldSummary.proofs) {
   assert.equal(evidence.vmStopped, true);
   assert.equal(evidence.liveEntries, 0);
   assert.equal(evidence.error, undefined);
-  assert.equal(evidence.sourceSha256['server/project-directory-migration.ts'], '778d598ec30b8f70c4f9b24800a2fe36ff11ac36431b3de99a338fedb3e4f09d');
+  assert.equal(evidence.sourceSha256['apps/controller/src/project-directory-migration.ts'], '778d598ec30b8f70c4f9b24800a2fe36ff11ac36431b3de99a338fedb3e4f09d');
   oldFiles.push({ file, sha256: digest(bytes) });
 }
 const prior = oldSummary.proofs.find((value: { distro: string }) => value.distro === distro);
@@ -67,17 +67,17 @@ process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
 process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images', { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro]!);
-const { projectMetadataFile } = await import('../server/project-catalog.ts');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-const { ProjectIdentities } = await import('../server/project-identity.ts');
-const { ProjectRunScopes, projectIdentityTask } = await import('../server/project-run-scope.ts');
-const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-const { quote } = await import('../server/files.ts');
-const sources = ['server/project-main.ts', 'server/project-services.ts', 'server/project-service-scope.ts',
-  'server/workspaces.ts', 'server/project-run-scope.ts', 'server/guest-task.ts', 'server/project-identity.ts',
-  'server/project-directory-migration.ts', 'server/project-terminals.ts', 'server/jobs.ts',
+const { projectMetadataFile } = await import('../apps/controller/src/project-catalog.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectIdentities } = await import('../apps/controller/src/project-identity.ts');
+const { ProjectRunScopes, projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
+const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const sources = ['apps/controller/src/project-main.ts', 'apps/controller/src/project-services.ts', 'apps/controller/src/project-service-scope.ts',
+  'apps/controller/src/workspaces.ts', 'apps/controller/src/project-run-scope.ts', 'apps/controller/src/guest-task.ts', 'apps/controller/src/project-identity.ts',
+  'apps/controller/src/project-directory-migration.ts', 'apps/controller/src/project-terminals.ts', 'apps/controller/src/jobs.ts',
   'native/project-identity/controller.py', 'native/project-identity/launcher.c', 'native/project-identity/protocol.h'];
 const invocation = randomUUID(), scriptFile = join(workspace, 'scripts', 'smoke-project-uid-migration-overlap.ts');
 const proofFile = join(root, 'project-uid-migration-overlap-evidence-' + invocation + '.json');
@@ -89,7 +89,7 @@ const proof: any = { version: 1, fixture: root, vmId: owned.vmId, distro, invoca
   previousEvidence: { role: '54-case success with its original migration dependency 778d; not relabelled for this helper', files: oldFiles },
   scriptSha256: digest(await readFile(scriptFile)) };
 for (const source of sources) proof.sourceSha256[source] = digest(await readFile(join(workspace, source)));
-assert.equal(proof.sourceSha256['server/project-directory-migration.ts'], 'e3ed3c6041923ad9344e7aea0c7b357045a87d17cb02b42ddf4f4dbed9e41f35');
+assert.equal(proof.sourceSha256['apps/controller/src/project-directory-migration.ts'], 'e3ed3c6041923ad9344e7aea0c7b357045a87d17cb02b42ddf4f4dbed9e41f35');
 for (const source of sources.slice(0, 4)) assert.equal(proof.sourceSha256[source], prior.sourceSha256[source]);
 proof.packagedIdentity = JSON.parse(await readFile(join(workspace, '.sakura-server', 'assets', 'project-identity', 'manifest.json'), 'utf8'));
 assert.equal(proof.packagedIdentity.build, '94bc2a7fb050ac8a72cce5fcf56997c6c44ba4a8473cd543cff6d36ff407b905');

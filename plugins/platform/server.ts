@@ -5,24 +5,24 @@
  * Detailed scope (English): Public entry points include operations, activate, route, httpHandlers, responseContracts. The scope covers service composition for remote, security, disaster-recovery and collaboration capabilities, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { services as projectsServices } from '../projects/services.ts';
-import { pluginRouteResponses, pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { pluginRouteResponses, pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as backupsServices } from '../backups/services.ts';
 import { services as snapshotsServices } from '../snapshots/services.ts';
 import { services as secretsServices } from '../secrets/services.ts';
 import { services as platformServices } from './services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
 
-import { NextFeatures } from '../../server/next-features.ts';
-import { ObjectBackup } from '../../server/object-backup.ts';
-import { WireGuardOverlay } from '../../server/wireguard-overlay.ts';
+import { NextFeatures } from '../../apps/controller/src/next-features.ts';
+import { ObjectBackup } from '../../apps/controller/src/object-backup.ts';
+import { WireGuardOverlay } from '../../apps/controller/src/wireguard-overlay.ts';
 
-import { retryInProject, retryTarget } from '../../server/plugins/retry.ts';
-import { AppError } from '../../shared/errors.ts';
+import { retryInProject, retryTarget } from '../../apps/controller/src/plugins/retry.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 
-import type { PluginOperation } from '../../server/plugin-api.ts';
+import type { PluginOperation } from '../../apps/controller/src/plugin-api.ts';
 
 export const operations: Record<string, PluginOperation> = {
   'browser-ide-link': {
@@ -131,7 +131,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.get.next-features": route,
   "legacy.get.vms.vmId.next-features": route,
   "legacy.post.vms.vmId.next-features": route,

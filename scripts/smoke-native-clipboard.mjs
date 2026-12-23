@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createServer } from 'node:net';
 import { existsSync, readFileSync } from 'node:fs';
-import { NativeClipboard } from '../server/native-clipboard.ts';
+import { NativeClipboard } from '../apps/controller/src/native-clipboard.ts';
 
 if (process.platform !== 'win32') throw new Error('The native clipboard smoke requires Windows.');
 const execute = promisify(execFile);

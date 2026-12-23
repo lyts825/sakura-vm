@@ -10,9 +10,9 @@ import { createServer } from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HostPeers } from '../server/host-peers.ts';
-import { MobileCompanion } from '../server/mobile-companion.ts';
-import type { AccessControl } from '../server/access-control.ts';
+import { HostPeers } from '../apps/controller/src/host-peers.ts';
+import { MobileCompanion } from '../apps/controller/src/mobile-companion.ts';
+import type { AccessControl } from '../apps/controller/src/access-control.ts';
 
 test.use({ ignoreHTTPSErrors: true });
 

@@ -7,8 +7,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateDiskHealth } from '../server/host-disk-health';
-import { windowsProbe } from '../server/windows-probe';
+import { evaluateDiskHealth } from '../apps/controller/src/host-disk-health';
+import { windowsProbe } from '../apps/controller/src/windows-probe';
 
 const capacity = { totalBytes: 100 * 1024 ** 3, availableBytes: 50 * 1024 ** 3 };
 const observation = {

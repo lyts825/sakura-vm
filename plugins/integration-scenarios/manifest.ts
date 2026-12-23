@@ -1,5 +1,5 @@
 /** 请求场景：声明直接依赖和 owner 操作。 Explicit domain dependencies and owner routes. */
-import { definePlugin, pin, http, ownerDomainRoutes } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin, http, ownerDomainRoutes } from '../../packages/contracts/src/plugin-protocol.ts';
 export const manifest = definePlugin({
   id: 'integration-scenarios',
   name: '请求场景',

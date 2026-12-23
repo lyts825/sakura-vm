@@ -1,5 +1,5 @@
 /** 锁文件、公告、许可、信任、门槛、例外和离线交接。 */
-import { definePack, member } from '../../shared/plugin-protocol.ts';
+import { definePack, member } from '../../packages/contracts/src/plugin-protocol.ts';
 export const pack = definePack({
   id: 'supply-audit',
   name: '软件供应审查',

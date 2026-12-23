@@ -12,10 +12,10 @@ import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { Webhooks, collectWebhookEvents, matchesWebhook } from '../server/webhooks.ts';
-import type { WebhookEvent } from '../shared/webhooks.ts';
-import type { Machines } from '../server/machines.ts';
-import type { JobView } from '../server/jobs.ts';
+import { Webhooks, collectWebhookEvents, matchesWebhook } from '../apps/controller/src/webhooks.ts';
+import type { WebhookEvent } from '../packages/contracts/src/webhooks.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { JobView } from '../apps/controller/src/jobs.ts';
 
 const rule = {
   name: 'Receiver',

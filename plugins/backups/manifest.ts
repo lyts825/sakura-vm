@@ -4,7 +4,7 @@
  * 详细范围（中文）：公开入口包括 manifest；职责覆盖声明备份策略、保留与文件恢复的依赖、服务、准入策略和界面贡献，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include manifest. The scope covers declarations of dependencies, services, admission policy and UI contributions for backup policy, retention and file recovery. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { definePlugin, pin, http, operation } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin, http, operation } from '../../packages/contracts/src/plugin-protocol.ts';
 
 export const manifest = definePlugin({
   id: 'backups',

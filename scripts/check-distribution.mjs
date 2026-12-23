@@ -15,7 +15,7 @@ const root = process.cwd();
 if (!await supportsControllerIpc(root)) throw new Error('发行构建缺少控制器关闭协议清单');
 const { target } = await checkSeventhDistribution(root,{sourceRoot:root});
 for (const file of ['sakura-sans-ui-OFL.txt', 'sakura-serif-ui-OFL.txt', 'sakura-mono-OFL.txt']) {
-  const original = await readFile(join(root, 'src', 'assets', 'fonts', file));
+  const original = await readFile(join(root, 'apps/web/src', 'assets', 'fonts', file));
   if (!original.equals(await readFile(join(root, 'dist', 'licenses', 'fonts', file))))
     throw new Error(`Runtime font license differs from its upstream copy: ${file}`);
 }
@@ -61,11 +61,11 @@ for (const file of [
 ])
   await stat(join(root, file));
 for (const file of ['integration-http-worker.py', 'drill-guest.py', 'drill-watchdog.cs', 'core-drill-validation-controller.mjs', 'suite-execution-guardian.py', 'suite-browser-worker.py', 'suite-database-worker.py', 'suite-event-worker.py', 'suite-media-worker.py', 'suite-learning-worker.py']) {
-  const original = await readFile(join(root, 'server', file));
+  const original = await readFile(join(root, 'apps/controller/src', file));
   if (!original.equals(await readFile(join(root, '.sakura-server', file))))
     throw new Error(`Fixed plugin worker differs from its source: ${file}`);
 }
-if (!(await readFile(join(root, 'server', 'browser-pixels-worker.mjs')))
+if (!(await readFile(join(root, 'apps/controller/src', 'browser-pixels-worker.mjs')))
     .equals(await readFile(join(root, '.sakura-server', 'assets', 'browser-pixels-worker.mjs'))))
   throw new Error('Packaged browser pixel worker differs from its source');
 for (const file of ['browser-lab.md', 'database-evolution.md', 'event-lab.md', 'model-evaluation.md', 'media-studio.md', 'flow-studio.md', 'learning-lab.md', 'suite-execution.md', 'release-2.8.0.md', 'release-2.8.1.md'])
@@ -82,7 +82,7 @@ for (const file of [
       !(await readFile(join(root, 'docs', file))).equals(await readFile(path)))
     throw new Error(`Packaged witness guide differs from its source: ${file}`);
 }
-if (!(await readFile(join(root, 'server', 'knowledge-worker.mjs')))
+if (!(await readFile(join(root, 'apps/controller/src', 'knowledge-worker.mjs')))
     .equals(await readFile(join(root, '.sakura-server', 'assets', 'knowledge-worker.mjs'))))
   throw new Error('Packaged knowledge parser differs from its source');
 if (target.platform === 'win32') {
@@ -91,16 +91,16 @@ if (target.platform === 'win32') {
   const hash = bytes => createHash('sha256').update(bytes).digest('hex');
   if (metadata.version !== 1 || metadata.digest !== hash(await readFile(join(folder, 'drill-watchdog.exe'))) ||
       metadata.sourceDigest !== hash(await readFile(join(folder, 'drill-watchdog.cs'))) ||
-      metadata.sourceDigest !== hash(await readFile(join(root, 'server', 'drill-watchdog.cs'))))
+      metadata.sourceDigest !== hash(await readFile(join(root, 'apps/controller/src', 'drill-watchdog.cs'))))
     throw new Error('Packaged drill watchdog differs from the verified build inputs');
 }
 {
   const metadata = JSON.parse(await readFile(join(root, '.sakura-server/assets/compute-runtime.json'), 'utf8'));
   const files = ['compute-task.js', 'assets/compute-worker.mjs'];
-  const sources = ['server/compute-task.ts', 'server/compute-worker.mjs', 'server/file-preview.ts',
-    'server/file-preview-runtime.ts', 'server/compute-runtime.ts', 'server/suite-supply-analysis.ts', 'server/suite-locale-analysis.ts', 'server/suite-incident-analysis.ts', 'server/suite-incident-redaction.ts',
-    'shared/contracts/supply-audit.ts', 'shared/contracts/locale-studio.ts', 'shared/contracts/incident-desk.ts', 'shared/contracts/incident-snapshots.ts', 'shared/contracts/cleanup-plan.ts', 'shared/contracts/resilience-lab.ts', 'shared/contracts/image-assets.ts', 'shared/contracts/drill-supervision.ts', 'shared/contracts/suite-common.ts', 'shared/suite-json.ts',
-    'shared/errors.ts'];
+  const sources = ['apps/controller/src/compute-task.ts', 'apps/controller/src/compute-worker.mjs', 'apps/controller/src/file-preview.ts',
+    'apps/controller/src/file-preview-runtime.ts', 'apps/controller/src/compute-runtime.ts', 'apps/controller/src/suite-supply-analysis.ts', 'apps/controller/src/suite-locale-analysis.ts', 'apps/controller/src/suite-incident-analysis.ts', 'apps/controller/src/suite-incident-redaction.ts',
+    'packages/contracts/src/contracts/supply-audit.ts', 'packages/contracts/src/contracts/locale-studio.ts', 'packages/contracts/src/contracts/incident-desk.ts', 'packages/contracts/src/contracts/incident-snapshots.ts', 'packages/contracts/src/contracts/cleanup-plan.ts', 'packages/contracts/src/contracts/resilience-lab.ts', 'packages/contracts/src/contracts/image-assets.ts', 'packages/contracts/src/contracts/drill-supervision.ts', 'packages/contracts/src/contracts/suite-common.ts', 'packages/contracts/src/suite-json.ts',
+    'packages/contracts/src/errors.ts'];
   if (metadata.version !== 1 || !Array.isArray(metadata.files) || !Array.isArray(metadata.sources) ||
       metadata.files.map((entry) => entry.file).join(',') !== files.join(',') ||
       metadata.sources.map((entry) => entry.file).join(',') !== sources.join(','))
@@ -133,15 +133,15 @@ if (target.platform === 'win32') {
   );
   const sources = [
     'scripts/qemu-tools.mjs',
-    'server/network-entry.ts',
-    'server/network/core.ts',
-    'server/network/index.ts',
-    'server/network/fetch.ts',
-    'server/network/host-pool.ts',
-    'server/network/vm-backend.ts',
-    'server/network/worker.mjs',
-    'server/network/bounded-qmp-policy.mjs',
-    'server/network/parent-exec.py',
+    'apps/controller/src/network-entry.ts',
+    'apps/controller/src/network/core.ts',
+    'apps/controller/src/network/index.ts',
+    'apps/controller/src/network/fetch.ts',
+    'apps/controller/src/network/host-pool.ts',
+    'apps/controller/src/network/vm-backend.ts',
+    'apps/controller/src/network/worker.mjs',
+    'apps/controller/src/network/bounded-qmp-policy.mjs',
+    'apps/controller/src/network/parent-exec.py',
   ];
   const files = ['network-entry.js', 'assets/network-worker.mjs', 'assets/bounded-qmp-policy.mjs', 'assets/network-parent-exec.py'];
   if (
@@ -165,9 +165,9 @@ if (target.platform === 'win32') {
         throw new Error(`Network runtime asset is stale or damaged; rebuild: ${expected.file}`);
     }
   }
-  if (metadata.files[1].sha256 !== metadata.sources.find((item) => item.file === 'server/network/worker.mjs').sha256 ||
-      metadata.files[2].sha256 !== metadata.sources.find((item) => item.file === 'server/network/bounded-qmp-policy.mjs').sha256 ||
-      metadata.files[3].sha256 !== metadata.sources.find((item) => item.file === 'server/network/parent-exec.py').sha256)
+  if (metadata.files[1].sha256 !== metadata.sources.find((item) => item.file === 'apps/controller/src/network/worker.mjs').sha256 ||
+      metadata.files[2].sha256 !== metadata.sources.find((item) => item.file === 'apps/controller/src/network/bounded-qmp-policy.mjs').sha256 ||
+      metadata.files[3].sha256 !== metadata.sources.find((item) => item.file === 'apps/controller/src/network/parent-exec.py').sha256)
     throw new Error('Distributed network worker differs from its source');
 }
 if (target.platform === 'win32') {
@@ -306,7 +306,7 @@ if (target.platform === 'win32') {
       throw new Error(`${name} source integrity failed`);
   }
 }
-const extensionRoot = join(root, 'browser-extension');
+const extensionRoot = join(root, 'apps/browser-extension');
 {
   const folder = join(root, '.sakura-server/assets/single-app');
   const manifest = JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8'));

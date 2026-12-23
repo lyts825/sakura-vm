@@ -19,10 +19,10 @@ assert.match(basename(directory), /^sakura-project-identity-/);
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images', images[distro]);
-const { createRuntime } = await import('../server/runtime.ts');
-const { Machines } = await import('../server/machines.ts');
-const { ProjectIdentities, projectIdentitySources, projectIdentityRunSchema } = await import('../server/project-identity.ts');
-const { quote } = await import('../server/files.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { ProjectIdentities, projectIdentitySources, projectIdentityRunSchema } = await import('../apps/controller/src/project-identity.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
 // Retain each previous native proof and its exact three-file source bundle.
 // A newer run must never relabel evidence produced by an older launcher.
 try {
@@ -852,7 +852,7 @@ try {
     await writeFile(join(directory, 'project-identity-evidence.json'), JSON.stringify({ version: 1, passed, error: failure,
       distro, fixture: directory, vmId, vmStopped, build: source.manifest.build, files: source.manifest.files,
       client: { node: process.version, execArgv: process.execArgv },
-      serverSha256: createHash('sha256').update(await readFile(resolve('server/project-identity.ts'))).digest('hex'),
+      serverSha256: createHash('sha256').update(await readFile(resolve('apps/controller/src/project-identity.ts'))).digest('hex'),
       checks, bootId, secondBootId }, null, 2) + '\n');
     await machines?.close();
     console.log(JSON.stringify({ passed, error: failure, vmStopped, fixture: directory, vmId, build: source.manifest.build, checks }));

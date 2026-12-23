@@ -12,9 +12,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { advanceHaMonitor, HaFailureMonitor } from '../server/ha-failure-monitor.ts';
-import type { Machines } from '../server/machines.ts';
-import type { VMStatus } from '../server/model.ts';
+import { advanceHaMonitor, HaFailureMonitor } from '../apps/controller/src/ha-failure-monitor.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { VMStatus } from '../apps/controller/src/model.ts';
 
 const hostId = randomUUID();
 const policy = { enabled: true, options: { targetHostId: hostId, failureThreshold: 3 } };

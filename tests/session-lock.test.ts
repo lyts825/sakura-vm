@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { SessionLock } from '../server/session-lock.ts';
+import { SessionLock } from '../apps/controller/src/session-lock.ts';
 
 const password = 'test-only long passphrase!';
 /**

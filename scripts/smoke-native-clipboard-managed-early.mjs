@@ -14,7 +14,7 @@ import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { NativeClipboard, clipboardExecutableBits } from '../server/native-clipboard.ts';
+import { NativeClipboard, clipboardExecutableBits } from '../apps/controller/src/native-clipboard.ts';
 
 assert.equal(process.platform, 'win32'); assert.equal(process.arch, 'x64');
 const root = resolve('.data/native-clipboard-test-temp/managed-early-' + randomUUID());
@@ -29,7 +29,7 @@ process.env.TEMP = process.env.TMP = root;
  * 协作入口 / Collaborators: `createHash('sha256').update(bytes).digest`, `createHash('sha256').update`, `createHash`.
  */
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const sources = ['server/native-clipboard.ts', 'native/windows-clipboard/controller.cpp',
+const sources = ['apps/controller/src/native-clipboard.ts', 'native/windows-clipboard/controller.cpp',
   'native/windows-clipboard/policy.cpp', 'native/windows-clipboard/protocol.h',
   'native/windows-clipboard/ole-text-stream.h',
   'native/windows-clipboard/early-import.h', 'native/windows-clipboard/control-system.h',

@@ -4,15 +4,15 @@
  * 阅读方式：先看本模块的情景与夹具，再沿具名辅助函数、受控接口和复杂回调阅读；测试替身与模型不构成真实资源隔离的证明。
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  */
-import { projectMetadataFile } from '../server/project-catalog.ts';
+import { projectMetadataFile } from '../apps/controller/src/project-catalog.ts';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import type { Machines } from '../server/machines.ts';
-import { ProjectMainScope, ProjectServiceScopes, type ProjectMainRecord, type ProjectServiceRecord } from '../server/project-service-scope.ts';
-import { projectSchema, Workspaces } from '../server/workspaces.ts';
-import { writeStore } from '../server/local-store.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { ProjectMainScope, ProjectServiceScopes, type ProjectMainRecord, type ProjectServiceRecord } from '../apps/controller/src/project-service-scope.ts';
+import { projectSchema, Workspaces } from '../apps/controller/src/workspaces.ts';
+import { writeStore } from '../apps/controller/src/local-store.ts';
 import { scopeIdentityFixture } from './project-scope-identity-fixture.ts';
 
 /**

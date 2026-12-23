@@ -8,10 +8,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { checkHaFailover, haFailoverOptions } from '../server/ha-failover.ts';
-import type { Machines } from '../server/machines.ts';
-import type { HostPeers } from '../server/host-peers.ts';
-import type { SnapshotReplications } from '../server/snapshot-replications.ts';
+import { checkHaFailover, haFailoverOptions } from '../apps/controller/src/ha-failover.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { HostPeers } from '../apps/controller/src/host-peers.ts';
+import type { SnapshotReplications } from '../apps/controller/src/snapshot-replications.ts';
 
 const vmId = randomUUID(), snapshotId = randomUUID(), remoteVmId = randomUUID();
 const peerId = randomUUID(), targetHostId = randomUUID(), transferId = randomUUID();

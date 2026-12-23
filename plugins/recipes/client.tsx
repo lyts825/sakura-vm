@@ -6,14 +6,14 @@
  */
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { RecipePlan } from '../../shared/contracts/recipe-plan.ts';
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
-import { saveText } from '../../src/export-file';
-import type { FeatureProps, Request } from '../../src/feature-shared';
-import { Feedback, useAction } from '../../src/feature-shared';
-import { usePlugin } from '../../src/plugin-context';
-import { PluginDevelopmentSection } from '../../src/plugin-client';
-import '../../src/features.css';
+import type { RecipePlan } from '../../packages/contracts/src/contracts/recipe-plan.ts';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
+import { saveText } from '../../apps/web/src/export-file';
+import type { FeatureProps, Request } from '../../apps/web/src/feature-shared';
+import { Feedback, useAction } from '../../apps/web/src/feature-shared';
+import { usePlugin } from '../../apps/web/src/plugin-context';
+import { PluginDevelopmentSection } from '../../apps/web/src/plugin-client';
+import '../../apps/web/src/features.css';
 type RecipeProject = OperationResponse<'recipes.legacy.put.vms.vmId.recipe'>['project'];
 
 /**

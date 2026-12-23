@@ -1,10 +1,10 @@
 /** 时间语义：绑定本插件元数据、直接提供者和固定计算。 */
-import type {PluginContext,PluginRoute} from '../../server/plugin-api.ts';
-import {suiteAuthorize,suiteService,suiteRoute} from '../../server/suite-http.ts';
-import {TemporaldeskSemantics} from '../../server/seventh-domains.generated.ts';
-import {requiredSeventhComputePort} from '../../server/seventh-compute-port-required.ts';
-import {seventhSchemas} from '../../shared/contracts/seventh-http.ts';
-import {temporaldeskRouteMetadata} from '../../shared/contracts/temporaldesk-routes.generated.ts';
+import type {PluginContext,PluginRoute} from '../../apps/controller/src/plugin-api.ts';
+import {suiteAuthorize,suiteService,suiteRoute} from '../../apps/controller/src/suite-http.ts';
+import {TemporaldeskSemantics} from '../../apps/controller/src/seventh-domains.generated.ts';
+import {requiredSeventhComputePort} from '../../apps/controller/src/seventh-compute-port-required.ts';
+import {seventhSchemas} from '../../packages/contracts/src/contracts/seventh-http.ts';
+import {temporaldeskRouteMetadata} from '../../packages/contracts/src/contracts/temporaldesk-routes.generated.ts';
 import {services} from './services.ts';
 import {services as peer0} from '../temporaldesk-spaces/services.ts';
 import {services as peer1} from '../temporaldesk-sources/services.ts';

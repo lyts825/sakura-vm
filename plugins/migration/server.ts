@@ -4,17 +4,17 @@
  * 详细范围（中文）：公开入口包括 activate, route, httpHandlers, responseContracts；职责覆盖装配主机数据目录迁移的服务，发布清单中声明的操作并随插件关闭清理，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include activate, route, httpHandlers, responseContracts. The scope covers service composition for host data-directory migration, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as migrationServices } from './services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext } from '../../server/plugin-api.ts';
+import type { PluginContext } from '../../apps/controller/src/plugin-api.ts';
 
-import { AppError } from '../../shared/errors.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 
-import { DataMigration } from '../../server/data-migration.ts';
+import { DataMigration } from '../../apps/controller/src/data-migration.ts';
 
 /**
  * 中文：在本次插件激活中构造 DataMigration，发布 migrationServices.migration 服务引用；依赖通过 host 获取，登记的任务和清理由本激活寿命拥有
@@ -81,7 +81,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.get.migration": route,
   "legacy.post.migration": route,
 };

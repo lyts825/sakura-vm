@@ -129,7 +129,7 @@ export function systemServiceFactoryErrors(source: ts.SourceFile, checker: ts.Ty
  * Strictify service methods in memory and compile implementations, reporting factory/binding failures without altering public sources. */
 export function assertSystemServiceFactories(files: readonly string[], options: ts.CompilerOptions,
   host: ts.CompilerHost = ts.createCompilerHost(options)) {
-  const contractFile = resolve('server/service-contracts/v1.ts'), source = host.getSourceFile.bind(host);
+  const contractFile = resolve('apps/controller/src/service-contracts/v1.ts'), source = host.getSourceFile.bind(host);
   // A method-shaped contract is otherwise bivariant even with strictFunctionTypes.
   // Check implementations against function properties without rewriting public sources.
   host.getSourceFile = /** 保持编译器原 getSourceFile，仅对公共服务契约文件作严格方法投影，防止结构兼容把非法参数/返回变更隐藏。
@@ -138,15 +138,17 @@ export function assertSystemServiceFactories(files: readonly string[], options: 
     return input && resolve(file) === contractFile ? strictMethods(input) : input;
   };
   const program = ts.createProgram([...files], options, host), checker = program.getTypeChecker();
-  const declarations = program.getSourceFile(contractFile) || program.getSourceFile('server/service-contracts/v1.ts')!;
+  const declarations = program.getSourceFile(contractFile) || program.getSourceFile('apps/controller/src/service-contracts/v1.ts')!;
   const contracts = declarations.statements.filter(ts.isInterfaceDeclaration).map(node => checker.getTypeAtLocation(node));
-  const errors = program.getSourceFiles().filter(source => {
-    const file = resolve(source.fileName).replaceAll('\\', '/');
-    return !file.includes('/node_modules/') && /\/(?:server|plugins)\//.test(file);
-  }).flatMap(source => systemServiceFactoryErrors(source, checker, contracts));
+  const isImplementation = (fileName: string) => {
+    const file = resolve(fileName).replaceAll('\\', '/');
+    return !file.includes('/node_modules/') && /\/(?:apps\/controller\/src|plugins)\//.test(file);
+  };
+  const errors = program.getSourceFiles().filter(source => isImplementation(source.fileName))
+    .flatMap(source => systemServiceFactoryErrors(source, checker, contracts));
   if (errors.length) throw new Error('System service dependency boundary violations:\n' + errors.join('\n'));
   const diagnostics = program.getSemanticDiagnostics().filter(item => item.file &&
-    /\/(?:server|plugins)\//.test(resolve(item.file.fileName).replaceAll('\\', '/')));
+    isImplementation(item.file.fileName));
   if (diagnostics.length) throw new Error('Service implementation bindings failed:\n' + ts.formatDiagnostics(diagnostics, {
     /** 诊断格式器保留原文件名，便于定位工厂源。
      * Preserve original filenames for factory diagnostics. */

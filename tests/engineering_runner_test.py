@@ -15,7 +15,7 @@ import sys
 sys.dont_write_bytecode = True
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location("engineering", Path(__file__).resolve().parents[1] / "server/engineering-runner.py")
+spec = importlib.util.spec_from_file_location("engineering", Path(__file__).resolve().parents[1] / "apps/controller/src/engineering-runner.py")
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 

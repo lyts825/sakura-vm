@@ -1,10 +1,10 @@
 /** 交付领域服务装配与所有者 HTTP 接口。 Compose delivery services and owner-only HTTP routes. */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { sendJson } from '../../server/http-response.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { deliveryHttpScope, deliveryAuthorize } from '../../server/delivery-http.ts';
-import { DeliveryPreviews } from '../../server/delivery-previews.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { deliveryHttpScope, deliveryAuthorize } from '../../apps/controller/src/delivery-http.ts';
+import { DeliveryPreviews } from '../../apps/controller/src/delivery-previews.ts';
 import { services } from './services.ts';
 import { services as artifactServices } from '../delivery-artifacts/services.ts';
 import { services as projectServices } from '../projects/services.ts';

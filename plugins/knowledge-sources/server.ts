@@ -1,8 +1,8 @@
 /** 装配独立持久领域服务，停用时核销原任务。 Compose one persistent domain and drain owned work. */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { knowledgeAuthorize, knowledgeRoute, knowledgeService } from '../../server/knowledge-http.ts';
-import { knowledgeHttpSchemas } from '../../shared/contracts/knowledge-http.ts';
-import { KnowledgeSources } from '../../server/knowledge-sources.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { knowledgeAuthorize, knowledgeRoute, knowledgeService } from '../../apps/controller/src/knowledge-http.ts';
+import { knowledgeHttpSchemas } from '../../packages/contracts/src/contracts/knowledge-http.ts';
+import { KnowledgeSources } from '../../apps/controller/src/knowledge-sources.ts';
 import { services } from './services.ts';
 import { services as files } from '../files/services.ts';
 export { manifest } from './manifest.ts';

@@ -4,13 +4,13 @@
  * 详细范围（中文）：公开入口包括 SecretsPanel, SecretReferences, developmentSections；职责覆盖私密配置引用与轮换的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include SecretsPanel, SecretReferences, developmentSections. The scope covers UI interaction and state presentation for private configuration references and rotation. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDateTime } from '../../src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import '../../src/development.css';
-import type { FeatureProps } from '../../src/feature-shared';
-import { Feedback, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
+import '../../apps/web/src/development.css';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { Feedback, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
 import type { SecretRotationItem, SecretRotationView, SecretsView } from './contracts.ts';
 
 /**

@@ -13,7 +13,7 @@ import fs, { mkdtemp, mkdir, rm, readFile, writeFile, lstat, realpath } from 'no
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-core-lifecycle-'));
 const originalWriteFile = fs.writeFile, originalRename = fs.rename;
@@ -29,8 +29,8 @@ const machineFile = join(root, 'machines.json');
 const machineTemporary = (path: unknown) => typeof path === 'string' && dirname(path) === root
   && /^machines\.json\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/i.test(basename(path));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
 
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));

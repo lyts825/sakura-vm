@@ -18,11 +18,11 @@ import { randomUUID } from 'node:crypto';
 const root = await mkdtemp(join(tmpdir(), 'sakura-dependency-auth-test-'));
 process.env.SAKURA_DATA_DIR = root;
 const { dependencyDownloadsSchema, resolveDependencyAuthentication, withDependencyAuthentication } =
-  await import('../server/dependency-downloads.ts');
-const { networkSchema, networkEnvironment } = await import('../server/network-profiles.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { Machines } = await import('../server/machines.ts');
-const { projectDependencyCacheScript } = await import('../server/project-dependency-cache.ts');
+  await import('../apps/controller/src/dependency-downloads.ts');
+const { networkSchema, networkEnvironment } = await import('../apps/controller/src/network-profiles.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { projectDependencyCacheScript } = await import('../apps/controller/src/project-dependency-cache.ts');
 after(async () => {
   assert.equal(dirname(resolve(root)), resolve(tmpdir()));
   await rm(root, { recursive: true, force: true });
@@ -363,7 +363,7 @@ test('real Python mirror enforces origin, redirect, metadata and non-reflection 
   const python = process.env.SAKURA_TEST_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
   const result = spawnSync(
     python,
-    ['-I', '-B', 'tests/dependency-download-broker.test.py', resolve('server/dependency-download-broker.py')],
+    ['-I', '-B', 'tests/dependency-download-broker.test.py', resolve('apps/controller/src/dependency-download-broker.py')],
     {
       encoding: 'utf8',
       windowsHide: true,

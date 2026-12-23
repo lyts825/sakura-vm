@@ -23,16 +23,16 @@ process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/' + {
   alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2',
 }[distro]);
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces, projectSchema, projectLog } = await import('../server/workspaces.ts');
-const { ProjectMainScope, ProjectServiceScopes, projectMainScopePaths } = await import('../server/project-service-scope.ts');
-const { mainSession } = await import('../server/project-main.ts');
-const { serviceSchema, serviceSession } = await import('../server/project-services.ts');
-const { projectNetworkNamespace } = await import('../server/project-network-isolation.ts');
-const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
-const { quote } = await import('../server/files.ts');
-const { freePort } = await import('../server/qmp.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces, projectSchema, projectLog } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectMainScope, ProjectServiceScopes, projectMainScopePaths } = await import('../apps/controller/src/project-service-scope.ts');
+const { mainSession } = await import('../apps/controller/src/project-main.ts');
+const { serviceSchema, serviceSession } = await import('../apps/controller/src/project-services.ts');
+const { projectNetworkNamespace } = await import('../apps/controller/src/project-network-isolation.ts');
+const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 assert.equal(machines.records.size, 1);
@@ -43,7 +43,7 @@ const token = 'owned-main-fixture-secret';
 const spaces = new Workspaces(machines, { secrets: { /** 保存延迟 Promise 的完成信号，供已观测到的主进程生命周期事件解除等待。
  * Hold the deferred promise completion signal used to release waits after observed main-process lifecycle events. */ resolve: async () => ({ TOKEN: token }) } as any });
 const nativeExec = machines.exec.bind(machines), nativeInput = machines.execInput.bind(machines);
-const sources = ['server/project-service-scope.ts', 'server/project-main.ts', 'server/project-services.ts', 'server/workspaces.ts'];
+const sources = ['apps/controller/src/project-service-scope.ts', 'apps/controller/src/project-main.ts', 'apps/controller/src/project-services.ts', 'apps/controller/src/workspaces.ts'];
 const proof: any = { version: 1, vmId: vm.id, distro, fixture: root, client: { node: process.version, execArgv: process.execArgv },
   sourceSha256: {}, cases: [] };
 for (const source of sources) proof.sourceSha256[source] = createHash('sha256').update(await readFile(resolve(source))).digest('hex');

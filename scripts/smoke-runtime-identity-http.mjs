@@ -71,18 +71,18 @@ assert.equal(dirname(freezeFile), await realpath(join(workspace, '.data/network-
 assert.match(basename(freezeFile), /^runtime-identity-freeze-[a-f0-9-]{36}\.json$/);
 const freezeBytes = await readFile(freezeFile), freeze = JSON.parse(freezeBytes);
 assert.equal(freeze.version, 1); assert.equal(freeze.frozen, true);
-const required = ['server/runtime-versions.ts', 'server/runtime-probe.ts', 'server/runtime-config.ts',
-  'server/runtime-install.ts', 'server/workspaces.ts', 'server/guest-task.ts', 'server/project-run-scope.ts',
-  'server/project-identity.ts', 'server/project-main.ts', 'server/project-services.ts', 'server/project-service-scope.ts',
-  'server/project-directory-migration.ts', 'server/project-terminals.ts', 'server/jobs.ts', 'plugins/runtimes/server.ts',
+const required = ['apps/controller/src/runtime-versions.ts', 'apps/controller/src/runtime-probe.ts', 'apps/controller/src/runtime-config.ts',
+  'apps/controller/src/runtime-install.ts', 'apps/controller/src/workspaces.ts', 'apps/controller/src/guest-task.ts', 'apps/controller/src/project-run-scope.ts',
+  'apps/controller/src/project-identity.ts', 'apps/controller/src/project-main.ts', 'apps/controller/src/project-services.ts', 'apps/controller/src/project-service-scope.ts',
+  'apps/controller/src/project-directory-migration.ts', 'apps/controller/src/project-terminals.ts', 'apps/controller/src/jobs.ts', 'plugins/runtimes/server.ts',
   'native/project-identity/controller.py', 'native/project-identity/launcher.c', 'native/project-identity/protocol.h'];
 for (const file of required) assert.match(freeze.sourceSha256?.[file] || '', /^[a-f0-9]{64}$/);
 const sources = { ...freeze.sourceSha256 };
 for (const [file, sha256] of Object.entries(sources)) {
-  assert.ok(/^(server|plugins|native)\/[A-Za-z0-9/_.-]+$/.test(file) && file.split('/').every(part => part && part !== '.' && part !== '..'));
+  assert.ok(/^(apps\/controller\/src|plugins|native)\/[A-Za-z0-9/_.-]+$/.test(file) && file.split('/').every(part => part && part !== '.' && part !== '..'));
   assert.match(sha256, /^[a-f0-9]{64}$/); assert.equal(digest(await readFile(join(workspace, file))), sha256, file);
 }
-for (const file of ['server/index.ts', 'server/sdk.ts', 'server/access-control.ts', 'server/project-permissions.ts',
+for (const file of ['apps/controller/src/index.ts', 'apps/controller/src/sdk.ts', 'apps/controller/src/access-control.ts', 'apps/controller/src/project-permissions.ts',
   'plugins/projects/server.ts', 'scripts/cli.mjs', 'scripts/smoke-runtime-identity-http.mjs'])
   sources[file] = digest(await readFile(join(workspace, file)));
 const serverRoot = await realpath(resolve(process.argv[3]));

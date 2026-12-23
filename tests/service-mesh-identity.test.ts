@@ -11,16 +11,16 @@ import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Project } from '../server/workspaces.ts';
+import type { Project } from '../apps/controller/src/workspaces.ts';
 const parent = process.env.SAKURA_DATA_DIR || tmpdir();
 await mkdir(parent, { recursive: true });
 const root = await mkdtemp(join(parent, 'sakura-mesh-identity-tests-')); process.env.SAKURA_DATA_DIR = root;
 const { meshIdentityFixture } = await import('./service-mesh-identity-fixture.ts');
-const { ServiceMesh, meshRunSchema, envoySidecarConfig } = await import('../server/service-mesh.ts');
+const { ServiceMesh, meshRunSchema, envoySidecarConfig } = await import('../apps/controller/src/service-mesh.ts');
 const { ProjectMeshScope, projectMeshScopePaths, projectServiceScopePaths, projectNotebookScopePaths,
-  projectReverseTunnelScopePaths, projectMeshRecordSchema } = await import('../server/project-service-scope.ts');
+  projectReverseTunnelScopePaths, projectMeshRecordSchema } = await import('../apps/controller/src/project-service-scope.ts');
 const { meshControlCommand, meshInspectInput, meshConfigInput, meshProcessInput, meshEnvoyExecution,
-  meshConfigPlan, meshConfigSchema } = await import('../server/service-mesh-identity.ts');
+  meshConfigPlan, meshConfigSchema } = await import('../apps/controller/src/service-mesh-identity.ts');
 const policy = { name: 'api', listenPort: 15300, upstreamPort: 8080 };
 after(async () => { assert.equal(dirname(resolve(root)), resolve(parent)); assert.match(basename(root), /^sakura-mesh-identity-tests-/);
   await rm(root, { recursive: true, force: true }); });

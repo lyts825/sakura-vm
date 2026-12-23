@@ -7,8 +7,8 @@
 import { services as automationServices } from '../automation/services.ts';
 import { services as automationSchedulerServices } from './services.ts';
 export { manifest } from './manifest.ts';
-import type { PluginContext } from '../../server/plugin-api.ts';
-import { FeatureScheduler } from '../../server/feature-scheduler.ts';
+import type { PluginContext } from '../../apps/controller/src/plugin-api.ts';
+import { FeatureScheduler } from '../../apps/controller/src/feature-scheduler.ts';
 
 /**
  * 中文：在本次插件激活中构造 FeatureScheduler，发布 automationSchedulerServices.scheduler 服务引用；依赖通过 host 获取，登记的任务和清理由本激活寿命拥有

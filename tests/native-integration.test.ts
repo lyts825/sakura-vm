@@ -19,9 +19,9 @@ import {
   nativeRegistration,
   checkedHostPath,
   nativeRequest,
-} from '../server/native-integration.ts';
-import { windowsRegistry, systemExecutable, type RegistryEntry } from '../server/windows-shell.ts';
-import type { NativeMapping, NativeSettings } from '../shared/native-integration.ts';
+} from '../apps/controller/src/native-integration.ts';
+import { windowsRegistry, systemExecutable, type RegistryEntry } from '../apps/controller/src/windows-shell.ts';
+import type { NativeMapping, NativeSettings } from '../packages/contracts/src/native-integration.ts';
 // @ts-ignore: the helper is deliberately dependency-free JavaScript for released installs.
 import { parseNativeArguments, requestNativeOpen } from '../scripts/native-open.mjs';
 

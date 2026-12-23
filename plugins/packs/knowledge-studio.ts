@@ -1,5 +1,5 @@
 /** 零 VM 知识整理、审阅和离线交接。 Zero-VM knowledge authoring and handover. */
-import { definePack, member } from '../../shared/plugin-protocol.ts';
+import { definePack, member } from '../../packages/contracts/src/plugin-protocol.ts';
 export const pack = definePack({
   id: 'knowledge-studio',
   name: '项目知识与文档工作台',

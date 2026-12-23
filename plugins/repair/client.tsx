@@ -1,9 +1,9 @@
 /** 单文件修复的显式发送、验证和接受界面。 Explicit send, validate and accept controls for single-file repair. */
 import { useRef, useState } from 'react';
-import type { FeatureProps, Request } from '../../src/feature-shared';
-import { Feedback, useAction } from '../../src/feature-shared';
-import { repairSessionSchema, type RepairSession } from '../../shared/contracts/repair-session.ts';
-import '../../src/features.css';
+import type { FeatureProps, Request } from '../../apps/web/src/feature-shared';
+import { Feedback, useAction } from '../../apps/web/src/feature-shared';
+import { repairSessionSchema, type RepairSession } from '../../packages/contracts/src/contracts/repair-session.ts';
+import '../../apps/web/src/features.css';
 
 const stateLabels: Record<RepairSession['state'], string> = { preview: '待确认发送', generating: '生成中',
   review: '待审阅和验证', validating: '隔离验证中', validated: '验证通过', 'apply-unknown': '应用结果待核对', applied: '补丁已接受', failed: '操作失败', cancelled: '已取消' };
@@ -44,7 +44,7 @@ export function RepairPanel({ vm, request, projectId, developmentDraft }: Featur
     <p>每次修改 1 个现有 UTF-8 文件，可选择最多 7 个上下文文件。先在设置中配置本机模型。</p>
     <p className="subtle-note">验证沙箱仅重建选中的文本文件，不包含完整项目、依赖目录和原实例环境。沙箱断网，停机即丢弃写入。</p>
     <label>目标文件（相对项目目录）<input value={target} disabled={action.busy || !!session}
-      onChange={event => setTarget(event.target.value)} placeholder="src/example.py" /></label>
+      onChange={event => setTarget(event.target.value)} placeholder="apps/web/src/example.py" /></label>
     <label>上下文文件（每行 1 个，可留空）<textarea rows={3} value={context} disabled={action.busy || !!session}
       onChange={event => setContext(event.target.value)} /></label>
     <label>修复要求<textarea rows={3} value={instruction} disabled={action.busy || !!session}

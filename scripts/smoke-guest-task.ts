@@ -29,11 +29,11 @@ process.env.SAKURA_IMAGE_PATH = resolve(
       ubuntu: 'ubuntu-24.04.qcow2',
     }[distro],
 );
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { guestTask, guestTaskControlPaths } = await import('../server/guest-task.ts');
-const { quote } = await import('../server/files.ts');
-const { freePort } = await import('../server/qmp.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { guestTask, guestTaskControlPaths } = await import('../apps/controller/src/guest-task.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 if (reuse) {
@@ -68,7 +68,7 @@ const proof: any = {
   distro,
   fixture: root,
   sourceSha256: createHash('sha256')
-    .update(await readFile(resolve('server/guest-task.ts')))
+    .update(await readFile(resolve('apps/controller/src/guest-task.ts')))
     .digest('hex'),
   cases: [],
 };

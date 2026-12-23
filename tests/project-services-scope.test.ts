@@ -11,15 +11,15 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { Machines } from '../server/machines.ts';
-import type { ProjectServiceRecord } from '../server/project-service-scope.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { ProjectServiceRecord } from '../apps/controller/src/project-service-scope.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-project-service-scope-test-'));
 process.env.SAKURA_DATA_DIR = root;
-const { runServices, serviceSchema } = await import('../server/project-services.ts');
-const { projectSchema } = await import('../server/workspaces.ts');
-const { ProjectServiceScopes, projectServiceRecordSchema } = await import('../server/project-service-scope.ts');
-const { writeStore } = await import('../server/local-store.ts');
+const { runServices, serviceSchema } = await import('../apps/controller/src/project-services.ts');
+const { projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectServiceScopes, projectServiceRecordSchema } = await import('../apps/controller/src/project-service-scope.ts');
+const { writeStore } = await import('../apps/controller/src/local-store.ts');
 const { scopeIdentityFixture } = await import('./project-scope-identity-fixture.ts');
 after(async () => {
   const owned = await realpath(root);

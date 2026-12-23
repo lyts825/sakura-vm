@@ -12,18 +12,18 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import test, { after, type TestContext } from 'node:test';
-import type { VMRecord } from '../server/model.ts';
-import type { Engine } from '../server/runtime.ts';
+import type { VMRecord } from '../apps/controller/src/model.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-sandbox-test-'));
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_PATH = join(root, 'alpine.qcow2');
 await writeFile(process.env.SAKURA_IMAGE_PATH, '');
-const { Machines } = await import('../server/machines.ts');
-const { Sandboxes, sandboxCreateSchema, sandboxRunSchema } = await import('../server/sandboxes.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
-const { Jobs } = await import('../server/jobs.ts');
-const { Features } = await import('../server/features.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Sandboxes, sandboxCreateSchema, sandboxRunSchema } = await import('../apps/controller/src/sandboxes.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
+const { Jobs } = await import('../apps/controller/src/jobs.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
 
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));

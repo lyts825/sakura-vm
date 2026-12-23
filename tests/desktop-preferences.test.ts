@@ -13,8 +13,8 @@ import {
   mergeDesktopPreferences,
   receiveDesktopPreferences,
   saveDesktopPreferences,
-} from '../src/desktop-preferences.ts';
-import { defaultDesktopPreferences, parseDesktopPreferencesFile } from '../server/desktop-preferences.ts';
+} from '../apps/web/src/desktop-preferences.ts';
+import { defaultDesktopPreferences, parseDesktopPreferencesFile } from '../apps/controller/src/desktop-preferences.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

@@ -7,8 +7,8 @@ import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Engine } from '../server/runtime.ts';
-import { diskOptions } from '../shared/hardware.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { diskOptions } from '../packages/contracts/src/hardware.ts';
 
 const images = { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' } as const;
 if (process.argv.length === 2 || process.argv[2] === '--describe') {
@@ -42,8 +42,8 @@ async function run(distro: keyof typeof images, seededCapacity: boolean) {
    * Retain phase name/time and print progress to locate the last execution boundary after interruption/failure. */
   const phase = (name: string) => { proof.phases.push({ name, at: new Date().toISOString() }); console.log('PHASE ' + name); };
   const sources = ['native/project-identity/protocol.h', 'native/project-identity/launcher.c', 'native/project-identity/controller.py',
-    'server/project-identity.ts', 'server/project-run-scope.ts', 'server/guest-task.ts', 'server/machines.ts',
-    'server/workspaces.ts', 'server/project-directory-migration.ts', 'server/project-network-isolation.ts',
+    'apps/controller/src/project-identity.ts', 'apps/controller/src/project-run-scope.ts', 'apps/controller/src/guest-task.ts', 'apps/controller/src/machines.ts',
+    'apps/controller/src/workspaces.ts', 'apps/controller/src/project-directory-migration.ts', 'apps/controller/src/project-network-isolation.ts',
     'scripts/smoke-project-identity-archive.ts', 'tests/project-identity-archive-model.py', 'tests/project-identity-archive.test.ts'];
   for (const file of sources) proof.sourceSha256[file] = hash(await readFile(join(workspace, file)));
   await writeFile(join(root, 'intent-' + invocation + '.json'), JSON.stringify(proof, null, 2) + '\n', { flag: 'wx' });
@@ -58,11 +58,11 @@ async function run(distro: keyof typeof images, seededCapacity: boolean) {
   proof.base = { original: image, originalSha256: imageSha256, privateCopy: base, copiedSha256: imageSha256 };
   process.env.SAKURA_DATA_DIR = root; process.env.SAKURA_IMAGE_DIR = ownImages; process.env.SAKURA_IMAGE_PATH = base;
   process.env.TEMP = process.env.TMP = root;
-  const { Machines } = await import('../server/machines.ts');
-  const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-  const { projectIdentityTask } = await import('../server/project-run-scope.ts');
-  const { guestTask } = await import('../server/guest-task.ts');
-  const { quote } = await import('../server/files.ts');
+  const { Machines } = await import('../apps/controller/src/machines.ts');
+  const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+  const { projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
+  const { guestTask } = await import('../apps/controller/src/guest-task.ts');
+  const { quote } = await import('../apps/controller/src/files.ts');
   const source = await projectIdentitySources();
   for (const entry of source.manifest.files) assert.equal(entry.sha256, proof.sourceSha256['native/project-identity/' + entry.name]);
   proof.identityBuild = source.manifest;

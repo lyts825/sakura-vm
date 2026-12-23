@@ -22,40 +22,40 @@ export const domainDependencies = {
 export type Domain = keyof typeof domainDependencies;
 
 const owners: Record<string, Domain> = {
-  'server/domain-recovery-sources': 'composition',
-  'server/machines': 'vm-lifecycle',
-  'server/vm-transport': 'vm-lifecycle',
-  'server/vm-lifetime': 'vm-lifecycle',
-  'server/host-peers': 'peers',
-  'server/domains/peer-migration-sessions': 'peer-sessions',
-  'server/domains/peer-replica-operations': 'replication',
-  'server/domains/vm-disk-encryption': 'storage',
-  'server/domains/vm-deletion': 'storage',
-  'server/domains/vm-resize': 'storage',
-  'server/domains/vm-snapshots': 'storage',
-  'server/domains/vm-storage-placement': 'storage',
-  'server/domains/sandbox-lifetimes': 'sandbox',
-  'server/domains/vm-ha-authority': 'failover',
-  'server/disk-encryption': 'storage',
-  'server/disk-maintenance': 'storage',
-  'server/storage-pools': 'storage',
-  'server/storage-runtime': 'storage',
-  'server/trusted-boot-policy': 'storage',
-  'server/vm-storage': 'storage',
-  'server/bundles': 'storage',
-  'server/disk-imports': 'storage',
-  'server/secure-erase': 'storage',
-  'server/sandboxes': 'sandbox',
-  'server/sandbox-artifacts': 'sandbox',
-  'server/single-app-sandbox': 'sandbox',
-  'server/files': 'files',
-  'server/history': 'files',
-  'server/file-locks': 'files',
-  'server/secrets': 'identity',
-  'server/secret-rotation': 'identity',
-  'server/snapshot-replications': 'replication',
-  'server/cold-migration': 'migration',
-  'server/host-imports': 'migration',
+  'apps/controller/src/domain-recovery-sources': 'composition',
+  'apps/controller/src/machines': 'vm-lifecycle',
+  'apps/controller/src/vm-transport': 'vm-lifecycle',
+  'apps/controller/src/vm-lifetime': 'vm-lifecycle',
+  'apps/controller/src/host-peers': 'peers',
+  'apps/controller/src/domains/peer-migration-sessions': 'peer-sessions',
+  'apps/controller/src/domains/peer-replica-operations': 'replication',
+  'apps/controller/src/domains/vm-disk-encryption': 'storage',
+  'apps/controller/src/domains/vm-deletion': 'storage',
+  'apps/controller/src/domains/vm-resize': 'storage',
+  'apps/controller/src/domains/vm-snapshots': 'storage',
+  'apps/controller/src/domains/vm-storage-placement': 'storage',
+  'apps/controller/src/domains/sandbox-lifetimes': 'sandbox',
+  'apps/controller/src/domains/vm-ha-authority': 'failover',
+  'apps/controller/src/disk-encryption': 'storage',
+  'apps/controller/src/disk-maintenance': 'storage',
+  'apps/controller/src/storage-pools': 'storage',
+  'apps/controller/src/storage-runtime': 'storage',
+  'apps/controller/src/trusted-boot-policy': 'storage',
+  'apps/controller/src/vm-storage': 'storage',
+  'apps/controller/src/bundles': 'storage',
+  'apps/controller/src/disk-imports': 'storage',
+  'apps/controller/src/secure-erase': 'storage',
+  'apps/controller/src/sandboxes': 'sandbox',
+  'apps/controller/src/sandbox-artifacts': 'sandbox',
+  'apps/controller/src/single-app-sandbox': 'sandbox',
+  'apps/controller/src/files': 'files',
+  'apps/controller/src/history': 'files',
+  'apps/controller/src/file-locks': 'files',
+  'apps/controller/src/secrets': 'identity',
+  'apps/controller/src/secret-rotation': 'identity',
+  'apps/controller/src/snapshot-replications': 'replication',
+  'apps/controller/src/cold-migration': 'migration',
+  'apps/controller/src/host-imports': 'migration',
 };
 /** 统一斜线并去除源码扩展名，使领域所属判断不受 import 扩展影响。
  * Normalize slashes/remove source extensions for import-independent domain ownership lookup. */
@@ -65,10 +65,10 @@ const canonical = (file: string) => file.replaceAll('\\', '/').replace(/\.[cm]?[
 export function domainOwner(file: string): Domain | undefined {
   file = canonical(file);
   if (owners[file]) return owners[file];
-  if (/^server\/application(?:-|\/|$)/.test(file) || file === 'server/system-services') return 'composition';
-  if (/^server\/ha(?:-|$)/.test(file)) return 'failover';
-  if (/^server\/live-migration(?:-|$)/.test(file)) return 'migration';
-  if (file.startsWith('server/network/')) return 'network';
+  if (/^apps\/controller\/src\/application(?:-|\/|$)/.test(file) || file === 'apps/controller/src/system-services') return 'composition';
+  if (/^apps\/controller\/src\/ha(?:-|$)/.test(file)) return 'failover';
+  if (/^apps\/controller\/src\/live-migration(?:-|$)/.test(file)) return 'migration';
+  if (file.startsWith('apps/controller/src/network/')) return 'network';
 }
 
 /** Check eager, lazy and type dependencies; public shared and service contracts remain neutral. */
@@ -83,7 +83,7 @@ export function domainBoundaryErrors(file: string, source: ts.SourceFile) {
   const report = (node: ts.Node, message: string) => errors.push(
     `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${message}`);
   if (!owner) {
-    if (file.startsWith('server/domains/')) report(source, 'Domain resource owners must declare an allowed dependency row');
+    if (file.startsWith('apps/controller/src/domains/')) report(source, 'Domain resource owners must declare an allowed dependency row');
     return errors;
   }
   /** 解析相对 specifier 的目标领域，检查同域/基础契约/明确允许依赖，越界累计诊断。
@@ -93,8 +93,8 @@ export function domainBoundaryErrors(file: string, source: ts.SourceFile) {
     const target = posix.normalize(posix.join(posix.dirname(file), specifier));
     const targetOwner = domainOwner(target);
     if (!targetOwner) {
-      if (file.startsWith('server/domains/') && target.startsWith('server/') &&
-        !/^server\/(?:paths|qmp|runtime|vm-access|vm-ports|local-store)(?:\.[cm]?[jt]sx?)?$/.test(target) && !target.startsWith('server/service-contracts/'))
+      if (file.startsWith('apps/controller/src/domains/') && target.startsWith('apps/controller/src/') &&
+        !/^apps\/controller\/src\/(?:paths|qmp|runtime|vm-access|vm-ports|local-store)(?:\.[cm]?[jt]sx?)?$/.test(target) && !target.startsWith('apps/controller/src/service-contracts/'))
         report(node, `Domain resource owner dependency requires an explicit owner or foundation contract (${target})`);
       return;
     }
@@ -113,7 +113,7 @@ export function domainBoundaryErrors(file: string, source: ts.SourceFile) {
     if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
       ts.isIdentifier(node.expression) && node.expression.text === 'require')) {
       const specifier = staticString(node.arguments[0]);
-      if (!specifier && file.startsWith('server/domains/')) report(node, 'Domain resource owners require statically declared module dependencies');
+      if (!specifier && file.startsWith('apps/controller/src/domains/')) report(node, 'Domain resource owners require statically declared module dependencies');
       dependency(node, specifier);
     }
     ts.forEachChild(node, visit);

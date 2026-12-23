@@ -13,7 +13,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generate } from 'selfsigned';
-import { IngressCertificates } from '../server/ingress-certificates.ts';
+import { IngressCertificates } from '../apps/controller/src/ingress-certificates.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-ingress-cert-test-'));
 after(async () => {

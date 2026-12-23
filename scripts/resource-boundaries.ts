@@ -3,19 +3,19 @@
 import ts from 'typescript';
 import { staticString } from './network-boundaries.ts';
 
-const processes = new Set(['server/host-process.ts', 'server/process-supervisor.ts', 'server/network/host-pool.ts']);
+const processes = new Set(['apps/controller/src/host-process.ts', 'apps/controller/src/process-supervisor.ts', 'apps/controller/src/network/host-pool.ts']);
 // These are protocol/authority deadlines, not ordinary periodic business jobs.
-const protocolTimers = new Set(['server/ha-host-failover.ts',
-  'server/ha-local-failovers.ts', 'server/ha-witness-server.ts', 'server/machines.ts',
-  'server/domains/sandbox-lifetimes.ts',
-  'server/network/host-pool.ts', 'server/session-lock.ts']);
+const protocolTimers = new Set(['apps/controller/src/ha-host-failover.ts',
+  'apps/controller/src/ha-local-failovers.ts', 'apps/controller/src/ha-witness-server.ts', 'apps/controller/src/machines.ts',
+  'apps/controller/src/domains/sandbox-lifetimes.ts',
+  'apps/controller/src/network/host-pool.ts', 'apps/controller/src/session-lock.ts']);
 // Exclusive creation and domain recovery receipts have their own publication rules.
-const receipts = new Set(['server/ha-witness-drill.ts', 'server/ha-witness-core.ts',
-  'server/ha-witness-lock.ts', 'server/ha-witness-maintenance.ts', 'server/machines.ts',
-  'server/domains/vm-disk-encryption.ts',
-  'server/domains/vm-snapshots.ts',
-  'server/project-service-scope.ts', 'server/storage-pools.ts', 'server/trusted-boot-service.ts',
-  'server/local-store.ts', 'server/metadata-store.ts']);
+const receipts = new Set(['apps/controller/src/ha-witness-drill.ts', 'apps/controller/src/ha-witness-core.ts',
+  'apps/controller/src/ha-witness-lock.ts', 'apps/controller/src/ha-witness-maintenance.ts', 'apps/controller/src/machines.ts',
+  'apps/controller/src/domains/vm-disk-encryption.ts',
+  'apps/controller/src/domains/vm-snapshots.ts',
+  'apps/controller/src/project-service-scope.ts', 'apps/controller/src/storage-pools.ts', 'apps/controller/src/trusted-boot-service.ts',
+  'apps/controller/src/local-store.ts', 'apps/controller/src/metadata-store.ts']);
 /** 规范 node: 模块前缀，统一资源 API 禁用判断。
  * Normalize node: prefixes for consistent forbidden resource-API detection. */
 const moduleName = (name: string) => name.replace(/^node:/, '');
@@ -25,7 +25,7 @@ const moduleName = (name: string) => name.replace(/^node:/, '');
  * Check file/process/service resource access by source identity, preventing public boundaries from directly obtaining implementation ownership. */
 export function resourceBoundaryErrors(file: string, source: ts.SourceFile): string[] {
   file = file.replaceAll('\\', '/');
-  if (!file.startsWith('server/') && !file.startsWith('plugins/')) return [];
+  if (!file.startsWith('apps/controller/src/') && !file.startsWith('plugins/')) return [];
   if (/^plugins\/[^/]+\/client\./.test(file)) return [];
   const errors: string[] = [], fileWriters = new Set(['writeFile', 'writeFileSync']);
   const requireFactories = new Set(['createRequire']), loaders = new Set(['require']);
@@ -45,7 +45,7 @@ export function resourceBoundaryErrors(file: string, source: ts.SourceFile): str
   const forbidden = (specifier: string, names?: string[]) => {
     const module = moduleName(specifier);
     if (module === 'child_process' && !processes.has(file)) return 'Host processes must use the managed process adapters';
-    if (module === 'worker_threads' && file !== 'server/compute-runtime.ts' && (!names || names.includes('Worker')))
+    if (module === 'worker_threads' && file !== 'apps/controller/src/compute-runtime.ts' && (!names || names.includes('Worker')))
       return 'Worker construction belongs to ComputeRuntime';
     if (['timers', 'timers/promises'].includes(module) && !protocolTimers.has(file) && (!names || names.includes('setInterval')))
       return 'Periodic work must use Scheduler';

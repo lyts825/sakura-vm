@@ -14,19 +14,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
-import { createSchema } from '../shared/contracts/vm.ts';
-import { HostRuntime } from '../server/host-runtime/index.ts';
-import { StorageRuntime, type StorageLease } from '../server/storage-runtime.ts';
-import type { Machines } from '../server/machines.ts';
-import { metadataFile } from '../server/metadata-store.ts';
+import { createSchema } from '../packages/contracts/src/contracts/vm.ts';
+import { HostRuntime } from '../apps/controller/src/host-runtime/index.ts';
+import { StorageRuntime, type StorageLease } from '../apps/controller/src/storage-runtime.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { metadataFile } from '../apps/controller/src/metadata-store.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-storage-budget-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Backups, backupPolicySchema } = await import('../server/backups.ts');
-const { Bundles } = await import('../server/bundles.ts');
-const { backupBlocks } = await import('../server/backup-blocks.ts');
-const { vmDir } = await import('../server/paths.ts');
-const { qemuSecretObject } = await import('../server/disk-encryption.ts');
+const { Backups, backupPolicySchema } = await import('../apps/controller/src/backups.ts');
+const { Bundles } = await import('../apps/controller/src/bundles.ts');
+const { backupBlocks } = await import('../apps/controller/src/backup-blocks.ts');
+const { vmDir } = await import('../apps/controller/src/paths.ts');
+const { qemuSecretObject } = await import('../apps/controller/src/disk-encryption.ts');
 const binary = resolve(
   process.env.SAKURA_QEMU_DIR || '.tools/qemu',
   process.platform === 'win32' ? 'qemu-img.exe' : 'qemu-img',
@@ -389,7 +389,7 @@ async function interruptedPublication(
   f: ReturnType<typeof fixture>,
   options: { indexed?: boolean; corrupt?: boolean; stagedOnly?: boolean } = {},
 ) {
-  const { backupPublication } = await import('../server/backup-journal.ts');
+  const { backupPublication } = await import('../apps/controller/src/backup-journal.ts');
   const directory = join(root, 'backups', f.id),
     backupId = randomUUID(),
     bytes = Buffer.from('verified publication fixture');

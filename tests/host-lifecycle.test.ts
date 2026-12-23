@@ -11,16 +11,16 @@ import { EventEmitter, once } from 'node:events';
 import { connect, Server as TcpServer, type Socket } from 'node:net';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
-import { listenHttpServer } from '../server/http-listener.ts';
-import { ClosePhase, ResourceScope } from '../server/resource-scope.ts';
-import { installControllerShutdown } from '../server/controller-shutdown.ts';
-import { HostRuntime } from '../server/host-runtime/governor.ts';
-import { OperationTracker, requestScope } from '../server/operation-scope.ts';
+import { listenHttpServer } from '../apps/controller/src/http-listener.ts';
+import { ClosePhase, ResourceScope } from '../apps/controller/src/resource-scope.ts';
+import { installControllerShutdown } from '../apps/controller/src/controller-shutdown.ts';
+import { HostRuntime } from '../apps/controller/src/host-runtime/governor.ts';
+import { OperationTracker, requestScope } from '../apps/controller/src/operation-scope.ts';
 
 test('draining rejects new pipelined requests, including guest and extension routes, while admitted reads finish', async t => {
-  const { startApplicationHttp } = await import('../server/application-http.ts');
-  const { PluginManager } = await import('../server/plugin-manager.ts');
-  const { PORT } = await import('../server/paths.ts');
+  const { startApplicationHttp } = await import('../apps/controller/src/application-http.ts');
+  const { PluginManager } = await import('../apps/controller/src/plugin-manager.ts');
+  const { PORT } = await import('../apps/controller/src/paths.ts');
   // Use a kernel-assigned loopback port; keep the Host header expected by the real request validator.
   let listener!: TcpServer;
   const listen = TcpServer.prototype.listen;
@@ -88,7 +88,7 @@ test('draining rejects new pipelined requests, including guest and extension rou
 });
 
 test('WebSocket upgrades refuse shutdown before and during admission, preserving live authentication order', async () => {
-  const { attachApplicationWebSocket } = await import('../server/application-websocket.ts');
+  const { attachApplicationWebSocket } = await import('../apps/controller/src/application-websocket.ts');
   const server = new EventEmitter(), events = new EventEmitter(), closing = new AbortController();
   const started = once(events, 'preparing'), release = once(events, 'release');
   let locked = true, authorized = false, sameOrigin = true, hold = false, checks = 0, opened = 0;

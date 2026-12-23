@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { wireGuardConfigSchema, wireGuardInput, wireGuardPublicKey } from '../server/wireguard-overlay.ts';
+import { wireGuardConfigSchema, wireGuardInput, wireGuardPublicKey } from '../apps/controller/src/wireguard-overlay.ts';
 
 const localKey = Buffer.alloc(32, 7).toString('base64');
 const peerKey = Buffer.alloc(32, 9).toString('base64');

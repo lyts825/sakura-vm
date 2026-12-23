@@ -1,5 +1,5 @@
 /** 从本地事件范围到可核对的复盘交接；成员各自持有领域能力。 */
-import { definePack, member } from '../../shared/plugin-protocol.ts';
+import { definePack, member } from '../../packages/contracts/src/plugin-protocol.ts';
 export const pack = definePack({
   id: 'incident-desk',
   name: '事件复盘工作台',

@@ -7,8 +7,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkEbpfProfiler, parseKernelProfile, runEbpfProfiler } from '../server/ebpf-profiler.ts';
-import type { Machines } from '../server/machines.ts';
+import { checkEbpfProfiler, parseKernelProfile, runEbpfProfiler } from '../apps/controller/src/ebpf-profiler.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const profile = `@[
     filemap_map_pages+181

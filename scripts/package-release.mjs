@@ -9,7 +9,7 @@ import {checkSeventhDistribution} from './check-seventh-distribution.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-const declarations=await readFile(join(root,'shared/plugin-catalog.generated.ts'),'utf8');
+const declarations=await readFile(join(root,'packages/contracts/src/plugin-catalog.generated.ts'),'utf8');
 const pluginCount=[...declarations.matchAll(/import \{ manifest as /g)].length,packCount=[...declarations.matchAll(/import \{ pack as /g)].length;
 for (const name of ['graphql', 'selfsigned', 'ssh2', 'ws', 'zod', 'undici', 'pg'])
   if (!Object.hasOwn(manifest.dependencies, name)) throw new Error(`缺少运行依赖：${name}`);
@@ -27,7 +27,7 @@ const outputRoot = join(root, 'release');
 await mkdir(outputRoot, { recursive: true });
 const output = await mkdtemp(join(outputRoot, 'sakura-'));
 await copyReleaseBuild(root, output);
-await cp(join(root, 'browser-extension'), join(output, 'browser-extension'), { recursive: true });
+await cp(join(root, 'apps/browser-extension'), join(output, 'browser-extension'), { recursive: true });
 await cp(join(root, 'package-lock.json'), join(output, 'package-lock.json'));
 manifest.scripts = {
   setup: manifest.scripts.setup,

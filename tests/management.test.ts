@@ -13,20 +13,20 @@ import { tmpdir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { createServer } from 'node:net';
-import type { Machines as MachinesType } from '../server/machines.ts';
-import type { Workspaces as WorkspacesType } from '../server/workspaces.ts';
+import type { Machines as MachinesType } from '../apps/controller/src/machines.ts';
+import type { Workspaces as WorkspacesType } from '../apps/controller/src/workspaces.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-management-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Jobs } = await import('../server/jobs.ts');
-const { projectSchema, setupFingerprint } = await import('../server/workspaces.ts');
-const { serviceOrder } = await import('../server/project-services.ts');
-const { recipeSchema } = await import('../server/recipes.ts');
-const { ignored, syncDirection } = await import('../server/sync.ts');
-const { verifyBackup, backupPolicySchema } = await import('../server/backups.ts');
-const { redact, hostPortIssue } = await import('../server/maintenance.ts');
-const { Ide } = await import('../server/ide.ts');
-const { dirtyEdit, completeFileSave } = await import('../src/file-editor-state.ts');
+const { Jobs } = await import('../apps/controller/src/jobs.ts');
+const { projectSchema, setupFingerprint } = await import('../apps/controller/src/workspaces.ts');
+const { serviceOrder } = await import('../apps/controller/src/project-services.ts');
+const { recipeSchema } = await import('../apps/controller/src/recipes.ts');
+const { ignored, syncDirection } = await import('../apps/controller/src/sync.ts');
+const { verifyBackup, backupPolicySchema } = await import('../apps/controller/src/backups.ts');
+const { redact, hostPortIssue } = await import('../apps/controller/src/maintenance.ts');
+const { Ide } = await import('../apps/controller/src/ide.ts');
+const { dirtyEdit, completeFileSave } = await import('../apps/web/src/file-editor-state.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 /**

@@ -16,10 +16,10 @@ import { spawnSync } from 'node:child_process';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-repo-'));
 process.env.SAKURA_DATA_DIR = root;
-const { repositoryUrl, repositoryAuthorizationScope, repositoryCheckoutCommand } = await import('../server/project-repository.ts');
-const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-const { Machines } = await import('../server/machines.ts');
-const { networkSchema } = await import('../server/network-profiles.ts');
+const { repositoryUrl, repositoryAuthorizationScope, repositoryCheckoutCommand } = await import('../apps/controller/src/project-repository.ts');
+const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { networkSchema } = await import('../apps/controller/src/network-profiles.ts');
 after(async () => {
   const owned = await realpath(root);
   assert.equal(dirname(owned), await realpath(tmpdir()));
@@ -152,7 +152,7 @@ test('bundle checkout pins the default branch and object hash in a clean project
  */
 test('system Git broker performs real authenticated HTTP and object bundle handoff', () => {
   const result = spawnSync(process.env.SAKURA_TEST_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
-    ['-I', '-B', 'tests/project-repository-broker.test.py', resolve('server/project-repository-broker.py')],
+    ['-I', '-B', 'tests/project-repository-broker.test.py', resolve('apps/controller/src/project-repository-broker.py')],
     { encoding: 'utf8', windowsHide: true, timeout: 90_000, env: { ...process.env, SAKURA_BROKER_TEST_ROOT: root } });
   assert.equal(result.status, 0, result.error?.message || result.stdout + result.stderr);
   assert.match(result.stderr, /Ran 9 tests/);

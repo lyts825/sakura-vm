@@ -12,7 +12,7 @@ import { moduleCandidates, moduleDependencies } from './module-dependencies.ts';
 
 // Check eager value dependencies. Type imports and lazy plugin loading do not
 // participate in module initialization and are deliberately excluded.
-const roots = ['server', 'src', 'shared', 'plugins'];
+const roots = ['apps/controller/src', 'apps/web/src', 'packages/contracts/src', 'plugins'];
 const files = (
   await Promise.all(
     roots.map(async (root) =>
@@ -72,14 +72,14 @@ function visitBrowser(file: string) {
   for (const specifier of builtins.get(file) || [])
     errors.push(`${label(file)}: browser dependency on ${specifier}`);
   for (const target of runtimeGraph.get(file) || []) {
-    if (label(target).startsWith('server/'))
+    if (label(target).startsWith('apps/controller/src/'))
       errors.push(`${label(file)}: browser runtime dependency on ${label(target)}`);
     else visitBrowser(target);
   }
 }
 for (const file of files) {
   const name = label(file);
-  if (name.startsWith('src/') || name.startsWith('shared/') || /^plugins\/[^/]+\/client\.tsx?$/.test(name))
+  if (name.startsWith('apps/web/src/') || name.startsWith('packages/contracts/src/') || /^plugins\/[^/]+\/client\.tsx?$/.test(name))
     visitBrowser(file);
 }
 
@@ -153,7 +153,7 @@ async function visitNetwork(file: string) {
   }
 }
 for (const file of files)
-  if (label(file).startsWith('server/') || /^plugins\/[^/]+\/server\./.test(label(file)))
+  if (label(file).startsWith('apps/controller/src/') || /^plugins\/[^/]+\/server\./.test(label(file)))
     await visitNetwork(file);
 // Read the packaging list, so a newly shipped helper cannot be forgotten here.
 const packaging = await readFile('scripts/package-release.mjs', 'utf8').catch((error) => {

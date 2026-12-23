@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { JitPrivileges } from '../server/jit-privileges.ts';
-import type { AccessControl, Principal } from '../server/access-control.ts';
-import type { Machines } from '../server/machines.ts';
+import { JitPrivileges } from '../apps/controller/src/jit-privileges.ts';
+import type { AccessControl, Principal } from '../apps/controller/src/access-control.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const vmId = '00000000-0000-4000-8000-000000000001';
 const otherVmId = '00000000-0000-4000-8000-000000000002';

@@ -5,7 +5,7 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: workspace runtime displays an exited scope and keeps redacted application logs; unconfirmed scope status remains visible and does not discard available application logs.
  */
-import { projectMetadataFile } from '../server/project-catalog.ts';
+import { projectMetadataFile } from '../apps/controller/src/project-catalog.ts';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -13,14 +13,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { Machines } from '../server/machines.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-workspace-service-scope-test-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-const { ProjectServiceScopes } = await import('../server/project-service-scope.ts');
-const { writeStore } = await import('../server/local-store.ts');
-const { AppError } = await import('../server/model.ts');
+const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectServiceScopes } = await import('../apps/controller/src/project-service-scope.ts');
+const { writeStore } = await import('../apps/controller/src/local-store.ts');
+const { AppError } = await import('../apps/controller/src/model.ts');
 after(async () => {
   const owned = await realpath(root);
   assert.equal(dirname(owned), await realpath(tmpdir()));

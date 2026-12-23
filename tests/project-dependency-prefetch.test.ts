@@ -17,9 +17,9 @@ const root = await mkdtemp(join(tmpdir(), 'sakura-dependency-prefetch-'));
 process.env.SAKURA_DATA_DIR = root;
 const { npmPrefetchValidation, dependencyDownloadEnvironment, projectDependencyCacheScript,
   projectDependencyCachePlan, pipCachePublication } =
-  await import('../server/project-dependency-cache.ts');
-const { FeatureSuite } = await import('../server/feature-suite.ts');
-const { Jobs } = await import('../server/jobs.ts');
+  await import('../apps/controller/src/project-dependency-cache.ts');
+const { FeatureSuite } = await import('../apps/controller/src/feature-suite.ts');
+const { Jobs } = await import('../apps/controller/src/jobs.ts');
 after(async () => {
   assert.equal(dirname(resolve(root)), resolve(tmpdir()));
   await rm(root, { recursive: true, force: true });

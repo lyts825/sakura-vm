@@ -14,13 +14,13 @@ import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
-import { vmLifetime } from '../server/vm-lifetime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { vmLifetime } from '../apps/controller/src/vm-lifetime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-core-snapshots-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-core-snapshots-'));

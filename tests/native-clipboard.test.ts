@@ -16,9 +16,9 @@ import {
   nativeClipboardRequest,
   clipboardExecutableBits,
   type NativeClipboardLaunch,
-} from '../server/native-clipboard.ts';
-import { defaultClipboardRule } from '../shared/clipboard-policy.ts';
-import type { NativeClipboardProcess } from '../shared/native-clipboard.ts';
+} from '../apps/controller/src/native-clipboard.ts';
+import { defaultClipboardRule } from '../packages/contracts/src/clipboard-policy.ts';
+import type { NativeClipboardProcess } from '../packages/contracts/src/native-clipboard.ts';
 
 const a: NativeClipboardProcess = {
   pid: 1234,

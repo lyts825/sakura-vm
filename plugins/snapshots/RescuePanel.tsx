@@ -4,14 +4,14 @@
  * 详细范围（中文）：公开入口包括 RescuePanel；职责覆盖快照、克隆、救援、黄金镜像和签名包的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include RescuePanel. The scope covers UI interaction and state presentation for snapshots, clones, rescue, golden images and signed bundles. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDecimal } from '../../src/localization';
-import { formatDateTime } from '../../src/localization';
+import { formatDecimal } from '../../apps/web/src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { useState } from 'react';
-import { DEFAULT_RESCUE_COMMAND } from '../../shared/rescue';
+import { DEFAULT_RESCUE_COMMAND } from '../../packages/contracts/src/rescue';
 import type { RescueView } from './view-types';
-import type { SandboxArtifact } from '../../shared/sandbox';
-import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../src/feature-shared';
-import { saveBlob, saveText } from '../../src/export-file';
+import type { SandboxArtifact } from '../../packages/contracts/src/sandbox';
+import { Feedback, JobLog, useAction, useRemote, type FeatureProps } from '../../apps/web/src/feature-shared';
+import { saveBlob, saveText } from '../../apps/web/src/export-file';
 
 /**
  * 中文：呈现快照、克隆、救援、黄金镜像和签名包的界面交互与状态呈现中的 RescuePanel 界面，订阅 /vms/{vm.id}/rescue，将表单输入和用户动作绑定到当前传入上下文；错误与在途状态由本组件调用的反馈入口显示

@@ -14,13 +14,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import type { SFTPWrapper } from 'ssh2';
-import type { Machines } from '../server/machines.ts';
-import { mergeDriver } from '../shared/sync-policy.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { mergeDriver } from '../packages/contracts/src/sync-policy.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-sync-test-'));
 process.env.SAKURA_DATA_DIR = join(root, 'data');
-const { vmDir } = await import('../server/model.ts');
-const { FolderSync } = await import('../server/sync.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { FolderSync } = await import('../apps/controller/src/sync.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 type RemoteFile = { bytes: Buffer; mode: number; uid: number; gid: number };
@@ -684,7 +684,7 @@ test('unique unchanged renames move the peer in either direction and ambiguous m
     assert.equal(remote.get('/workspace/renamed.txt')!.mode & 0o777, 0o660);
     assert.equal((await sync.preview(id)).changes.length, 0);
   }
-  const { detectSyncRenames } = await import('../shared/sync-policy.ts');
+  const { detectSyncRenames } = await import('../packages/contracts/src/sync-policy.ts');
   assert.deepEqual(
     detectSyncRenames(
       new Map([['new', 'x']]),
@@ -810,7 +810,7 @@ test('offline sync requests survive restart, obey windows, retry failures and ca
  */
 test('maintenance windows prevent new automatic sync without cancelling manual work', async (t) => {
   const { id, host, sync } = await fixture(t);
-  const { saveMaintenancePolicy } = await import('../server/automation-policy.ts');
+  const { saveMaintenancePolicy } = await import('../apps/controller/src/automation-policy.ts');
   await sync.save(id, { host, guest: '/workspace', auto: true });
   await saveMaintenancePolicy(id, {
     enabled: true,

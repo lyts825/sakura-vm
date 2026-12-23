@@ -1,8 +1,8 @@
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { mediaHttpSchemas } from '../../shared/contracts/media-http.ts';
-import { mediaRouteMetadata } from '../../shared/contracts/media-routes.generated.ts';
-import { MediaReviews } from '../../server/suite-media.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { mediaHttpSchemas } from '../../packages/contracts/src/contracts/media-http.ts';
+import { mediaRouteMetadata } from '../../packages/contracts/src/contracts/media-routes.generated.ts';
+import { MediaReviews } from '../../apps/controller/src/suite-media.ts';
 import { services } from './services.ts';
 import { services as sourcesServices } from '../media-sources/services.ts';
 import { services as collectionsServices } from '../media-collections/services.ts';

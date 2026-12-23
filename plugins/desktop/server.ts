@@ -5,19 +5,19 @@
  * Detailed scope (English): Public entry points include operations, activate, route, installIme, httpHandlers, responseContracts. The scope covers service composition for graphical desktops, single-application windows and clipboard policy, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { services as projectsServices } from '../projects/services.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginRouteResponses, pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginRouteResponses, pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as desktopServices } from './services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext, PluginOperation, PluginRoute } from '../../server/plugin-api.ts';
-import { retryTarget, retryInProject } from '../../server/plugins/retry.ts';
+import type { PluginContext, PluginOperation, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { retryTarget, retryInProject } from '../../apps/controller/src/plugins/retry.ts';
 
-import { AppError } from '../../shared/errors.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 
-import { Desktops } from '../../server/desktop.ts';
-import { x11ClipboardRequest } from '../../server/x11-clipboard.ts';
+import { Desktops } from '../../apps/controller/src/desktop.ts';
+import { x11ClipboardRequest } from '../../apps/controller/src/x11-clipboard.ts';
 
 export const operations: Record<string, PluginOperation> = {
   'x11-clipboard-get': { response: pluginRouteResponses["desktop.x11-clipboard-get"].schema, /** 中文：执行登记的 插件 任务，将任务上下文和校验后的资源参数交给 this.use(desktopServices.x11Clipboard).view；进度和失败通过原任务服务契约交付 | English: Execute the registered plugin job, delegating its context and validated resource arguments to this.use(desktopServices.x11Clipboard).view; deliver progress/failure through the existing job-service contract | 中文：输入：url：此处理器的调用值；_：此处理器的调用值；signal：本次调用的取消寿命 | English: Inputs: url: the invocation value for this handler; _: the invocation value for this handler; signal: cancellation lifetime for this invocation */ execute(url, _, signal) {
@@ -188,7 +188,7 @@ export function installIme(this: PluginContext, id: string) {
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.get.vms.vmId.desktop": route,
   "legacy.post.vms.vmId.desktop": route,
   "legacy.get.vms.vmId.single-app": route,

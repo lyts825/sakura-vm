@@ -2,7 +2,7 @@
  * Choose the source or compiled managed-network entry from the installation layout and expose scoped tool network clients. */
 import { existsSync } from 'node:fs';
 
-const source = new URL('../server/network-entry.ts', import.meta.url);
+const source = new URL('../apps/controller/src/network-entry.ts', import.meta.url);
 // 同一网络契约覆盖源码运行与安装布局；发行入口不能依赖 TypeScript 源码或开发依赖。
 // A source checkout uses its current code; an installed release needs no TS/dev dependency.
 const core = existsSync(source)

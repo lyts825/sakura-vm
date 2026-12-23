@@ -4,19 +4,19 @@
  * 详细范围（中文）：公开入口包括 GitPanel, tabs；职责覆盖Git 状态、分支与冲突处理的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include GitPanel, tabs. The scope covers UI interaction and state presentation for Git status, branches and conflict resolution. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDateTime } from '../../src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { GitBranch, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
-import type { JobView } from '../../shared/contracts/jobs.ts';
-import { isGitConflict } from '../../shared/git';
-import '../../src/development.css';
-import type { FeatureProps } from '../../src/feature-shared';
-import { Feedback, JobLog, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
-import { stopped } from '../../src/guest-state';
-import { workspaceRequest } from '../../src/workspace-request';
-import { ThreeWayMerge } from '../../src/ThreeWayMerge';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
+import type { JobView } from '../../packages/contracts/src/contracts/jobs.ts';
+import { isGitConflict } from '../../packages/contracts/src/git';
+import '../../apps/web/src/development.css';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { Feedback, JobLog, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { stopped } from '../../apps/web/src/guest-state';
+import { workspaceRequest } from '../../apps/web/src/workspace-request';
+import { ThreeWayMerge } from '../../apps/web/src/ThreeWayMerge';
 type GitResponse = OperationResponse<'git.legacy.get.vms.vmId.git'>;
 type GitView = Extract<GitResponse, { repository: boolean }>;
 type GitDiff = Extract<GitResponse, { diff: string }>;

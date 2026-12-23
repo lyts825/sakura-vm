@@ -12,9 +12,9 @@ import { Readable, Writable } from 'node:stream';
 import { once } from 'node:events';
 import { createServer, request } from 'node:http';
 import type { SFTPWrapper } from 'ssh2';
-import { Machines } from '../server/machines.ts';
-import type { Engine } from '../server/runtime.ts';
-import { Files, textVersion } from '../server/files.ts';
+import { Machines } from '../apps/controller/src/machines.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { Files, textVersion } from '../apps/controller/src/files.ts';
 
 const path = '/workspace/notes.txt';
 const original = Buffer.from('原始内容\n');

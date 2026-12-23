@@ -19,17 +19,17 @@ for (const file of ['project-main-scope-evidence.json', 'project-services-scope-
 process.env.TEMP = process.env.TMP = parent; process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/' + { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro]);
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces, projectSchema, projectLog } = await import('../server/workspaces.ts');
-const { serviceLog } = await import('../server/project-services.ts');
-const { ProjectMainScope, ProjectServiceScopes, projectMainScopePaths } = await import('../server/project-service-scope.ts');
-const { ProjectRunScopes, projectIdentityTask } = await import('../server/project-run-scope.ts');
-const { ProjectIdentities } = await import('../server/project-identity.ts');
-const { vmDir } = await import('../server/model.ts');
-const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-const { quote } = await import('../server/files.ts');
-const { freePort } = await import('../server/qmp.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces, projectSchema, projectLog } = await import('../apps/controller/src/workspaces.ts');
+const { serviceLog } = await import('../apps/controller/src/project-services.ts');
+const { ProjectMainScope, ProjectServiceScopes, projectMainScopePaths } = await import('../apps/controller/src/project-service-scope.ts');
+const { ProjectRunScopes, projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
+const { ProjectIdentities } = await import('../apps/controller/src/project-identity.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { freePort } = await import('../apps/controller/src/qmp.ts');
 const runtime = await createRuntime(), nativeRuntimeRun = runtime.run.bind(runtime), qemuExecutions: any[] = [];
 runtime.run = (/** 只对 argv 指向本自有根的 QEMU 记录参数摘要、起止和 settled，其他 runtime 原样转发；finally 记录真实调用结算用于退出验收。
  * Record argv digest/start/end/settled only for QEMU targeting this owned root and forward other runtime calls unchanged; finally records real-call settlement for exit acceptance. */ async (...args: Parameters<typeof nativeRuntimeRun>) => {
@@ -44,9 +44,9 @@ const machines = new Machines(runtime); await machines.init(); assert.equal(mach
 const vm = [...machines.records.values()][0]; assert.equal(vm.id, prior.vmId); assert.equal(vm.distro, distro);
 assert.equal(vm.name, 'guest-task-cgroup-smoke'); assert.equal(machines.state(vm.id), 'stopped');
 const invocation = randomUUID(), canary = 'owned-uid-secret-' + invocation;
-const ownedSources = ['server/project-main.ts', 'server/project-services.ts', 'server/project-service-scope.ts', 'server/workspaces.ts'];
-const sources = [...ownedSources, 'server/project-run-scope.ts', 'server/guest-task.ts', 'server/project-identity.ts',
-  'server/project-directory-migration.ts', 'native/project-identity/controller.py', 'native/project-identity/launcher.c', 'native/project-identity/protocol.h'];
+const ownedSources = ['apps/controller/src/project-main.ts', 'apps/controller/src/project-services.ts', 'apps/controller/src/project-service-scope.ts', 'apps/controller/src/workspaces.ts'];
+const sources = [...ownedSources, 'apps/controller/src/project-run-scope.ts', 'apps/controller/src/guest-task.ts', 'apps/controller/src/project-identity.ts',
+  'apps/controller/src/project-directory-migration.ts', 'native/project-identity/controller.py', 'native/project-identity/launcher.c', 'native/project-identity/protocol.h'];
 const proof: any = { version: 1, vmId: vm.id, distro, fixture: root, invocation, client: { node: process.version, execArgv: process.execArgv, pid: process.pid }, sourceSha256: {}, cases: [], startedAt: new Date().toISOString() };
 proof.scriptSha256 = createHash('sha256').update(await readFile(resolve('scripts/smoke-project-uid-scopes.ts'))).digest('hex');
 proof.qemuExecutions = qemuExecutions;

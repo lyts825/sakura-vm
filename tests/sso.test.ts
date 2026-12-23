@@ -15,8 +15,8 @@ import { inflateRawSync } from 'node:zlib';
 import * as oidc from 'openid-client';
 import { generate } from 'selfsigned';
 import { SignedXml } from 'xml-crypto';
-import { AccessControl } from '../server/access-control.ts';
-import { SingleSignOn, parseSamlMetadata, ssoCallbackPage } from '../server/sso.ts';
+import { AccessControl } from '../apps/controller/src/access-control.ts';
+import { SingleSignOn, parseSamlMetadata, ssoCallbackPage } from '../apps/controller/src/sso.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

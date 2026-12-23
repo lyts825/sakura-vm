@@ -18,12 +18,12 @@ assert.ok(basename(directory).startsWith('sakura-project-desktop-'));
 process.env.SAKURA_DATA_DIR = directory;
 process.env.SAKURA_IMAGE_DIR = resolve('.data/images');
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images', images[distro]);
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { Desktops } = await import('../server/desktop.ts');
-const { DesktopBindings, desktopLauncherPath } = await import('../server/desktop-binding.ts');
-const { projectNetworkCommand } = await import('../server/project-network-isolation.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { Desktops } = await import('../apps/controller/src/desktop.ts');
+const { DesktopBindings, desktopLauncherPath } = await import('../apps/controller/src/desktop-binding.ts');
+const { projectNetworkCommand } = await import('../apps/controller/src/project-network-isolation.ts');
 const { createServer } = await import('vite');
 const { chromium } = await import('@playwright/test');
 const machines = new Machines(await createRuntime());
@@ -125,7 +125,7 @@ printf '%s\n' "$expected"`, 10000);
       url.searchParams.get('project')).catch(() => socket.close());
   });
   preview = await createServer({ cacheDir: join(directory, 'vite-cache'),
-    optimizeDeps: { entries: ['src/DesktopPanel.tsx'], include: ['react', 'react-dom/client'] },
+    optimizeDeps: { entries: ['apps/web/src/DesktopPanel.tsx'], include: ['react', 'react-dom/client'] },
     server: { host: '127.0.0.1', port: 0 }, plugins: [{
       name: 'project-desktop-smoke',
       /** 只解析专用桌面验收虚拟入口，其余模块交给 Vite 原解析链。

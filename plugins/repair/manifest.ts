@@ -1,6 +1,6 @@
 /** 可选单文件修复插件，模型与沙箱能力由声明的提供者供给。
  * Optional single-file repair plugin, using declared model and sandbox providers. */
-import { definePlugin, pin, http } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin, http } from '../../packages/contracts/src/plugin-protocol.ts';
 export const manifest = definePlugin({
   id: 'repair', name: 'AI 修复会话', description: '预览发送选中文件、审阅单文件补丁、隔离验证后接受。', category: 'development',
   requires: [pin('projects'), pin('sandbox'), pin('files')], systemDependencies: ['assistant'], services: ['repair'],

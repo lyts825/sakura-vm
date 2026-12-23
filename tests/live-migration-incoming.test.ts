@@ -12,12 +12,12 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import type { Engine } from '../server/runtime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-live-incoming-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
 after(async () => {
   const [resolved, temporary] = await Promise.all([realpath(root), realpath(tmpdir())]);
   if (dirname(resolved).toLowerCase() !== temporary.toLowerCase() ||

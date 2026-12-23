@@ -8,10 +8,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { planLiveMigration } from '../server/live-migration.ts';
-import type { Machines } from '../server/machines.ts';
-import type { HostPeers } from '../server/host-peers.ts';
-import type { qmp } from '../server/qmp.ts';
+import { planLiveMigration } from '../apps/controller/src/live-migration.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { HostPeers } from '../apps/controller/src/host-peers.ts';
+import type { qmp } from '../apps/controller/src/qmp.ts';
 
 const vmId = randomUUID(), localId = randomUUID(), peerId = randomUUID();
 const machines = {

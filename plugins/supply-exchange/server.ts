@@ -1,10 +1,10 @@
 /** 装配独立存储并注册明确的业务方法。 */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { suiteAuthorize, suiteRoute, suiteService } from '../../server/suite-http.ts';
-import { supplyHttpSchemas } from '../../shared/contracts/supply-http.ts';
-import { supplyRouteMetadata } from '../../shared/contracts/supply-routes.generated.ts';
-import { SuiteExchange } from '../../server/suite-exchange.ts';
-import { supplyTrust } from '../../shared/contracts/supply-audit.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { suiteAuthorize, suiteRoute, suiteService } from '../../apps/controller/src/suite-http.ts';
+import { supplyHttpSchemas } from '../../packages/contracts/src/contracts/supply-http.ts';
+import { supplyRouteMetadata } from '../../packages/contracts/src/contracts/supply-routes.generated.ts';
+import { SuiteExchange } from '../../apps/controller/src/suite-exchange.ts';
+import { supplyTrust } from '../../packages/contracts/src/contracts/supply-audit.ts';
 import { services } from './services.ts';
 import { services as sourcesServices } from '../supply-sources/services.ts';
 import { services as inventoryServices } from '../supply-inventory/services.ts';

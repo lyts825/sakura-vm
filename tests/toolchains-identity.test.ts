@@ -8,13 +8,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Toolchains, toolCatalog, type ToolchainsOptions } from '../server/toolchains.ts';
-import type { Machines } from '../server/machines.ts';
-import { projectSchema, projectVersion, type Project, type Workspaces } from '../server/workspaces.ts';
-import { AppError } from '../server/model.ts';
-import { Jobs } from '../server/jobs.ts';
-import { ProjectIdentities, projectIdentityPayload, type ProjectIdentity, type ProjectIdentityRun } from '../server/project-identity.ts';
-import type { ProjectTerminals } from '../server/project-terminals.ts';
+import { Toolchains, toolCatalog, type ToolchainsOptions } from '../apps/controller/src/toolchains.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { projectSchema, projectVersion, type Project, type Workspaces } from '../apps/controller/src/workspaces.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { Jobs } from '../apps/controller/src/jobs.ts';
+import { ProjectIdentities, projectIdentityPayload, type ProjectIdentity, type ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
+import type { ProjectTerminals } from '../apps/controller/src/project-terminals.ts';
 
 const id = '11111111-1111-4111-8111-111111111111', projectId = '0123456789abcdef';
 type Output = { code: number; stdout: string; stderr: string };

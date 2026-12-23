@@ -12,12 +12,12 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { secretRotation } from '../server/secret-rotation';
+import { secretRotation } from '../apps/controller/src/secret-rotation';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-secret-rotation-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Secrets } = await import('../server/secrets.ts');
-const { Machines } = await import('../server/machines.ts');
+const { Secrets } = await import('../apps/controller/src/secrets.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
 after(async () => {
   assert.equal(dirname(root), resolve(tmpdir()));
   assert.ok(basename(root).startsWith('sakura-secret-rotation-'));

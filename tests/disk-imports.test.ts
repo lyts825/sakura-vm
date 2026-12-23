@@ -5,10 +5,10 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: checksum is checked before publication, and converted disk receives independent identity; OVA imports a single referenced disk and rejects duplicate or unsafe members.
  */
-type GatewayFixtureHost = import('../server/features.ts').Features;
+type GatewayFixtureHost = import('../apps/controller/src/features.ts').Features;
 type GatewayFixtureBody = Parameters<GatewayFixtureHost['route']>[3];
 const admittedRouteFixtures = new WeakMap<GatewayFixtureHost, {
-  gateway: import('../server/operation-gateway.ts').OperationGateway;
+  gateway: import('../apps/controller/src/operation-gateway.ts').OperationGateway;
   bodies: WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>;
 }>();
 /** Preserve the fixture's data-directory setup before loading the real operation admission modules. */
@@ -26,7 +26,7 @@ async function routeThroughGateway(host: GatewayFixtureHost, req: import('node:h
   let fixture = admittedRouteFixtures.get(host);
   if (!fixture) {
     const [{ OperationGateway }, { operationEntries }] = await Promise.all([
-      import('../server/operation-gateway.ts'), import('../server/operation-catalog.ts'),
+      import('../apps/controller/src/operation-gateway.ts'), import('../apps/controller/src/operation-catalog.ts'),
     ]);
     const bodies = new WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>();
     const gateway = new OperationGateway({
@@ -86,13 +86,13 @@ import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Machines } from '../server/machines.ts';
-import { createSchema, type VMView } from '../shared/contracts/vm.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { createSchema, type VMView } from '../packages/contracts/src/contracts/vm.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-disk-imports-'));
 process.env.SAKURA_DATA_DIR = root;
-const { DiskImports } = await import('../server/disk-imports.ts');
-const { Features } = await import('../server/features.ts');
+const { DiskImports } = await import('../apps/controller/src/disk-imports.ts');
+const { Features } = await import('../apps/controller/src/features.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 const GiB = 1024 ** 3;

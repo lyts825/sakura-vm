@@ -4,16 +4,16 @@
  * 详细范围（中文）：公开入口包括 SandboxPage, pages；职责覆盖隔离环境、限时执行与到期清理的界面交互与状态呈现，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include SandboxPage, pages. The scope covers UI interaction and state presentation for isolated environments, timed execution and expiry cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { formatDecimal } from '../../src/localization';
-import { formatDateTime } from '../../src/localization';
+import { formatDecimal } from '../../apps/web/src/localization';
+import { formatDateTime } from '../../apps/web/src/localization';
 import { Clock, Play, Plus, Shield, Square, TerminalSquare, Trash2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import type { SandboxOverview, SandboxView } from './view-types';
-import type { SandboxArtifact } from '../../shared/sandbox';
-import { saveBlob, saveText } from '../../src/export-file';
-import { Feedback, JobLog, useAction, useRemote } from '../../src/feature-shared';
-import '../../src/features.css';
-import type { PluginPageProps } from '../../src/plugin-client';
+import type { SandboxArtifact } from '../../packages/contracts/src/sandbox';
+import { saveBlob, saveText } from '../../apps/web/src/export-file';
+import { Feedback, JobLog, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import type { PluginPageProps } from '../../apps/web/src/plugin-client';
 import './sandbox.css';
 
 const presets = {

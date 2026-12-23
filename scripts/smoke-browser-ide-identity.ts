@@ -8,8 +8,8 @@ import { lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/pr
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Engine } from '../server/runtime.ts';
-import type { ProjectIdentity } from '../server/project-identity.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import type { ProjectIdentity } from '../apps/controller/src/project-identity.ts';
 
 // Preparation is read-only. VM startup needs a separately captured source
 // freeze, the exact closed test fixture, and the explicit --run-owned mode.
@@ -97,7 +97,7 @@ async function sourceSnapshot(workspace: string, implementation: 'source') {
       else if (entry.isFile()) files.add(relative(workspace, path).replaceAll('\\', '/'));
     }
   };
-  await visit(join(workspace, 'server')); await visit(join(workspace, 'shared'));
+  await visit(join(workspace, 'apps/controller/src')); await visit(join(workspace, 'packages/contracts/src'));
   const result: Record<string, string> = {};
   for (const file of files) result[file] = (await pin(join(workspace, file))).sha256;
   return result;
@@ -283,17 +283,17 @@ async function runSmoke(setup: Setup, frozen: any) {
   await writeFile(proofFile, JSON.stringify(proof, null, 2) + '\n', { flag: 'wx' });
   process.env.SAKURA_DATA_DIR = setup.root; process.env.SAKURA_IMAGE_DIR = join(setup.workspace, '.data/images');
   process.env.TEMP = process.env.TMP = ownHost;
-  const { projectMetadataFile } = await import('../server/project-catalog.ts');
-  const { Machines } = await import('../server/machines.ts');
-  const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-  const { ProjectIdentities } = await import('../server/project-identity.ts');
-  const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-  const { Jobs } = await import('../server/jobs.ts');
-  const { writeStore } = await import('../server/local-store.ts');
-  const { quote } = await import('../server/files.ts');
-  const { freePort } = await import('../server/qmp.ts');
-  const { diskOptions } = await import('../shared/hardware.ts');
-  const implementation = 'server';
+  const { projectMetadataFile } = await import('../apps/controller/src/project-catalog.ts');
+  const { Machines } = await import('../apps/controller/src/machines.ts');
+  const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+  const { ProjectIdentities } = await import('../apps/controller/src/project-identity.ts');
+  const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+  const { Jobs } = await import('../apps/controller/src/jobs.ts');
+  const { writeStore } = await import('../apps/controller/src/local-store.ts');
+  const { quote } = await import('../apps/controller/src/files.ts');
+  const { freePort } = await import('../apps/controller/src/qmp.ts');
+  const { diskOptions } = await import('../packages/contracts/src/hardware.ts');
+  const implementation = 'apps/controller/src';
   const browserModule = await import(pathToFileURL(join(setup.workspace, implementation, 'browser-ide.ts')).href),
     scopeModule = await import(pathToFileURL(join(setup.workspace, implementation, 'project-service-scope.ts')).href);
   assert.equal(typeof browserModule.browserIdeSessionSchema, 'object');
@@ -810,7 +810,7 @@ if (!args.length || args[0] === '--describe') {
   const setup = await validateOwned();
   if (args[0] === '--make-freeze') {
     assert.ok(args[2] === undefined || args[2] === 'source'); const implementation = 'source' as const;
-    const source = await readFile(join(setup.workspace, 'server/browser-ide.ts'), 'utf8');
+    const source = await readFile(join(setup.workspace, 'apps/controller/src/browser-ide.ts'), 'utf8');
     assert.ok(source.includes('browserIdeSessionSchema') && source.includes('readonlyActive'), 'UID Browser implementation has not been prepared');
     const freezeDirectory = join(setup.workspace, '.data/browser-ide-uid-smoke-draft');
     await mkdir(freezeDirectory, { recursive: true }); assert.equal(await realpath(freezeDirectory), freezeDirectory);

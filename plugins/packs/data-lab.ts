@@ -1,5 +1,5 @@
 /** 完整数据与实验流程，无需启用完整交付或其他新包。 */
-import { definePack, member } from '../../shared/plugin-protocol.ts';
+import { definePack, member } from '../../packages/contracts/src/plugin-protocol.ts';
 export const pack = definePack({
   id: 'data-lab',
   name: '数据与实验工作台',

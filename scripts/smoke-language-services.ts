@@ -8,7 +8,7 @@ if (process.argv.includes('--validate-only')) {
     uidProbeBytes: Buffer.byteLength(protocolLspProbe), migration: 'explicit preview/apply', fixture: 'fresh owned and retained' }));
 } else await withOwnedProtocolSmoke('lsp', /** 通过正式 UID LSP 入口验证 TypeScript/Python 诊断、补全、定义及多文件 rename；先证明预览不写源，再按 token 应用并检查两文件变化。
  * Use formal UID LSP entry points to verify TypeScript/Python diagnostics, completion, definition and multifile rename; prove preview leaves sources unchanged before applying its token and checking both files. */ async ({ features, machines, vmId, directory, lsp }) => {
-  const { textVersion } = await import('../server/files.ts');
+  const { textVersion } = await import('../apps/controller/src/files.ts');
   const distro = machines.get(vmId).distro, isolated = process.env.SAKURA_LSP_PRIVATE === '1';
   const before = await features.languageServices.status(vmId, directory + '/a.ts');
   console.log('Language server initially installed:', before.installed);

@@ -6,14 +6,14 @@
  */
 import { Download, Layers, Plus, Upload } from 'lucide-react';
 import { Suspense, useRef, useState } from 'react';
-import type { OperationResponse } from '../../shared/contracts/api-client.generated';
-import { Feedback, JobLog, useAction, useRemote, type Request } from '../../src/feature-shared';
-import '../../src/features.css';
-import { embeddedPluginComponent, type PluginPageProps } from '../../src/plugin-client';
-import { PluginGate } from '../../src/plugin-context';
-import { PluginBoundary } from '../../src/plugin-boundary';
-import { pluginGeneration } from '../../src/plugin-generation';
-import { controllerSession } from '../../src/controller-session';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated';
+import { Feedback, JobLog, useAction, useRemote, type Request } from '../../apps/web/src/feature-shared';
+import '../../apps/web/src/features.css';
+import { embeddedPluginComponent, type PluginPageProps } from '../../apps/web/src/plugin-client';
+import { PluginGate } from '../../apps/web/src/plugin-context';
+import { PluginBoundary } from '../../apps/web/src/plugin-boundary';
+import { pluginGeneration } from '../../apps/web/src/plugin-generation';
+import { controllerSession } from '../../apps/web/src/controller-session';
 /**
  * 中文：懒加载 ../snapshots/GoldenImages 并将指定导出适配为默认 React 组件，延后下载该功能界面所需代码
  * English: Lazily load ../snapshots/GoldenImages and adapt its selected export as the default React component, deferring this feature's UI code download

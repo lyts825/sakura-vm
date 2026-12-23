@@ -5,16 +5,16 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { Client } from 'ssh2';
-import type { PluginContext } from '../server/plugin-api.ts';
+import type { PluginContext } from '../apps/controller/src/plugin-api.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-plugin-lifecycle-'));
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_PATH = resolve('.data/images/alpine-3.23.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { PluginManager } = await import('../server/plugin-manager.ts');
-const { loaders } = await import('../server/plugins/registry.ts');
-const { hostRuntime } = await import('../server/host-runtime/index.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { PluginManager } = await import('../apps/controller/src/plugin-manager.ts');
+const { loaders } = await import('../apps/controller/src/plugins/registry.ts');
+const { hostRuntime } = await import('../apps/controller/src/host-runtime/index.ts');
 const machines = new Machines(await createRuntime());
 const manager = new PluginManager(join(root, 'plugins.json'));
 const original = loaders.metrics;
@@ -77,7 +77,7 @@ try {
   core = await machines.connect(vmId);
   const files = manager.directory.get('official', 'files')!;
   // The independent plugin connection is admitted with its own original lifetime.
-  const { pluginCapabilities } = await import('../server/plugin-capabilities.ts');
+  const { pluginCapabilities } = await import('../apps/controller/src/plugin-capabilities.ts');
   peer = await pluginCapabilities('files', machines, files.scope, files).vm.connect(vmId);
   const transport = await context.vm.connect(vmId);
   const transportClosed = new Promise<void>((done) => transport.once('close', done));

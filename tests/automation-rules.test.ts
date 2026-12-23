@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { AutomationRules } from '../server/automation-rules.ts';
-import type { WebhookEvent } from '../shared/webhooks.ts';
-import type { Machines } from '../server/machines.ts';
+import { AutomationRules } from '../apps/controller/src/automation-rules.ts';
+import type { WebhookEvent } from '../packages/contracts/src/webhooks.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 const vmId = '11111111-1111-4111-8111-111111111111';
 const filter = { types: ['job.finished'] as const, vmIds: [vmId], projectIds: [], tags: [],

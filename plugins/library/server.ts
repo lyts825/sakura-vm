@@ -4,14 +4,14 @@
  * 详细范围（中文）：公开入口包括 activate, route, httpHandlers, responseContracts；职责覆盖装配实例分组、标签与批量操作的服务，发布清单中声明的操作并随插件关闭清理，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include activate, route, httpHandlers, responseContracts. The scope covers service composition for VM grouping, tags and batch operations, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
-import { publicApiFailure } from '../../server/api-errors.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
+import { publicApiFailure } from '../../apps/controller/src/api-errors.ts';
 
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext } from '../../server/plugin-api.ts';
+import type { PluginContext } from '../../apps/controller/src/plugin-api.ts';
 
 /**
  * 中文：该插件仅贡献清单或界面，空激活满足宿主协议，不创建后台服务
@@ -82,7 +82,7 @@ export async function route(
 }
 
 /** Exact implemented HTTP operations; declarations alone never publish a handler. */
-export const httpHandlers: Record<string, import('../../server/plugin-api.ts').PluginRoute> = {
+export const httpHandlers: Record<string, import('../../apps/controller/src/plugin-api.ts').PluginRoute> = {
   "legacy.post.vms.batch": route,
   "legacy.put.vms.vmId.organization": route,
 };

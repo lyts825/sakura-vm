@@ -11,18 +11,18 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import type { HostPeers } from '../server/host-peers.ts';
-import type { qmp } from '../server/qmp.ts';
-import type { migrateQemuWithMirroredDisk } from '../server/live-migration-transport.ts';
-import type { LiveMigrationFence } from '../shared/contracts/vm.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { HostPeers } from '../apps/controller/src/host-peers.ts';
+import type { qmp } from '../apps/controller/src/qmp.ts';
+import type { migrateQemuWithMirroredDisk } from '../apps/controller/src/live-migration-transport.ts';
+import type { LiveMigrationFence } from '../packages/contracts/src/contracts/vm.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-live-runner-'));
 process.env.SAKURA_DATA_DIR = root;
-const { LiveMigrationRunner } = await import('../server/live-migration-runner.ts');
-const { createLiveMigrationCompletionPort } = await import('../server/live-migration-proof.ts');
-const { migrateQemuWithMirroredDisk: transportQemu } = await import('../server/live-migration-transport.ts');
-const { vmDir } = await import('../server/model.ts');
+const { LiveMigrationRunner } = await import('../apps/controller/src/live-migration-runner.ts');
+const { createLiveMigrationCompletionPort } = await import('../apps/controller/src/live-migration-proof.ts');
+const { migrateQemuWithMirroredDisk: transportQemu } = await import('../apps/controller/src/live-migration-transport.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 after(async () => {
   const [resolved, temporary] = await Promise.all([realpath(root), realpath(tmpdir())]);
   if (dirname(resolved).toLowerCase() !== temporary.toLowerCase() ||

@@ -8,7 +8,7 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const out = resolve(process.argv[2] || join(root, '.tools', 'resilience'));
 if (process.platform !== 'win32') throw new Error('Windows watchdog build requires Windows');
 await mkdir(out, { recursive: true });
-const source = join(root, 'server', 'drill-watchdog.cs'),
+const source = join(root, 'apps/controller/src', 'drill-watchdog.cs'),
   exe = join(out, 'drill-watchdog.exe');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const sourceDigest = digest(await readFile(source));

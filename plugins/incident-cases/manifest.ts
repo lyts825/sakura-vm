@@ -1,6 +1,6 @@
 /** 事件案例的独立领域入口。 */
-import { definePlugin } from '../../shared/plugin-protocol.ts';
-import { incidentRoutes, incidentHttp } from '../../shared/contracts/incident-routes.generated.ts';
+import { definePlugin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { incidentRoutes, incidentHttp } from '../../packages/contracts/src/contracts/incident-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'incident-cases',
   name: '事件案例',

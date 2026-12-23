@@ -12,18 +12,18 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Machines as MachineType } from '../server/machines.ts';
-import type { Engine } from '../server/runtime.ts';
+import type { Machines as MachineType } from '../apps/controller/src/machines.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const parent = process.env.SAKURA_DATA_DIR || tmpdir();
 await mkdir(parent, { recursive: true });
 const root = await mkdtemp(join(parent, 'sakura-mesh-tests-'));
 process.env.SAKURA_DATA_DIR = root;
-const { ServiceMesh, envoySidecarConfig, serviceMeshInput } = await import('../server/service-mesh.ts');
-const { Machines } = await import('../server/machines.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { vmDir } = await import('../server/model.ts');
-const { NextFeatures } = await import('../server/next-features.ts');
+const { ServiceMesh, envoySidecarConfig, serviceMeshInput } = await import('../apps/controller/src/service-mesh.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { NextFeatures } = await import('../apps/controller/src/next-features.ts');
 const { meshIdentityFixture } = await import('./service-mesh-identity-fixture.ts');
 const policy = { name: 'frontend', listenPort: 15001, upstreamPort: 8080 };
 after(async () => {

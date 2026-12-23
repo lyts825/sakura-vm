@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { writeStore } from '../server/local-store.ts';
+import { writeStore } from '../apps/controller/src/local-store.ts';
 
 const originalRename = fs.rename, originalWriteFile = fs.writeFile;
 const base = resolve('.data/local-store-test-temp');

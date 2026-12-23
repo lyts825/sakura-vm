@@ -10,13 +10,13 @@ import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { PassThrough, type Duplex } from 'node:stream';
-import { AppError, DATA } from '../server/model.ts';
-import { projectVersion, type Project, type Workspaces } from '../server/workspaces.ts';
+import { AppError, DATA } from '../apps/controller/src/model.ts';
+import { projectVersion, type Project, type Workspaces } from '../apps/controller/src/workspaces.ts';
 import { projectIdentityPayload, projectIdentitySchema, projectIdentityRunSchema,
-  type ProjectIdentity, type ProjectIdentityRun } from '../server/project-identity.ts';
-import { projectReverseTunnelRecordSchema, type ProjectReverseTunnelRecord } from '../server/project-service-scope.ts';
-import type { Machines } from '../server/machines.ts';
-import type { ReverseTunnelOptions } from '../server/reverse-tunnels.ts';
+  type ProjectIdentity, type ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
+import { projectReverseTunnelRecordSchema, type ProjectReverseTunnelRecord } from '../apps/controller/src/project-service-scope.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import type { ReverseTunnelOptions } from '../apps/controller/src/reverse-tunnels.ts';
 
 /**
  * 中文功能：构造反向隧道的受控身份、运行、桥接和证明适配器，并提供独立持久文件与事件记录。

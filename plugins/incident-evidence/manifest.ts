@@ -1,6 +1,6 @@
 /** 事件证据的独立领域入口。 */
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { incidentRoutes, incidentHttp } from '../../shared/contracts/incident-routes.generated.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { incidentRoutes, incidentHttp } from '../../packages/contracts/src/contracts/incident-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'incident-evidence',
   name: '事件证据',

@@ -1,9 +1,9 @@
 /** 核对明确拥有的项目夹具并授权其迁移/执行作用域，防止烟雾脚本误用既有实例数据。
  * Validate explicit authorization and exact source/runtime identity before reusing an owned project fixture. */
 import assert from 'node:assert/strict';
-import type { VmAccess } from '../server/vm-access.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { quote } from '../server/shell.ts';
+import type { VmAccess } from '../apps/controller/src/vm-access.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { quote } from '../apps/controller/src/shell.ts';
 
 /** Only freshly created, disposable VM fixtures call this explicit directory authorization. */
 /** 只为 /workspace 下的无上级逃逸自有夹具目录保留项目身份；隔离 Python 验证物理路径、无链接和 root/项目 UID 所有权后授权，再通过正式身份入口核验。
@@ -13,7 +13,7 @@ export async function authorizeOwnedProjectFixture(
   workspaces: Pick<Workspaces, 'config'>,
   vmId: string,
 ) {
-  const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
+  const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
   const project = await workspaces.config(vmId);
   assert.ok(project.directory.startsWith('/workspace/') && !project.directory.split('/').includes('..'));
   const made = await machines.exec(vmId, 'mkdir -p ' + quote(project.directory));

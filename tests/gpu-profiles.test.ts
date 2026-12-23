@@ -15,9 +15,9 @@ import { randomUUID } from 'node:crypto';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-gpu-profile-test-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
-const { GpuProfiles } = await import('../server/gpu-profiles.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
+const { GpuProfiles } = await import('../apps/controller/src/gpu-profiles.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 /**

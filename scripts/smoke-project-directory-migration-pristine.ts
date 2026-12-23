@@ -19,12 +19,12 @@ process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
 process.env.SAKURA_IMAGE_PATH = join(workspace, '.data', 'images', 'alpine-3.23.qcow2');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-const { vmDir } = await import('../server/model.ts');
-const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../server/project-terminals.ts');
-const { assertNoPendingProjectDirectoryMigration } = await import('../server/project-directory-migration.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../apps/controller/src/project-terminals.ts');
+const { assertNoPendingProjectDirectoryMigration } = await import('../apps/controller/src/project-directory-migration.ts');
 const machines = new Machines(await createRuntime()),
   spaces = new Workspaces(machines),
   terminals = new ProjectTerminals(machines, spaces),
@@ -44,8 +44,8 @@ const proof: any = {
   },
 };
 for (const file of [
-  'server/project-directory-migration.ts',
-  'server/project-terminals.ts',
+  'apps/controller/src/project-directory-migration.ts',
+  'apps/controller/src/project-terminals.ts',
   'scripts/smoke-project-directory-migration-pristine.ts',
 ])
   proof.sourceSha256[file] = createHash('sha256')

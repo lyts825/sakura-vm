@@ -4,7 +4,7 @@ import { basename } from 'node:path';
 
 export const BUILD_TARGETS = Object.freeze(
   [
-    { entry: 'server/index.ts', outDir: '.sakura-server', emptyOutDir: true },
+    { entry: 'apps/controller/src/index.ts', outDir: '.sakura-server', emptyOutDir: true },
     { entry: 'scripts/ha-witness.ts', outDir: '.sakura-witness', emptyOutDir: true },
     ...[
       'network-entry',
@@ -19,9 +19,9 @@ export const BUILD_TARGETS = Object.freeze(
       'flow-offline',
       'media-offline',
       'learning-offline',
-    ].map((name) => ({ entry: `server/${name}.ts`, outDir: '.sakura-server', emptyOutDir: false })),
+    ].map((name) => ({ entry: `apps/controller/src/${name}.ts`, outDir: '.sakura-server', emptyOutDir: false })),
     ...['seventh-worker-task', 'seventh-offline'].map((name) => ({
-      entry: `server/${name}.ts`,
+      entry: `apps/controller/src/${name}.ts`,
       outDir: '.sakura-server',
       emptyOutDir: false,
       group: 'seventh',

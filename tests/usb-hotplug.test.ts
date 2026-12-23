@@ -12,9 +12,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { Machines } from '../server/machines.ts';
-import { UsbHotplug } from '../server/usb-hotplug.ts';
-import type { qmp } from '../server/qmp.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { UsbHotplug } from '../apps/controller/src/usb-hotplug.ts';
+import type { qmp } from '../apps/controller/src/qmp.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

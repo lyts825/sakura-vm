@@ -6,22 +6,22 @@ import { staticString } from './network-boundaries.ts';
 
 // Host adapters consume the implementation; domain services consume VmAccess.
 const hostAdapters = new Set([
-  'server/application.ts',
-  'server/application-services.ts',
-  'server/http-machines.ts',
-  'server/plugin-capabilities.ts',
-  'server/plugin-manager.ts',
-  'server/plugin-runtime.ts',
-  'server/system-services.ts',
-  'server/terminal-backend.ts',
-  'server/vm-access.ts',
-  'server/vm-transport.ts',
+  'apps/controller/src/application.ts',
+  'apps/controller/src/application-services.ts',
+  'apps/controller/src/http-machines.ts',
+  'apps/controller/src/plugin-capabilities.ts',
+  'apps/controller/src/plugin-manager.ts',
+  'apps/controller/src/plugin-runtime.ts',
+  'apps/controller/src/system-services.ts',
+  'apps/controller/src/terminal-backend.ts',
+  'apps/controller/src/vm-access.ts',
+  'apps/controller/src/vm-transport.ts',
 ]);
 /** 按插件 owner 与入口规则检查 AST 依赖/loader，阻止跨插件实现或公共层接管插件资源。
  * Check AST dependencies/loaders against plugin ownership/entry rules, excluding cross-plugin implementations or shared resource adoption. */
 export function pluginBoundaryErrors(file: string, source: ts.SourceFile): string[] {
   file = file.replaceAll('\\', '/');
-  if (!file.startsWith('server/') && !file.startsWith('plugins/')) return [];
+  if (!file.startsWith('apps/controller/src/') && !file.startsWith('plugins/')) return [];
   const errors: string[] = [];
   const requireFactories = new Set(['createRequire']);
   const loaders = new Set(['require']);
@@ -39,7 +39,7 @@ export function pluginBoundaryErrors(file: string, source: ts.SourceFile): strin
     specifier = specifier.replaceAll('\\', '/');
     const path = posix.normalize(specifier.startsWith('.')
       ? posix.join(posix.dirname(file), specifier) : specifier).replace(/\.[cm]?[jt]sx?$/, '');
-    if (path.startsWith('server/application/') && !/^server\/application(?:[./-])/.test(file))
+    if (path.startsWith('apps/controller/src/application/') && !/^apps\/controller\/src\/application(?:[./-])/.test(file))
       report(node, 'Only application composition modules may import service assembly stages');
     if (
       /(?:^|\/)machines$/.test(path) &&
@@ -131,7 +131,7 @@ export function pluginBoundaryErrors(file: string, source: ts.SourceFile): strin
     )
       report(node, 'Plugin contexts expose only public services and instance capabilities');
     if (ts.isNewExpression(node) && ts.isIdentifier(node.expression)) {
-      if (node.expression.text === 'ProjectTerminals' && file !== 'server/terminal-backend.ts')
+      if (node.expression.text === 'ProjectTerminals' && file !== 'apps/controller/src/terminal-backend.ts')
         report(node, 'Project terminals must use the shared provider and independently owned handles');
       if (node.expression.text === 'Jobs') {
         let scoped = false;

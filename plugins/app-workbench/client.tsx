@@ -1,7 +1,7 @@
 /** 本插件分区使用自身受限请求能力。 */
-import { AppRuntimePanel } from '../../src/AppRuntimePanel';
-import type { FeatureProps } from '../../src/feature-shared';
-import type { PluginPageProps } from '../../src/plugin-client';
+import { AppRuntimePanel } from '../../apps/web/src/AppRuntimePanel';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import type { PluginPageProps } from '../../apps/web/src/plugin-client';
 const Panel = (props: FeatureProps) => <AppRuntimePanel {...props} section="workbench" />;
 const Page = ({ request, token, refresh, vms, selected, projectId }: PluginPageProps) => {
   const vm = vms.find((item) => item.id === selected);

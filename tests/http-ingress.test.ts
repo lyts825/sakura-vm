@@ -5,10 +5,10 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: HTTP ingress routes requests, checks health, rejects port collisions and restores saved routes; HTTP ingress forwards WebSocket upgrades and releases the listener on delete.
  */
-type GatewayFixtureHost = import('../server/features.ts').Features;
+type GatewayFixtureHost = import('../apps/controller/src/features.ts').Features;
 type GatewayFixtureBody = Parameters<GatewayFixtureHost['route']>[3];
 const admittedRouteFixtures = new WeakMap<GatewayFixtureHost, {
-  gateway: import('../server/operation-gateway.ts').OperationGateway;
+  gateway: import('../apps/controller/src/operation-gateway.ts').OperationGateway;
   bodies: WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>;
 }>();
 /** Preserve the fixture's data-directory setup before loading the real operation admission modules. */
@@ -26,7 +26,7 @@ async function routeThroughGateway(host: GatewayFixtureHost, req: import('node:h
   let fixture = admittedRouteFixtures.get(host);
   if (!fixture) {
     const [{ OperationGateway }, { operationEntries }] = await Promise.all([
-      import('../server/operation-gateway.ts'), import('../server/operation-catalog.ts'),
+      import('../apps/controller/src/operation-gateway.ts'), import('../apps/controller/src/operation-catalog.ts'),
     ]);
     const bodies = new WeakMap<import('node:http').IncomingMessage, GatewayFixtureBody>();
     const gateway = new OperationGateway({
@@ -91,15 +91,15 @@ import { join } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { generate } from 'selfsigned';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Engine } from '../server/runtime.ts';
-import { ingressAlias } from '../shared/http-ingress.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
+import { ingressAlias } from '../packages/contracts/src/http-ingress.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-ingress-test-'));
 process.env.SAKURA_DATA_DIR = root;
-const { HttpIngress } = await import('../server/http-ingress.ts');
-const { IngressCertificates } = await import('../server/ingress-certificates.ts');
-const { Machines } = await import('../server/machines.ts');
-const { createSchema } = await import('../server/model.ts');
+const { HttpIngress } = await import('../apps/controller/src/http-ingress.ts');
+const { IngressCertificates } = await import('../apps/controller/src/ingress-certificates.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createSchema } = await import('../apps/controller/src/model.ts');
 after(async () => {
   await rm(root, { recursive: true, force: true });
 });
@@ -782,7 +782,7 @@ test('generated local domains isolate same-path virtual hosts and use a verified
  * Design: Separate result verification from finally-based finalization so success and failure share the same finalization entry.
  */
 test('network plugin exposes typed ingress operations and rejects unknown instances', async () => {
-  const { Features } = await import('../server/features.ts');
+  const { Features } = await import('../apps/controller/src/features.ts');
   const machines = new Machines({} as Engine, fakeVmNetwork);
   const features = await Features.create(machines, ['network']);
   /**

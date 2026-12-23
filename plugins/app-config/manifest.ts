@@ -1,5 +1,5 @@
 /** 应用领域插件的显式依赖、所有者路由与生命周期贡献。 */
-import { definePlugin, pin, http, ownerDomainRoutes } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin, http, ownerDomainRoutes } from '../../packages/contracts/src/plugin-protocol.ts';
 export const manifest = definePlugin({
   id: 'app-config',
   name: '应用配置',

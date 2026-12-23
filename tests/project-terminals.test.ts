@@ -13,20 +13,20 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, realpath, access } from 'node:fs/promises';
 import { join, dirname, basename, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { quote } from '../server/files.ts';
+import { quote } from '../apps/controller/src/files.ts';
 import { tmpdir } from 'node:os';
-import type { Machines as MachineType } from '../server/machines.ts';
-import type { Engine } from '../server/runtime.ts';
+import type { Machines as MachineType } from '../apps/controller/src/machines.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-project-terminals-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { Workspaces, projectVersion } = await import('../server/workspaces.ts');
-const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../server/project-terminals.ts');
-const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
-const { ProjectIdentities, projectIdentitySchema, projectIdentityRunSchema } = await import('../server/project-identity.ts');
-const { AppError } = await import('../server/model.ts');
-const { vmDir } = await import('../server/model.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Workspaces, projectVersion } = await import('../apps/controller/src/workspaces.ts');
+const { ProjectTerminals, assertProjectTerminalsStopped } = await import('../apps/controller/src/project-terminals.ts');
+const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
+const { ProjectIdentities, projectIdentitySchema, projectIdentityRunSchema } = await import('../apps/controller/src/project-identity.ts');
+const { AppError } = await import('../apps/controller/src/model.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 /**

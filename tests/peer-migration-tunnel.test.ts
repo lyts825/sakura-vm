@@ -5,7 +5,7 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: migration streams use pinned peer TLS, session authority and revocable local forwards.
  */
-const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../server/host-peers.ts').HostPeerDependencies>();
+const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../apps/controller/src/host-peers.ts').HostPeerDependencies>();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -14,8 +14,8 @@ import { createConnection, createServer, type Server, type Socket } from 'node:n
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { HostPeers } from '../server/host-peers.ts';
-import { createSshKey, seedIso } from '../server/seed.ts';
+import { HostPeers } from '../apps/controller/src/host-peers.ts';
+import { createSshKey, seedIso } from '../apps/controller/src/seed.ts';
 
 /**
  * 中文功能：读取或解析本组夹具的可观察状态，供业务调用或后续断言使用。

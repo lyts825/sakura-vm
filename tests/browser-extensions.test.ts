@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BrowserExtensions } from '../server/browser-extensions.ts';
-import type { AccessControl } from '../server/access-control.ts';
+import { BrowserExtensions } from '../apps/controller/src/browser-extensions.ts';
+import type { AccessControl } from '../apps/controller/src/access-control.ts';
 
 const ownerId = '00000000-0000-4000-8000-000000000001';
 const firstOrigin = 'chrome-extension://' + 'a'.repeat(32);

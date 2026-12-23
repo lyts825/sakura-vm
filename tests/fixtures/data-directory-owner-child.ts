@@ -4,7 +4,7 @@
  * 阅读方式：先看本模块的情景与夹具，再沿具名辅助函数、受控接口和复杂回调阅读；测试替身与模型不构成真实资源隔离的证明。
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  */
-import { DataDirectoryOwner } from '../../server/data-directory-owner.ts';
+import { DataDirectoryOwner } from '../../apps/controller/src/data-directory-owner.ts';
 
 try {
   const owner = await DataDirectoryOwner.acquire(process.argv[2]);

@@ -20,14 +20,14 @@ const prior = JSON.parse(await readFile(join(data, 'project-main-scope-evidence.
 assert.equal(prior.vmStopped, true);
 assert.ok(!prior.error);
 assert.ok(prior.cases.length > 0);
-const expectedSources = ['server/project-main.ts', 'server/project-service-scope.ts',
-  'server/project-services.ts', 'server/workspaces.ts'];
+const expectedSources = ['apps/controller/src/project-main.ts', 'apps/controller/src/project-service-scope.ts',
+  'apps/controller/src/project-services.ts', 'apps/controller/src/workspaces.ts'];
 assert.deepEqual(Object.keys(prior.sourceSha256).sort(), expectedSources.sort());
 for (const [name, digest] of Object.entries(prior.sourceSha256)) {
   assert.equal(createHash('sha256').update(await readFile(resolve(name))).digest('hex'), digest, name);
 }
-const sourceSha256 = { ...prior.sourceSha256, 'server/jobs.ts':
-  createHash('sha256').update(await readFile(resolve('server/jobs.ts'))).digest('hex') };
+const sourceSha256 = { ...prior.sourceSha256, 'apps/controller/src/jobs.ts':
+  createHash('sha256').update(await readFile(resolve('apps/controller/src/jobs.ts'))).digest('hex') };
 const records = JSON.parse(await readFile(join(data, 'machines.json'), 'utf8'));
 assert.equal(records.length, 1);
 const vm = records[0];

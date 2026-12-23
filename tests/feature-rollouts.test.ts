@@ -11,10 +11,10 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FeatureRollouts } from '../server/feature-rollouts.ts';
-import { Features } from '../server/features.ts';
-import { PluginManager } from '../server/plugin-manager.ts';
-import type { Machines } from '../server/machines.ts';
+import { FeatureRollouts } from '../apps/controller/src/feature-rollouts.ts';
+import { Features } from '../apps/controller/src/features.ts';
+import { PluginManager } from '../apps/controller/src/plugin-manager.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
 
 /**
  * 中文功能：执行该回归情景的输入安排、业务调用和断言，核对下述场景的实际结果。

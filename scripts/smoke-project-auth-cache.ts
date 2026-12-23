@@ -22,13 +22,13 @@ process.env.SAKURA_IMAGE_PATH = resolve(
   '.data/images/' +
     { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[distro],
 );
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { NetworkProfiles } = await import('../server/network-profiles.ts');
-const { Secrets } = await import('../server/secrets.ts');
-const { FeatureSuite } = await import('../server/feature-suite.ts');
-const { quote } = await import('../server/files.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { NetworkProfiles } = await import('../apps/controller/src/network-profiles.ts');
+const { Secrets } = await import('../apps/controller/src/secrets.ts');
+const { FeatureSuite } = await import('../apps/controller/src/feature-suite.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 const secrets = new Secrets(machines),

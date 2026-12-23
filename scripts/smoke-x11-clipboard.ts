@@ -8,8 +8,8 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
-import { defaultClipboardRule } from '../shared/clipboard-policy.ts';
-import type { X11ClipboardView, X11ClipboardSession } from '../shared/x11-clipboard.ts';
+import { defaultClipboardRule } from '../packages/contracts/src/clipboard-policy.ts';
+import type { X11ClipboardView, X11ClipboardSession } from '../packages/contracts/src/x11-clipboard.ts';
 
 const distro = process.argv[2] || 'debian';
 assert.ok(['debian', 'ubuntu', 'alpine'].includes(distro));
@@ -22,15 +22,15 @@ process.env.SAKURA_IMAGE_PATH = resolve(
   '.data/images',
   { debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2', alpine: 'alpine-3.23.qcow2' }[distro]!,
 );
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces } = await import('../server/workspaces.ts');
-const { Desktops } = await import('../server/desktop.ts');
-const { DesktopBindings } = await import('../server/desktop-binding.ts');
-const { X11Clipboard } = await import('../server/x11-clipboard.ts');
-const { quote } = await import('../server/files.ts');
-const { projectNetworkCommand } = await import('../server/project-network-isolation.ts');
-const { x11SourceBundle } = await import('../server/x11-clipboard-assets.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces } = await import('../apps/controller/src/workspaces.ts');
+const { Desktops } = await import('../apps/controller/src/desktop.ts');
+const { DesktopBindings } = await import('../apps/controller/src/desktop-binding.ts');
+const { X11Clipboard } = await import('../apps/controller/src/x11-clipboard.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
+const { projectNetworkCommand } = await import('../apps/controller/src/project-network-isolation.ts');
+const { x11SourceBundle } = await import('../apps/controller/src/x11-clipboard-assets.ts');
 const machines = new Machines(await createRuntime());
 await machines.init();
 const workspaces = new Workspaces(machines),

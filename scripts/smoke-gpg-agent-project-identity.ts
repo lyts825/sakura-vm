@@ -7,10 +7,10 @@ import { closeSync, openSync, writeFileSync, writeSync } from 'node:fs';
 import { lstat, mkdir, open, readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { ProjectIdentity, ProjectIdentityRun } from '../server/project-identity.ts';
-import type { GpgAgentContext } from '../server/gpg-agent-scope.ts';
-import type { OwnedGpgForward } from '../server/gpg-agent-host.ts';
-import type { Engine } from '../server/runtime.ts';
+import type { ProjectIdentity, ProjectIdentityRun } from '../apps/controller/src/project-identity.ts';
+import type { GpgAgentContext } from '../apps/controller/src/gpg-agent-scope.ts';
+import type { OwnedGpgForward } from '../apps/controller/src/gpg-agent-host.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 // A new proof: old Farm, SSH and prototype proofs retain their own attribution.
 const fixtures = {
@@ -35,13 +35,13 @@ type HostRootPin = { id: string; owner: string; aclSha256: string; attributes: n
   links: number; directory: true; protectedAcl: true };
 type FileDigest = { path: string; sha256: string; bytes: number; device: number; inode: number; mtimeMs: number };
 const requiredSources = [
-  'server/gpg-agent-forward.ts', 'server/gpg-agent-scope.ts', 'server/gpg-agent-host.ts', 'server/gpg-agent-broker.py',
-  'server/project-run-scope.ts', 'server/guest-task.ts', 'server/project-identity.ts', 'server/project-directory-migration.ts',
-  'server/project-terminals.ts', 'server/project-execution.ts', 'server/workspaces.ts', 'server/project-catalog.ts',
-  'server/capability-definitions.ts', 'server/capability-actions.ts',
-  'server/machines.ts', 'server/runtime.ts', 'server/secrets.ts', 'server/local-store.ts',
-  'server/seed.ts', 'server/boot-guard.ts', 'server/model.ts', 'server/data-directory.ts', 'server/qmp.ts',
-  'server/storage-pools.ts', 'server/resource-policies.ts', 'server/project-network-isolation.ts', 'shared/hardware.ts',
+  'apps/controller/src/gpg-agent-forward.ts', 'apps/controller/src/gpg-agent-scope.ts', 'apps/controller/src/gpg-agent-host.ts', 'apps/controller/src/gpg-agent-broker.py',
+  'apps/controller/src/project-run-scope.ts', 'apps/controller/src/guest-task.ts', 'apps/controller/src/project-identity.ts', 'apps/controller/src/project-directory-migration.ts',
+  'apps/controller/src/project-terminals.ts', 'apps/controller/src/project-execution.ts', 'apps/controller/src/workspaces.ts', 'apps/controller/src/project-catalog.ts',
+  'apps/controller/src/capability-definitions.ts', 'apps/controller/src/capability-actions.ts',
+  'apps/controller/src/machines.ts', 'apps/controller/src/runtime.ts', 'apps/controller/src/secrets.ts', 'apps/controller/src/local-store.ts',
+  'apps/controller/src/seed.ts', 'apps/controller/src/boot-guard.ts', 'apps/controller/src/model.ts', 'apps/controller/src/data-directory.ts', 'apps/controller/src/qmp.ts',
+  'apps/controller/src/storage-pools.ts', 'apps/controller/src/resource-policies.ts', 'apps/controller/src/project-network-isolation.ts', 'packages/contracts/src/hardware.ts',
   'native/project-identity/protocol.h', 'native/project-identity/launcher.c', 'native/project-identity/controller.py',
   'native/gpg-agent/windows-relay.cpp', 'scripts/build-gpg-agent-host.mjs', 'scripts/prepare-gpg-agent.mjs',
   'scripts/prepare-server-assets.mjs', 'scripts/check-distribution.mjs', 'scripts/smoke-gpg-agent-project-identity.ts',
@@ -445,7 +445,7 @@ async function validate(args: string[]): Promise<Setup> {
   assert.deepEqual(Object.keys(freeze.assetSha256).sort(), [...requiredAssets].sort());
   for (const name of requiredAssets) await remember(join(workspace, name), freeze.assetSha256[name]);
   const brokerManifest = JSON.parse(await readFile(join(workspace, '.sakura-server/assets/gpg-agent/manifest.json'), 'utf8'));
-  assert.equal(brokerManifest.sha256, freeze.sourceSha256['server/gpg-agent-broker.py']);
+  assert.equal(brokerManifest.sha256, freeze.sourceSha256['apps/controller/src/gpg-agent-broker.py']);
   assert.equal(brokerManifest.sha256, freeze.assetSha256['.sakura-server/assets/gpg-agent/broker.py']);
   const hostManifest = JSON.parse(await readFile(join(workspace, '.sakura-server/assets/gpg-agent-host/manifest.json'), 'utf8'));
   assert.equal(hostManifest.sha256, freeze.assetSha256['.sakura-server/assets/gpg-agent-host/relay.exe']);
@@ -751,19 +751,19 @@ async function runSmoke(setup: Setup) {
   process.env.SAKURA_IMAGE_PATH = join(setup.workspace, '.data/images', { alpine: 'alpine-3.23.qcow2', debian: 'debian-12.qcow2', ubuntu: 'ubuntu-24.04.qcow2' }[setup.distro]);
   process.env.TEMP = process.env.TMP = setup.parent;
   const originalSource = process.env.SAKURA_GPG_EXTRA_SOCKET; process.env.SAKURA_GPG_EXTRA_SOCKET = setup.pins.SOURCE.path;
-  const { Machines } = await import('../server/machines.ts');
-  const { bootSetup } = await import('../server/seed.ts');
-  const { diskOptions } = await import('../shared/hardware.ts');
-  const { Workspaces, projectVersion } = await import('../server/workspaces.ts');
-  const { Secrets } = await import('../server/secrets.ts');
-  const { Jobs } = await import('../server/jobs.ts');
-  const { ProjectTerminals } = await import('../server/project-terminals.ts');
-  const { ProjectRunScopes, projectIdentityTask } = await import('../server/project-run-scope.ts');
-  const { ProjectIdentities } = await import('../server/project-identity.ts');
-  const { ProjectDirectoryMigrations } = await import('../server/project-directory-migration.ts');
-  const { runGpgAgentForward, guestGpgForwardingReady } = await import('../server/gpg-agent-forward.ts');
-  const { OwnedGpgForward: Bridge, captureHostGpgSource, closeGpgHostLease } = await import('../server/gpg-agent-host.ts');
-  const { GpgAgentScopes, gpgAgentRecordSchema, gpgAgentContextSchema, gpgAgentSocketPath } = await import('../server/gpg-agent-scope.ts');
+  const { Machines } = await import('../apps/controller/src/machines.ts');
+  const { bootSetup } = await import('../apps/controller/src/seed.ts');
+  const { diskOptions } = await import('../packages/contracts/src/hardware.ts');
+  const { Workspaces, projectVersion } = await import('../apps/controller/src/workspaces.ts');
+  const { Secrets } = await import('../apps/controller/src/secrets.ts');
+  const { Jobs } = await import('../apps/controller/src/jobs.ts');
+  const { ProjectTerminals } = await import('../apps/controller/src/project-terminals.ts');
+  const { ProjectRunScopes, projectIdentityTask } = await import('../apps/controller/src/project-run-scope.ts');
+  const { ProjectIdentities } = await import('../apps/controller/src/project-identity.ts');
+  const { ProjectDirectoryMigrations } = await import('../apps/controller/src/project-directory-migration.ts');
+  const { runGpgAgentForward, guestGpgForwardingReady } = await import('../apps/controller/src/gpg-agent-forward.ts');
+  const { OwnedGpgForward: Bridge, captureHostGpgSource, closeGpgHostLease } = await import('../apps/controller/src/gpg-agent-host.ts');
+  const { GpgAgentScopes, gpgAgentRecordSchema, gpgAgentContextSchema, gpgAgentSocketPath } = await import('../apps/controller/src/gpg-agent-scope.ts');
   await mkdir(hostScope);
   const runtime = testOnlyEngine(setup, proof, diskOptions(setup.record));
   const machines = new Machines(runtime); await machines.init(); assert.equal(machines.live.size, 0);

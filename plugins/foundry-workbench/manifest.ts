@@ -1,5 +1,5 @@
 /** 工坊模块准入和生命周期声明。 */
-import { definePlugin, pin, http, ownerDomainRoutes } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin, http, ownerDomainRoutes } from '../../packages/contracts/src/plugin-protocol.ts';
 export const manifest = definePlugin({
   id: 'foundry-workbench',
   name: '镜像工坊',

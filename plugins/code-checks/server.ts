@@ -4,21 +4,21 @@
  * 详细范围（中文）：公开入口包括 activate, route, httpHandlers, responseContracts；职责覆盖装配代码检查、语言服务与调试的服务，发布清单中声明的操作并随插件关闭清理，字段与行为边界由本文件类型、校验分支及清理流程共同定义
  * Detailed scope (English): Public entry points include activate, route, httpHandlers, responseContracts. The scope covers service composition for code checks, language services and debugging, publication of declared operations and lifecycle cleanup. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { sendJson } from '../../server/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
 import { services as codeChecksServices } from './services.ts';
 import { services as projectsServices } from '../projects/services.ts';
 import { services as filesServices } from '../files/services.ts';
 import { services as migrationServices } from '../migration/services.ts';
 export { manifest } from './manifest.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { CodeIntelligence } from '../../server/code-intelligence.ts';
-import { LanguageServices } from '../../server/language-services.ts';
-import { DebugAdapter } from '../../server/debug-adapter.ts';
-import { MAX_TEXT_REQUEST_BYTES } from '../../server/http.ts';
-import { AppError } from '../../shared/errors.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { CodeIntelligence } from '../../apps/controller/src/code-intelligence.ts';
+import { LanguageServices } from '../../apps/controller/src/language-services.ts';
+import { DebugAdapter } from '../../apps/controller/src/debug-adapter.ts';
+import { MAX_TEXT_REQUEST_BYTES } from '../../apps/controller/src/http.ts';
+import { AppError } from '../../packages/contracts/src/errors.ts';
 /**
  * 中文：在本次插件激活中构造 CodeIntelligence、LanguageServices、DebugAdapter，发布 codeChecksServices.intelligence、codeChecksServices.languageServices、codeChecksServices.debugger 服务引用；依赖通过 host 获取，登记的任务和清理由本激活寿命拥有
  * English: Construct CodeIntelligence, LanguageServices, DebugAdapter within this activation and publish codeChecksServices.intelligence, codeChecksServices.languageServices, codeChecksServices.debugger service references. Resolve dependencies through host; this activation owns registered jobs/cleanup

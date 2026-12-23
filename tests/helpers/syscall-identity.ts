@@ -6,12 +6,12 @@
  */
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Machines } from '../../server/machines.ts';
-import { projectSchema, projectVersion, type Project, type Workspaces } from '../../server/workspaces.ts';
-import type { ProjectTerminals } from '../../server/project-terminals.ts';
-import { projectIdentityPayload } from '../../server/project-identity.ts';
-import type { SyscallProjectTaskOptions } from '../../server/syscall-project-task.ts';
-import { runSyscallProfile } from '../../server/syscall-profile.ts';
+import type { Machines } from '../../apps/controller/src/machines.ts';
+import { projectSchema, projectVersion, type Project, type Workspaces } from '../../apps/controller/src/workspaces.ts';
+import type { ProjectTerminals } from '../../apps/controller/src/project-terminals.ts';
+import { projectIdentityPayload } from '../../apps/controller/src/project-identity.ts';
+import type { SyscallProjectTaskOptions } from '../../apps/controller/src/syscall-project-task.ts';
+import { runSyscallProfile } from '../../apps/controller/src/syscall-profile.ts';
 
 export const syscallVmId = '11111111-1111-4111-8111-111111111111';
 export const syscallProjectId = '0123456789abcdef';

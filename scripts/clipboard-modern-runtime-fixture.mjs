@@ -31,17 +31,17 @@ const archivePins = {
 const filePins = {
   'dotnet.exe': '003c1aa2676409b02e2ed081bde4a55d78fde5cda3845dc0edbfb9f8cf45fe6e',
   'host/fxr/10.0.9/hostfxr.dll': 'fd9a71439c312a4667d693e31a0623950affaeaccc299300e6a8c47035fd12ef',
-  'shared/Microsoft.NETCore.App/10.0.9/coreclr.dll':
+  'packages/contracts/src/Microsoft.NETCore.App/10.0.9/coreclr.dll':
     'd27cad32a1a0b3a4c79e5665b857acdcdf5da2066d86431aa19bfa42e7c99190',
-  'shared/Microsoft.NETCore.App/10.0.9/System.Private.CoreLib.dll':
+  'packages/contracts/src/Microsoft.NETCore.App/10.0.9/System.Private.CoreLib.dll':
     '1435c0f0375612f40b8c64b70c3899bcfd12bba84848c9306aa91de1f401ee33',
-  'shared/Microsoft.WindowsDesktop.App/10.0.9/System.Windows.Forms.dll':
+  'packages/contracts/src/Microsoft.WindowsDesktop.App/10.0.9/System.Windows.Forms.dll':
     '757528dc653fe8f32d2ce02eca20263252984e1e6962cccb4dedcc29d8e110f8',
-  'shared/Microsoft.WindowsDesktop.App/10.0.9/PresentationFramework.dll':
+  'packages/contracts/src/Microsoft.WindowsDesktop.App/10.0.9/PresentationFramework.dll':
     '20c7f7bd87f9feba09c6c68903487523eb50c3dfe2fd3ef87b86ed2e53772b85',
-  'shared/Microsoft.WindowsDesktop.App/10.0.9/PresentationCore.dll':
+  'packages/contracts/src/Microsoft.WindowsDesktop.App/10.0.9/PresentationCore.dll':
     '9af81af42807f9b7fb86025204fbcb245799acfecf17a321c31b44dbcb2b83fc',
-  'shared/Microsoft.WindowsDesktop.App/10.0.9/WindowsBase.dll':
+  'packages/contracts/src/Microsoft.WindowsDesktop.App/10.0.9/WindowsBase.dll':
     '3d66a11f26131646033579d285bc911364e788c176d2f6c0ec11f10d4ae52f85',
 };
 /** 以 SHA-256 固定夹具资源字节，供离线复用前完整性核对。
@@ -205,12 +205,12 @@ export async function clipboardModernRuntimeFixture(destination, reused) {
     for (const name of [
       'dotnet.exe',
       `host/fxr/${version}/hostfxr.dll`,
-      `shared/Microsoft.NETCore.App/${version}/coreclr.dll`,
-      `shared/Microsoft.NETCore.App/${version}/System.Private.CoreLib.dll`,
-      `shared/Microsoft.WindowsDesktop.App/${version}/System.Windows.Forms.dll`,
-      `shared/Microsoft.WindowsDesktop.App/${version}/PresentationFramework.dll`,
-      `shared/Microsoft.WindowsDesktop.App/${version}/PresentationCore.dll`,
-      `shared/Microsoft.WindowsDesktop.App/${version}/WindowsBase.dll`,
+      `packages/contracts/src/Microsoft.NETCore.App/${version}/coreclr.dll`,
+      `packages/contracts/src/Microsoft.NETCore.App/${version}/System.Private.CoreLib.dll`,
+      `packages/contracts/src/Microsoft.WindowsDesktop.App/${version}/System.Windows.Forms.dll`,
+      `packages/contracts/src/Microsoft.WindowsDesktop.App/${version}/PresentationFramework.dll`,
+      `packages/contracts/src/Microsoft.WindowsDesktop.App/${version}/PresentationCore.dll`,
+      `packages/contracts/src/Microsoft.WindowsDesktop.App/${version}/WindowsBase.dll`,
     ])
       proof.files[name] = sha256(await readFile(join(root, name)));
     await verifyFiles(root, proof);

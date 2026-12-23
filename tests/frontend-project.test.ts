@@ -7,11 +7,11 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { VMView } from '../server/model.ts';
-import type { Project } from '../server/workspaces.ts';
-import type { Request } from '../src/feature-shared.tsx';
-import { executeProjectAction } from '../src/project-action.ts';
-import { workspacePath, workspaceRequest } from '../src/workspace-request.ts';
+import type { VMView } from '../apps/controller/src/model.ts';
+import type { Project } from '../apps/controller/src/workspaces.ts';
+import type { Request } from '../apps/web/src/feature-shared.tsx';
+import { executeProjectAction } from '../apps/web/src/project-action.ts';
+import { workspacePath, workspaceRequest } from '../apps/web/src/workspace-request.ts';
 
 const vm = { id: 'test-vm', status: 'running' } as VMView;
 const project: Project = {

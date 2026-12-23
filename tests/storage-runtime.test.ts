@@ -10,8 +10,8 @@ import test from 'node:test';
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { HostRuntime } from '../server/host-runtime/index.ts';
-import { StorageRuntime, type StorageLease, type StorageRequest } from '../server/storage-runtime.ts';
+import { HostRuntime } from '../apps/controller/src/host-runtime/index.ts';
+import { StorageRuntime, type StorageLease, type StorageRequest } from '../apps/controller/src/storage-runtime.ts';
 
 /**
  * 中文功能：提供本组用例使用的执行、请求或启动入口，按受控状态生成结果、事件或失败。

@@ -1,6 +1,6 @@
 /** 验证报告的声明式能力和所有者准入。
  * Declare delivery capabilities, dependencies and owner-only admission. */
-import { definePlugin, pin, http } from '../../shared/plugin-protocol.ts';
+import { definePlugin, pin, http } from '../../packages/contracts/src/plugin-protocol.ts';
 export const manifest = definePlugin({
   id: 'delivery-reports',
   name: '验证报告',

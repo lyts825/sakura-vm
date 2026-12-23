@@ -7,10 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AppError } from '../server/model.ts';
-import { projectVersion } from '../server/workspaces.ts';
-import { projectIdentityPayload } from '../server/project-identity.ts';
-import { checkSyscallProfile } from '../server/syscall-profile.ts';
+import { AppError } from '../apps/controller/src/model.ts';
+import { projectVersion } from '../apps/controller/src/workspaces.ts';
+import { projectIdentityPayload } from '../apps/controller/src/project-identity.ts';
+import { checkSyscallProfile } from '../apps/controller/src/syscall-profile.ts';
 import { syscallIdentityFixture, syscallVmId, syscallProjectId, copySyscallProject } from './helpers/syscall-identity.ts';
 
 /**

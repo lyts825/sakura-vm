@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { HaWitness, type HaWitnessActions } from '../server/ha-witness-core.ts';
+import { HaWitness, type HaWitnessActions } from '../apps/controller/src/ha-witness-core.ts';
 
 const sourceHostId = randomUUID(), sourceVmId = randomUUID(), targetHostId = randomUUID();
 const plan = { sourceHostId, sourceVmId, targetHostId,

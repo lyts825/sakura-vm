@@ -11,14 +11,14 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import type { Machines } from '../server/machines.ts';
-import { X11Clipboard, x11ClipboardRequest } from '../server/x11-clipboard.ts';
-import { WaylandClipboard } from '../server/wayland-clipboard.ts';
-import { waylandAssetNames } from '../server/wayland-clipboard-assets.ts';
-import { x11AssetNames } from '../server/x11-clipboard-assets.ts';
-import { desktopControlProofSchema } from '../server/desktop-project-control.ts';
-import { defaultClipboardRule } from '../shared/clipboard-policy.ts';
-import type { X11ClipboardSession } from '../shared/x11-clipboard.ts';
+import type { Machines } from '../apps/controller/src/machines.ts';
+import { X11Clipboard, x11ClipboardRequest } from '../apps/controller/src/x11-clipboard.ts';
+import { WaylandClipboard } from '../apps/controller/src/wayland-clipboard.ts';
+import { waylandAssetNames } from '../apps/controller/src/wayland-clipboard-assets.ts';
+import { x11AssetNames } from '../apps/controller/src/x11-clipboard-assets.ts';
+import { desktopControlProofSchema } from '../apps/controller/src/desktop-project-control.ts';
+import { defaultClipboardRule } from '../packages/contracts/src/clipboard-policy.ts';
+import type { X11ClipboardSession } from '../packages/contracts/src/x11-clipboard.ts';
 
 const image = '/usr/bin/editor',
   hash = 'a'.repeat(64),

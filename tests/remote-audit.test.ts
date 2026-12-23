@@ -11,14 +11,14 @@ import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
-import { AuditLog, type AuditEvent } from '../server/audit.ts';
+import { AuditLog, type AuditEvent } from '../apps/controller/src/audit.ts';
 import {
   RemoteAuditLock,
   S3RemoteAuditStore,
   type RemoteAuditObject,
   type RemoteAuditStore,
   type RemoteAuditTarget,
-} from '../server/remote-audit.ts';
+} from '../apps/controller/src/remote-audit.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-remote-audit-'));
 assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep));

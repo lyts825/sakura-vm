@@ -5,7 +5,7 @@
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: pinned TLS replicates selected historical snapshot with verified receipt and idempotent retry; a mismatched remote checksum remains under review across retries.
  */
-const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../server/host-peers.ts').HostPeerDependencies>();
+const peerHandlers = new WeakMap<InstanceType<typeof HostPeers>, import('../apps/controller/src/host-peers.ts').HostPeerDependencies>();
 import { fakeVmNetwork } from './support/fake-vm-network.ts';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,17 +15,17 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
-import type { Engine } from '../server/runtime.ts';
+import type { Engine } from '../apps/controller/src/runtime.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-snapshot-network-'));
 process.env.SAKURA_DATA_DIR = root;
-const { Machines } = await import('../server/machines.ts');
-const { Bundles } = await import('../server/bundles.ts');
-const { HostPeers } = await import('../server/host-peers.ts');
-const { SnapshotReplications } = await import('../server/snapshot-replications.ts');
-const { createHostImportReceiver } = await import('../server/host-import-receiver.ts');
-const { createSchema, vmDir } = await import('../server/model.ts');
-const { createSshKey, seedIso } = await import('../server/seed.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { Bundles } = await import('../apps/controller/src/bundles.ts');
+const { HostPeers } = await import('../apps/controller/src/host-peers.ts');
+const { SnapshotReplications } = await import('../apps/controller/src/snapshot-replications.ts');
+const { createHostImportReceiver } = await import('../apps/controller/src/host-import-receiver.ts');
+const { createSchema, vmDir } = await import('../apps/controller/src/model.ts');
+const { createSshKey, seedIso } = await import('../apps/controller/src/seed.ts');
 after(() => rm(root, { recursive: true, force: true }));
 
 /**

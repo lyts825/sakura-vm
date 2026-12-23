@@ -1,6 +1,6 @@
-import type { PluginPageProps } from '../../src/plugin-client';
-import { FlowStudioPanel } from '../../src/FlowStudioPanel';
-import '../../src/plugin-fonts.css';
+import type { PluginPageProps } from '../../apps/web/src/plugin-client';
+import { FlowStudioPanel } from '../../apps/web/src/FlowStudioPanel';
+import '../../apps/web/src/plugin-fonts.css';
 const Page = ({ request, token }: PluginPageProps) => (
   <FlowStudioPanel request={request} accessEpoch={token} />
 );

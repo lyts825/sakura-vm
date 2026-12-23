@@ -12,18 +12,18 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
-import { Machines } from '../server/machines.ts';
-import type { Workspaces } from '../server/workspaces.ts';
-import { projectSchema } from '../server/workspaces.ts';
-import { ProjectTerminals, assertProjectTerminalsStopped } from '../server/project-terminals.ts';
-import { projectIdentityTask } from '../server/project-run-scope.ts';
-import { gpgAgentForwardInput, guestGpgForwardingReady, GpgAgentForwarder } from '../server/gpg-agent-forward.ts';
-import { OwnedGpgForward } from '../server/gpg-agent-host.ts';
-import { AppError } from '../server/model.ts';
+import { Machines } from '../apps/controller/src/machines.ts';
+import type { Workspaces } from '../apps/controller/src/workspaces.ts';
+import { projectSchema } from '../apps/controller/src/workspaces.ts';
+import { ProjectTerminals, assertProjectTerminalsStopped } from '../apps/controller/src/project-terminals.ts';
+import { projectIdentityTask } from '../apps/controller/src/project-run-scope.ts';
+import { gpgAgentForwardInput, guestGpgForwardingReady, GpgAgentForwarder } from '../apps/controller/src/gpg-agent-forward.ts';
+import { OwnedGpgForward } from '../apps/controller/src/gpg-agent-host.ts';
+import { AppError } from '../apps/controller/src/model.ts';
 import { syntheticGpgHostSnapshot } from './gpg-agent-fixture.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'sakura-gpg-forward-unit-'));
-const source = await readFile(new URL('../server/gpg-agent-broker.py', import.meta.url));
+const source = await readFile(new URL('../apps/controller/src/gpg-agent-broker.py', import.meta.url));
 await writeFile(join(root, 'broker.py'), source);
 await writeFile(join(root, 'manifest.json'), JSON.stringify({ version: 1, file: 'broker.py', size: source.length,
   sha256: createHash('sha256').update(source).digest('hex') }));

@@ -8,14 +8,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AppError } from '../shared/errors.ts';
-import { HostRuntime, withResourceContext, resourceContext } from '../server/host-runtime/index.ts';
-import { Machines } from '../server/machines.ts';
-import { ExecutionScope } from '../server/execution-scope.ts';
-import { VmLifetime, vmLifetime, registerVmBootProvider, vmBootProviders } from '../server/vm-lifetime.ts';
-import type { Live } from '../server/vm-state.ts';
+import { AppError } from '../packages/contracts/src/errors.ts';
+import { HostRuntime, withResourceContext, resourceContext } from '../apps/controller/src/host-runtime/index.ts';
+import { Machines } from '../apps/controller/src/machines.ts';
+import { ExecutionScope } from '../apps/controller/src/execution-scope.ts';
+import { VmLifetime, vmLifetime, registerVmBootProvider, vmBootProviders } from '../apps/controller/src/vm-lifetime.ts';
+import type { Live } from '../apps/controller/src/vm-state.ts';
 import { fakeVmNetwork } from './support/fake-vm-network.ts';
-import { withOperationCheck } from '../server/operation-context.ts';
+import { withOperationCheck } from '../apps/controller/src/operation-context.ts';
 
 /**
  * 中文功能：计算或提供本组用例需要的受控结果，供调用者继续执行或进行断言。

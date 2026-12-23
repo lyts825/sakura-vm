@@ -1,5 +1,5 @@
-import { definePlugin, pin } from '../../shared/plugin-protocol.ts';
-import { learningRoutes, learningHttp } from '../../shared/contracts/learning-routes.generated.ts';
+import { definePlugin, pin } from '../../packages/contracts/src/plugin-protocol.ts';
+import { learningRoutes, learningHttp } from '../../packages/contracts/src/contracts/learning-routes.generated.ts';
 export const manifest = definePlugin({
   id: 'learning-assets',
   name: '课件与镜像',

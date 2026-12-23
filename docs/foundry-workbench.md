@@ -88,7 +88,7 @@ node scripts/foundry.mjs import --workspace local --file environment.sakura-imag
 
 ## API 与运行边界
 
-9 个阶段使用 `/api/foundry-<阶段>` 的 GET/POST，查询参数为 `workspaceId`。阶段取值是 `sources`、`blueprints`、`depot`、`builders`、`sanitizers`、`checks`、`catalog`、`exchange` 和 `workbench`。路由要求已认证的 owner 会话。GET 返回阶段记录、可执行任务、计划、模板和当前空间未完成上传；POST 接受 [严格动作模型](../shared/contracts/foundry.ts)。
+9 个阶段使用 `/api/foundry-<阶段>` 的 GET/POST，查询参数为 `workspaceId`。阶段取值是 `sources`、`blueprints`、`depot`、`builders`、`sanitizers`、`checks`、`catalog`、`exchange` 和 `workbench`。路由要求已认证的 owner 会话。GET 返回阶段记录、可执行任务、计划、模板和当前空间未完成上传；POST 接受 [严格动作模型](../packages/contracts/src/contracts/foundry.ts)。
 
 计划有效期为 5 分钟，执行后立即消费；输入摘要变化会拒绝执行。读取租约为 15 分钟，分块上限 512 KiB。单镜像最多 32 GiB，虚拟容量最多 128 GiB，镜像库及已登记暂存预算合计 128 GiB，同时最多 32 个上传和 128 个读取租约。材料最多 2 GiB；蓝图最多 64 个包、20 条命令，内存 512–8192 MiB，临时实例期限 5–180 分钟。
 

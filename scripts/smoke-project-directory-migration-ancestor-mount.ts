@@ -30,23 +30,23 @@ assert.equal(originalProof.synced, true);
 assert.equal(originalProof.cases.length, 22);
 assert.ok(originalProof.cases.every((entry: { passed: boolean }) => entry.passed));
 assert.equal(
-  originalProof.sourceSha256['server/project-directory-migration.ts'],
+  originalProof.sourceSha256['apps/controller/src/project-directory-migration.ts'],
   '7e04af4f089dd33c891ef883f8b18b79cfa4e3b5a6b090bc990ad80672443de6',
 );
 assert.equal(
-  originalProof.finishedSourceSha256['server/project-directory-migration.ts'],
-  originalProof.sourceSha256['server/project-directory-migration.ts'],
+  originalProof.finishedSourceSha256['apps/controller/src/project-directory-migration.ts'],
+  originalProof.sourceSha256['apps/controller/src/project-directory-migration.ts'],
 );
 assert.equal(
   originalProof.sourceSha256['scripts/smoke-project-directory-migration.ts'],
   originalProof.finishedSourceSha256['scripts/smoke-project-directory-migration.ts'],
 );
 assert.equal(
-  originalProof.sourceSha256['server/project-run-scope.ts'],
+  originalProof.sourceSha256['apps/controller/src/project-run-scope.ts'],
   'e4912d581007eb6fcdb275d1e06db12ae11b03e363cae5ab8a1214c5668a2096',
 );
 assert.equal(
-  originalProof.finishedSourceSha256['server/project-run-scope.ts'],
+  originalProof.finishedSourceSha256['apps/controller/src/project-run-scope.ts'],
   'c6324e50cd9570dbf94b0e73330a4d07e44aec0da444fda25cc626995dd1bf93',
 );
 assert.equal(originalProof.vmStopped, true);
@@ -63,15 +63,15 @@ assert.equal(records[0].distro, 'debian');
 process.env.TEMP = process.env.TMP = parent;
 process.env.SAKURA_DATA_DIR = root;
 process.env.SAKURA_IMAGE_DIR = join(workspace, '.data', 'images');
-const { Machines } = await import('../server/machines.ts');
-const { createRuntime } = await import('../server/runtime.ts');
-const { Workspaces, projectSchema } = await import('../server/workspaces.ts');
-const { vmDir } = await import('../server/model.ts');
-const { ProjectIdentities, projectIdentitySources } = await import('../server/project-identity.ts');
-const { ProjectRunScopes } = await import('../server/project-run-scope.ts');
+const { Machines } = await import('../apps/controller/src/machines.ts');
+const { createRuntime } = await import('../apps/controller/src/runtime.ts');
+const { Workspaces, projectSchema } = await import('../apps/controller/src/workspaces.ts');
+const { vmDir } = await import('../apps/controller/src/model.ts');
+const { ProjectIdentities, projectIdentitySources } = await import('../apps/controller/src/project-identity.ts');
+const { ProjectRunScopes } = await import('../apps/controller/src/project-run-scope.ts');
 const { ProjectDirectoryMigrations, directoryMigrationHelper } =
-  await import('../server/project-directory-migration.ts');
-const { quote } = await import('../server/files.ts');
+  await import('../apps/controller/src/project-directory-migration.ts');
+const { quote } = await import('../apps/controller/src/files.ts');
 const assets = join(root, 'identity-sources');
 const source = await projectIdentitySources(assets);
 assert.equal(source.manifest.build, originalProof.identityBuild.build);
@@ -99,7 +99,7 @@ const proof: any = {
     'all 22 runtime checks passed and guest synced/stopped; source audit failed only for the recorded adapter SHA transition; never a frozen-source completion proof',
   helperSha256: createHash('sha256').update(directoryMigrationHelper).digest('hex'),
   sourceSha256: createHash('sha256')
-    .update(await readFile(join(workspace, 'server/project-directory-migration.ts')))
+    .update(await readFile(join(workspace, 'apps/controller/src/project-directory-migration.ts')))
     .digest('hex'),
   cases: [],
 };
@@ -231,7 +231,7 @@ try {
   proof.liveCount = machines.live.size;
   proof.finishedAt = new Date().toISOString();
   proof.finishedSourceSha256 = createHash('sha256')
-    .update(await readFile(join(workspace, 'server/project-directory-migration.ts')))
+    .update(await readFile(join(workspace, 'apps/controller/src/project-directory-migration.ts')))
     .digest('hex');
   proof.sourcesUnchanged = proof.finishedSourceSha256 === proof.sourceSha256;
   proof.passed =

@@ -5,12 +5,12 @@
  * Detailed scope (English): Public entry points include RuntimePanel, developmentSections. The scope covers UI interaction and state presentation for project runtime version selection and installation. Types, validation branches and cleanup paths define its data/behavior boundaries
  */
 import { useState } from 'react';
-import type { OperationResponse } from '../../shared/contracts/api-client.generated.ts';
-import '../../src/development.css';
-import type { FeatureProps } from '../../src/feature-shared';
-import { Feedback, JobLog, useAction, useRemote } from '../../src/feature-shared';
-import { formatDateTime } from '../../src/localization';
-import '../../src/features.css';
+import type { OperationResponse } from '../../packages/contracts/src/contracts/api-client.generated.ts';
+import '../../apps/web/src/development.css';
+import type { FeatureProps } from '../../apps/web/src/feature-shared';
+import { Feedback, JobLog, useAction, useRemote } from '../../apps/web/src/feature-shared';
+import { formatDateTime } from '../../apps/web/src/localization';
+import '../../apps/web/src/features.css';
 
 type RuntimeView = OperationResponse<'runtimes.legacy.get.vms.vmId.runtimes'>;
 

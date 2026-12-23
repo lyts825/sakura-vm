@@ -1,11 +1,11 @@
 /** 装配独立领域服务并通过严格契约处理请求。 */
-import type { PluginContext, PluginRoute } from '../../server/plugin-api.ts';
-import { sendJson } from '../../server/http-response.ts';
-import { httpRouteRequests } from '../../server/http-route-requests.ts';
-import { pluginResponseContracts } from '../../shared/contracts/plugin-route-responses.ts';
-import { appIdSchema } from '../../shared/contracts/app-runtime.ts';
-import { appAuthorize } from '../../server/app-http.ts';
-import { AppPackages } from '../../server/app-packages.ts';
+import type { PluginContext, PluginRoute } from '../../apps/controller/src/plugin-api.ts';
+import { sendJson } from '../../apps/controller/src/http-response.ts';
+import { httpRouteRequests } from '../../apps/controller/src/http-route-requests.ts';
+import { pluginResponseContracts } from '../../packages/contracts/src/contracts/plugin-route-responses.ts';
+import { appIdSchema } from '../../packages/contracts/src/contracts/app-runtime.ts';
+import { appAuthorize } from '../../apps/controller/src/app-http.ts';
+import { AppPackages } from '../../apps/controller/src/app-packages.ts';
 import { services } from './services.ts';
 import { services as deliveryReleases } from '../delivery-releases/services.ts';
 import { services as deliveryArtifacts } from '../delivery-artifacts/services.ts';
