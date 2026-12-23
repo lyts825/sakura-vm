@@ -61,7 +61,7 @@ try {
   await boot(vm.id);
   const installed = await machines.exec(
     vm.id,
-    'apk add --no-cache python3 iproute2 iptables ca-certificates && mkdir -p /workspace/app /workspace/regression/server /workspace/regression/tests',
+    'apk add --no-cache python3 iproute2 iptables ca-certificates && mkdir -p /workspace/app /workspace/regression/apps/controller/src /workspace/regression/tests',
     300000,
   );
   assert.equal(installed.code, 0, installed.stderr);

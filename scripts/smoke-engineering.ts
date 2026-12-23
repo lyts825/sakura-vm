@@ -109,7 +109,7 @@ try {
   console.log('Installing guest test tools');
   const install = await machines.exec(
     id,
-    'apk add --no-cache python3 tmux git coreutils iproute2 acl openssl nodejs npm tcpdump && mkdir -p /workspace/regression/server /workspace/regression/tests /workspace/app',
+    'apk add --no-cache python3 tmux git coreutils iproute2 acl openssl nodejs npm tcpdump && mkdir -p /workspace/regression/apps/controller/src /workspace/regression/tests /workspace/app',
     600000,
   );
   assert.equal(install.code, 0, install.stderr);
