@@ -98,7 +98,8 @@ export async function gpgAssetDirectory(root, directory, create) {
     '-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(aclScript, 'utf16le').toString('base64'),
   ], {
     input,
-    timeout: 30000,
+    // Hosted Windows runners can take longer to start a fresh PowerShell session.
+    timeout: process.env.GITHUB_ACTIONS === 'true' ? 90_000 : 30_000,
     env: {
       ...process.env,
       PSModulePath: join(shell, 'Modules'),
