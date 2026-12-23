@@ -546,11 +546,13 @@ test('unconfirmed backend close retains budget, uses the original handle and ign
     await pin.call('qmp', { binary, execute: 'query-version', args: {} });
     const id = pin.resources().backend!;
     await assert.rejects(pin.terminate(), { code: 'HOST_PROCESS_CLEANUP_PENDING' });
-    assert.equal(used(runtime), 1);
     assert.equal(
       runtime.snapshot().resources.find((resource) => resource.id === id)?.state,
       'cleanup-pending',
     );
+    // Confirm the worker's asynchronous exit while the backend is still pending.
+    await eventually(() => used(runtime) === 1);
+    assert.equal(used(runtime), 1);
     original.emit('exit', 0, null);
     const kills = original.kills;
     await assert.rejects(pool.retryCleanup(id), { code: 'HOST_PROCESS_CLEANUP_PENDING' });
