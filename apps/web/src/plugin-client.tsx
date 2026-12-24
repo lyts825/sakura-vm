@@ -32,7 +32,7 @@ type ClientProps = {
   developmentSections: FeatureProps;
 };
 type ClientModule = { [Kind in keyof ClientProps]?: Record<string, ComponentType<ClientProps[Kind]>> };
-const entries = import.meta.glob<ClientModule>('../plugins/*/client.tsx');
+const entries = import.meta.glob<ClientModule>('../../../plugins/*/client.tsx');
 const components = new Map<string, { lifetime: string; value: ComponentType<any> }>();
 
 // 缓存既看界面贡献标识也看寿命；同一寿命保持组件引用稳定，换代/重试才新建 lazy 对象。
@@ -77,7 +77,7 @@ export function embeddedPluginComponent<Props extends object>(owner: string, id:
  */
 function component<Kind extends keyof ClientProps>(owner: string, kind: Kind, id: string, lifetime: string) {
   return cachedComponent<ClientProps[Kind]>(`${owner}:${kind}:${id}`, lifetime, /** 中文：为按权限寿命缓存和懒加载插件界面贡献构造包含 default 的局部数据对象，字段取自本次输入和明确默认值，供后续表单或状态流程使用 | English: Build a local data object containing default for Caching and lazily loading plugin UI contributions by authority lifetime, using current inputs/explicit defaults for subsequent form/state processing | 中文：结果：包含 default 的对象，字段供调用者读取状态或调用操作 | English: Result: an object containing default for caller state reads/operations */ async () => {
-    const load = entries[`../plugins/${owner}/client.tsx`];
+    const load = entries[`../../../plugins/${owner}/client.tsx`];
     if (!load) throw new Error(`插件 ${owner} 缺少界面入口`);
     const entry = await load();
     const Component = entry[kind]?.[id];

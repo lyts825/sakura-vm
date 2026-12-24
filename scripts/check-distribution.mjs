@@ -400,8 +400,21 @@ if (!singleAppEntry) throw new Error('Single-app window bundle is missing');
 await stat(join(root, 'dist', 'assets', singleAppEntry));
 const entry = /src="\/assets\/([^/" ]+\.js)"/.exec(html)?.[1];
 if (!entry) throw new Error('Frontend entry bundle is missing');
-const bytes = (await stat(join(root, 'dist', 'assets', entry))).size;
+const frontendEntry = await readFile(join(root, 'dist', 'assets', entry));
+const bytes = frontendEntry.length;
 if (bytes > 450_000) throw new Error(`Frontend entry exceeds 450 KB: ${bytes}`);
+// Check the loader keys because Rollup can merge plugins that re-export the same chunk.
+const bundledClients = new Set(Array.from(
+  frontendEntry.toString('utf8').matchAll(/["'](?:\.\.\/)+plugins\/([^/"']+\/client\.tsx)["']\s*:/g),
+  ([, client]) => client,
+));
+const pluginClients = (await readdir(join(root, 'plugins'), { recursive: true }))
+  .map(file => file.replaceAll('\\', '/'))
+  .filter(file => /^[^/]+\/client\.tsx$/.test(file));
+for (const client of pluginClients) {
+  if (!bundledClients.has(client))
+    throw new Error(`Plugin client is missing from the frontend build: ${client}`);
+}
 // Vite records all static imports. Count the transitive graph once per page; lazy chunks are excluded.
 const frontendManifest = JSON.parse(await readFile(join(root, 'dist', '.vite', 'manifest.json'), 'utf8'));
 /** 从 Vite manifest 找到页面入口并递归静态依赖，核对固定 assets 路径/文件并统计首屏资源预算。

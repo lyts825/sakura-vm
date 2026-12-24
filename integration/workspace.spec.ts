@@ -94,8 +94,10 @@ test('compiled controller: VM lifecycle, plugin panels, restart recovery and ret
     expect(applied.plan.state).toBe('applied');
     await page.goto(backend.origin);
     await expect(page.locator('.terminal-session')).toContainText('SSH 已连接', { timeout: terminalPreparation });
+    // The first project command on Windows TCG also waits for guest task setup.
+    const commandTimeout = software && process.platform === 'win32' ? 240 : 120;
     const executed = await backend.request(`/vms/${vm.id}/exec`, 'POST', {
-      command: 'printf browser-real > /workspace/browser.txt; cat /workspace/browser.txt', timeoutSeconds: 120,
+      command: 'printf browser-real > /workspace/browser.txt; cat /workspace/browser.txt', timeoutSeconds: commandTimeout,
     }, 360_000);
     expect(executed.stdout).toBe('browser-real');
     await page.getByRole('tab', { name: '文件', exact: true }).click();

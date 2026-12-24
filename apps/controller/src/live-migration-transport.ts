@@ -169,6 +169,26 @@ async function waitFor(source: MigrationQmp, command: 'query-block-jobs' | 'quer
   throw new Error(`${command} timed out`);
 }
 
+/** The receiver can still be applying state after the sender reports completion. */
+async function waitForRunningTarget(target: MigrationQmp, timeoutMs: number) {
+  const deadline = performance.now() + timeoutMs;
+  let lastStatus = 'unknown';
+  for (let remaining = timeoutMs; remaining > 0; remaining = Math.ceil(deadline - performance.now())) {
+    try {
+      const { running, status } = readStatus(await target('query-status', undefined, Math.min(5000, remaining)));
+      if (running === true && status === 'running') return;
+      if (running !== false || (status !== 'inmigrate' && status !== 'finish-migrate'))
+        throw new Error(`Target QEMU did not resume after migration: ${status || 'unknown'}`);
+      lastStatus = status;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | null)?.code !== 'ECONNRESET') throw error;
+      lastStatus = 'connection reset';
+    }
+    await delay(Math.min(200, Math.max(0, deadline - performance.now())));
+  }
+  throw new Error(`Target QEMU did not resume before the migration deadline: ${lastStatus}`);
+}
+
 /** QEMU pre-copy plus NBD disk mirroring over local ports; caller owns secure tunneling and a durable fence. */
 /**
  * 入口 / Entry: migrateQemuWithMirroredDisk.
@@ -339,9 +359,9 @@ export async function migrateQemuWithMirroredDisk(input: MirroredMigrationOption
         throw new Error(`Migration failed after fencing: ${state.errorDesc || state.status}`);
       return state.status === 'completed';
     }, timeout);
-    if (readStatus(await target('query-status')).running !== true ||
-        readStatus(await source('query-status')).running !== false)
-      throw new Error('QEMU source/target state is inconsistent after migration');
+    await waitForRunningTarget(target, Math.min(timeout, 15_000));
+    if (readStatus(await source('query-status')).running !== false)
+      throw new Error('Source QEMU is still running after migration');
     return { sourceStopped: true, targetRunning: true, fenced: true } as const;
   } catch (error) {
     // Once fencing begins, a rollback could let both copies write. Leave both
