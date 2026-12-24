@@ -270,12 +270,13 @@ test('failure backoff delays a coalesced retry and success resets diagnostics', 
  * 结果：没有显式结果值；调用者观察执行完成、状态变化或异常。
  * Result: No explicit result value; callers observe completion, state changes or an exception.
  * 验证场景 / Scenario: late wakeups skip or run at most one catchup instead of replaying every missed tick
- * 协作入口 / Collaborators: `scheduler.register`, `performance.now`, `delay`, `assert.equal`.
+ * 协作入口 / Collaborators: `scheduler.register`, `t.mock.timers`, `setImmediate`, `assert.equal`.
  * 检查边界 / Checked boundaries: `assert.equal(skipped, 0)`; `assert.equal(caught, 1)`.
  * 设计思路：将结果验证与 `finally` 收尾分离，正常完成和失败都经过相同收尾入口。
  * Design: Separate result verification from finally-based finalization so success and failure share the same finalization entry.
  */
-test('late wakeups skip or run at most one catchup instead of replaying every missed tick', async () => {
+test('late wakeups skip or run at most one catchup instead of replaying every missed tick', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
   const scheduler = new Scheduler(); let skipped = 0, caught = 0;
   scheduler.register({ owner: 'test:missed-skip', label: 'Skip missed ticks', intervalMs: 10, catchUp: 'skip',
     /**
@@ -298,8 +299,8 @@ test('late wakeups skip or run at most one catchup instead of replaying every mi
      */
     run: async () => { caught++; } });
   try {
-    const until = performance.now() + 65; while (performance.now() < until) { /* simulate a suspended event loop */ }
-    await delay(1);
+    t.mock.timers.tick(65);
+    await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(skipped, 0); assert.equal(caught, 1);
     assert.ok(scheduler.snapshot().every((view) => view.skipped >= 5));
   } finally { await scheduler.close(); }
