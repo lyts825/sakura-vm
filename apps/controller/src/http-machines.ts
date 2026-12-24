@@ -23,6 +23,7 @@ import { captureOperationCheck } from './operation-context.ts';
 import { withResourceContext } from './host-runtime/context.ts';
 import { sendJson as send } from './http-response.ts';
 import { APP_VERSION } from '../../../packages/contracts/src/version.ts';
+import aponiaPackage from '../../../.vendor/aponia/package.json' with { type: 'json' };
 
 export type MachineApiContext = {
   machines: Machines;
@@ -80,7 +81,7 @@ export function createMachineApi(context: MachineApiContext) {
    * 功能：处理注册方交给此闭包的异步分支，执行下述状态更新、结果构造或失败处理（current continuation）。
    * Purpose: Handles the asynchronous branch supplied by its registrant, performing the state updates, result construction or failure handling below (current continuation).
    * 输入 / Inputs: req: IncomingMessage; res: ServerResponse; url: URL
-   * 输出 / Returns: Promise<boolean>；结果来自 / values from `send(res, { name: 'Sakura', version: APP_VERSION, engine: engine.version, posixloom: '0.1.0', nativeHost: Boolean(engine.runt…`; `send(res, await machines.storagePools.view())`; `send( res, await machines.storagePools.run( undefined, storagePoolInput.parse(await authorizedBody(req)), 'run', ), )`.
+   * 输出 / Returns: Promise<boolean>；结果来自 / values from `send(res, { name: 'Sakura', version: APP_VERSION, engine: engine.version, aponia: aponiaPackage.version, nativeHost: Boolean(engine.runt…`; `send(res, await machines.storagePools.view())`; `send( res, await machines.storagePools.run( undefined, storagePoolInput.parse(await authorizedBody(req)), 'run', ), )`.
    * 副作用 / Effects: `send`; `machines.create`; `machines.update`; `machines.delete`; `machines.start`.
    * 拒绝 / Refusals: 条件 / conditions `route[1] === 'vms' && route[2]`; `route.length === 4 && route[3] === 'usb-hotplug'`; 异常 / errors `new AppError('不支持此方法', 405)`.
    * 收尾：退出 try 区域时始终执行 `operation.dispose();`；这些步骤也适用于异常退出。
@@ -94,7 +95,7 @@ export function createMachineApi(context: MachineApiContext) {
         name: 'Sakura',
         version: APP_VERSION,
         engine: engine.version,
-        posixloom: '0.1.0',
+        aponia: '0.2.0',
         nativeHost: Boolean(engine.runtime.findNativeHost()),
         hostname: hostname(),
         platform: process.platform,

@@ -12,11 +12,11 @@ import { syncBuiltinESMExports } from 'node:module';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
-import { runViaNativeHost } from '../.vendor/posixloom/dist/src/core/process/native.js';
+import { runViaNativeHost } from '../.vendor/aponia/dist/src/core/process/native.js';
 import {
   encodeNativeFrame,
   NATIVE_MAX_FRAME_BYTES,
-} from '../.vendor/posixloom/dist/src/core/process/protocol.js';
+} from '../.vendor/aponia/dist/src/core/process/protocol.js';
 
 for (const receipt of [false, true])
   /**

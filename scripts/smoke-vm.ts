@@ -1,5 +1,5 @@
-/** 烟雾验收：验证PosixLoom/QEMU 真实实例启动、来宾命令与生命周期。
- * Smoke acceptance for real PosixLoom/QEMU boot, guest commands and VM lifecycle. */
+/** 烟雾验收：验证Aponia/QEMU 真实实例启动、来宾命令与生命周期。
+ * Smoke acceptance for real Aponia/QEMU boot, guest commands and VM lifecycle. */
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
@@ -18,7 +18,7 @@ const { freePort } = await import('../apps/controller/src/qmp.ts');
 await mkdir('artifacts', { recursive: true });
 const log = createWriteStream('artifacts/vm-smoke.log', { flags: 'a' });
 const engine = await createRuntime();
-console.log('ENGINE', engine.version, 'via PosixLoom', engine.runtime.info().nativeHost);
+console.log('ENGINE', engine.version, 'via Aponia', engine.runtime.info().nativeHost);
 const machines = new Machines(engine);
 const desktops = new Desktops(machines);
 const testDesktop = process.env.SAKURA_TEST_DESKTOP === '1';

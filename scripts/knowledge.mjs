@@ -52,7 +52,7 @@ node scripts/knowledge.mjs import inspect --file handover.knowledge
 node scripts/knowledge.mjs import accept --input acceptance.json
 node scripts/knowledge.mjs verify --file handover.knowledge
 领域：sources、extract、index、evidence、entries、documents、reviews、publish、exchange、workbench。
-方法与严格输入见 docs/knowledge-studio.md。create/revise/readPinned/compare/archive 等逐方法调用真实领域服务。
+create/revise/readPinned/compare/archive 等逐方法调用真实领域服务。
 认证：SAKURA_TOKEN 或 --token；地址默认 http://127.0.0.1:7337。
 verify 为纯离线复核，不需要 token、VM 或构建。`);
     return;

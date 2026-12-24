@@ -1,9 +1,9 @@
 {
   "name": "sakura-vm",
-  "version": "2.12.23",
+  "version": "2.12.24",
   "private": true,
   "type": "module",
-  "description": "A WSL-inspired local Linux workspace, powered by PosixLoom and QEMU",
+  "description": "A WSL-inspired local Linux workspace, powered by Aponia and QEMU",
   "engines": {
     "node": ">=22.12.0"
   },

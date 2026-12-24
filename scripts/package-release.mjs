@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { copyReleaseBuild, releaseTarget, seventhGuideFiles, supportsControllerIpc, writeReleaseManifest } from './release-manifest.mjs';
+import { copyReleaseBuild, releaseTarget, supportsControllerIpc, writeReleaseManifest } from './release-manifest.mjs';
 import {checkSeventhDistribution} from './check-seventh-distribution.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -68,9 +68,8 @@ for (const file of [
   'setup.mjs',
   'download-asset.mjs',
   'qemu-tools.mjs',
-  'patch-posixloom-process.mjs',
-  'patches/posixloom-process.json',
-  'patches/posixloom-environment.json',
+  'patch-aponia-process.mjs',
+  'patches/aponia-process.json',
   'network-client.mjs',
   'versions.mjs',
   'cli.mjs',
@@ -136,33 +135,6 @@ for (const file of [
 // Help uses only built-in Node modules, so validate all aliases before installing dependencies.
 const seventhHelp=spawnSync(process.execPath,['--input-type=module','--eval',"import {seventhCli,seventhAliases} from './scripts/seventh-cli.mjs';for(const alias of seventhAliases){const value=await seventhCli(alias,['help']);if(!value?.help?.includes('run-template'))throw new Error(alias+' help unavailable');}console.log('20 seventh CLIs checked');"],{cwd:output,encoding:'utf8',windowsHide:true,env:{...process.env,NODE_OPTIONS:''}});
 if(seventhHelp.status!==0)throw new Error('第七批纯 Node CLI 不可用：'+(seventhHelp.stderr||seventhHelp.error?.message||seventhHelp.status));
-await cp(join(root, 'docs', 'delivery-cli.md'), join(output, '.sakura-server', 'docs', 'delivery-cli.md'));
-for (const file of [
-  'foundry-workbench.md',
-  'app-runtime-pack.md',
-  'data-lab.md',
-  'integration-lab.md',
-  'resilience-lab.md',
-  'knowledge-studio.md',
-  'supply-audit.md',
-  'localization-studio.md',
-  'incident-desk.md',
-  'suite-capacity.md',
-  ...seventhGuideFiles(manifest.version),
-]) {
-  const destination = join(output, '.sakura-server', 'docs', file);
-  if (file === 'release-2.12.12.md') {
-    // 源码说明和运行包 README 位于不同层级，只调整包内的安装入口。
-    // Source notes and the installed README have different roots; adapt only the packaged installation link.
-    const note = await readFile(join(root, 'docs', file), 'utf8');
-    const sourceHint = '按[快速启动](../README.md#快速启动)构建基础工作空间';
-    if (note.split(sourceHint).length !== 2)
-      throw new Error('2.12.12 版本说明的安装入口已改变，请核对运行包链接');
-    await writeFile(destination, note.replace(sourceHint, '按[运行包安装说明](../../README.md)准备运行环境'));
-  } else {
-    await cp(join(root, 'docs', file), destination);
-  }
-}
 const copied = await checkSeventhDistribution(output);
 if (copied.target.platform !== target.platform || copied.target.architecture !== target.architecture)
   throw new Error('打包期间构建目标发生变化，请重新构建');
@@ -229,7 +201,7 @@ const readme = [
   'npm start',
   '```',
   '',
-  '`setup` 准备固定版本的 PosixLoom 和 Alpine 基础镜像。',
+  '`setup` 准备固定版本的 Aponia 和 Alpine 基础镜像。',
   windows ? 'Windows 默认下载并提取便携 QEMU。已有安装时可设置 `SAKURA_QEMU_DIR` 指向三个 QEMU 程序所在的目录。'
     : '需要可执行的 `qemu-system-x86_64`、`qemu-img` 和 `qemu-io`。可设置 `SAKURA_QEMU_DIR` 选择安装目录，Linux 默认也会查找系统 `PATH`。',
   ...(windows ? ['已配置 Linux QEMU、swtpm、virtiofsd 和 OVMF 的 WSL 发行版时，可运行 `npm run check:wsl` 和 `npm run start:wsl`。这个后端使用 Linux 数据目录，Windows 原生插件需要在 Windows 后端运行。'] : []),
@@ -239,17 +211,17 @@ const readme = [
   windows ? '本包包含 Windows x64 原生训练、求解和文档提取运行时，位于 `.sakura-server/assets/seventh-creation/`。工具使用无网络能力的 AppContainer 和 Job。'
     : '第七批原生训练、求解和文档提取操作需要 Windows x64 运行包和 Windows 宿主。',
   '查看运行包目标并离线核对第七批资源可运行 `node scripts/check-seventh-distribution.mjs`。离线校验可在其他平台执行。',
-  '四个 VM 包先显式导入已预备的独立 Alpine x86_64 qcow2：`npm run sakura -- extension-forge image-import <prepared.qcow2>`。导入仅核验并登记原镜像字节，首个 VM 任务另核验客户机实际工具。运行模板用 `--image <返回的镜像 SHA-256> --seconds 120`。镜像至少须有 SSH、Python 3 和 cgroup v2；扩展编译另需 clang、LLD 的 wasm32 目标。工具实际版本保存在执行回执。运行包不含本地测试镜像，不会自动联网安装 VM 工具。每个 profile 全局最多 1 个活动或未核销会话。新安装的完整准备步骤见 `.sakura-server/docs/seventh-tool-images.md`。',
+  '四个 VM 包先显式导入已预备的独立 Alpine x86_64 qcow2：`npm run sakura -- extension-forge image-import <prepared.qcow2>`。导入仅核验并登记原镜像字节，首个 VM 任务另核验客户机实际工具。运行模板用 `--image <返回的镜像 SHA-256> --seconds 120`。镜像至少须有 SSH、Python 3 和 cgroup v2；扩展编译另需 clang、LLD 的 wasm32 目标。工具实际版本保存在执行回执。运行包不含本地测试镜像，不会自动联网安装 VM 工具。每个 profile 全局最多 1 个活动或未核销会话。',
   '镜像上传中断后先运行 `image-imports`，用 `image-import <原文件> --resume <原上传 ID>` 继续。明确放弃用 `image-discard <原上传 ID>`。任务原计划可用领域 `status`、`reconcile` 查询，执行不自动重放。退出码 0 为操作完成，1 为已知失败，2 为输入或传输失败，3 为不确定或不支持，4 为清理未确认；用户中断沿用 130。',
   '第七批交接封套最大 64 MiB。离线核验可运行 `node scripts/seventh-verify.mjs <packId> <交接.zip>`，无需启动宿主服务。离线校验验证封套和材料完整性，外来结果、身份和旧批准仍作为外部参考，不能直接成为本地执行通过。',
-  '可分别启用 foundry（9 个插件）、app-runtime（9 个插件）和 data-lab（10 个插件）。三个包分别完成镜像制作、应用部署维护和数据实验，互不要求安装对方。纯 Node CLI 入口为 npm run foundry -- help、npm run app-runtime -- help、npm run data -- help；完整使用指南随包保存在 .sakura-server/docs/foundry-workbench.md、app-runtime-pack.md 和 data-lab.md。依赖准备与实际执行均由用户显式提交。',
+  '可分别启用 foundry（9 个插件）、app-runtime（9 个插件）和 data-lab（10 个插件）。三个包分别完成镜像制作、应用部署维护和数据实验，互不要求安装对方。纯 Node CLI 入口为 npm run foundry -- help、npm run app-runtime -- help、npm run data -- help。依赖准备与实际执行均由用户显式提交。',
   '',
-  '也可分别启用 integration-lab（11 个插件）、resilience-lab（10 个插件）和 knowledge-studio（10 个插件），完成接口联调、隔离副本故障演练和材料整理与引用发布。CLI 入口为 npm run integration -- help、npm run resilience -- help、npm run knowledge -- help；使用指南为 .sakura-server/docs/integration-lab.md、resilience-lab.md 和 knowledge-studio.md。故障演练需通过本机监管实测，Windows x64 以外的平台明确拒绝；知识上传与检索无需创建虚拟机。',
-  '启用 `delivery` 插件包并重启后，可在本目录运行 `npm run delivery -- help`。CLI 使用随包的受管网络入口和运行依赖，不需要源码、TypeScript、tsx 或开发依赖。设置 `SAKURA_TOKEN` 后，显式传入 `--vm` 和 `--project`，通过本机服务保存定义、捕获输入、运行构建及分块导入导出交付包。完整步骤见 `.sakura-server/docs/delivery-cli.md`。CLI 不自动启用插件、执行包内命令或发布外部系统。',
-  '统一网络运行时属于基础设施，始终启用。宿主 TCP/DNS 使用有界 Node worker 池；VM 使用单独的 Node worker 与无客户机 CPU 的 QEMU user/slirp 后端。默认最多 4 个宿主 worker、2 个 VM worker 及其最多 2 个 QEMU 网络进程，不需要管理员权限或额外网络驱动。每个 VM 固定在一个 worker；该 worker 故障会停止受影响的 VM，不自动重放连接。配置、诊断接口、退出顺序及限制见 `.sakura-server/docs/network-runtime.md`。',
+  '也可分别启用 integration-lab（11 个插件）、resilience-lab（10 个插件）和 knowledge-studio（10 个插件），完成接口联调、隔离副本故障演练和材料整理与引用发布。CLI 入口为 npm run integration -- help、npm run resilience -- help、npm run knowledge -- help。故障演练需通过本机监管实测，Windows x64 以外的平台明确拒绝；知识上传与检索无需创建虚拟机。',
+  '启用 `delivery` 插件包并重启后，可在本目录运行 `npm run delivery -- help`。CLI 使用随包的受管网络入口和运行依赖，不需要源码、TypeScript、tsx 或开发依赖。设置 `SAKURA_TOKEN` 后，显式传入 `--vm` 和 `--project`，通过本机服务保存定义、捕获输入、运行构建及分块导入导出交付包。CLI 不自动启用插件、执行包内命令或发布外部系统。',
+  '统一网络运行时属于基础设施，始终启用。宿主 TCP/DNS 使用有界 Node worker 池；VM 使用单独的 Node worker 与无客户机 CPU 的 QEMU user/slirp 后端。默认最多 4 个宿主 worker、2 个 VM worker 及其最多 2 个 QEMU 网络进程，不需要管理员权限或额外网络驱动。每个 VM 固定在一个 worker；该 worker 故障会停止受影响的 VM，不自动重放连接。',
   '升级注意：旧网络后端的内存快照因运行时指纹变化不能恢复；磁盘快照保持兼容。远程审计现在须向服务显式提供 AWS_ACCESS_KEY_ID、AWS_SECRET_ACCESS_KEY，以及临时凭据所需的 AWS_SESSION_TOKEN，不再自动调用 AWS 默认 IAM/元数据凭据链。',
-  '独立第三节点可运行 `npm run ha:witness -- --preflight <config.json>` 检查见证配置，再运行 `npm run ha:witness -- <config.json>`；见证入口随活动版本切换，完整性失败时拒绝启动。部署说明和配置模板位于 `.sakura-witness/docs/ha-external-drill.md`，systemd 示例位于 `.sakura-witness/scripts/ha-witness.service.example`；这些文件均纳入运行包摘要。',
-  '见证状态升级、配置更换及从备份恢复使用 `--migrate`、`--reconfigure` 和 `--recover`，要求新的备份和回执路径；具体参数及恢复封锁流程见 `.sakura-witness/docs/ha-witness-maintenance.md`。恢复后先核对并退役全部历史副本，再放行来源；启用自动回切时，在来源应用健康和流量确认后完成。',
+  '独立第三节点可运行 `npm run ha:witness -- --preflight <config.json>` 检查见证配置，再运行 `npm run ha:witness -- <config.json>`；见证入口随活动版本切换，完整性失败时拒绝启动。配置模板位于 `.sakura-witness/docs/ha-witness-config.example.json`，systemd 示例位于 `.sakura-witness/scripts/ha-witness.service.example`；这些文件均纳入运行包摘要。',
+  '见证状态升级、配置更换及从备份恢复使用 `--migrate`、`--reconfigure` 和 `--recover`，要求新的备份和回执路径。恢复后先核对并退役全部历史副本，再放行来源；启用自动回切时，在来源应用健康和流量确认后完成。',
   '演练：`npm run ha:witness -- --drill-plan <config.json> <sourceVmId> --output <new-plan.json>`，再运行 `npm run ha:witness -- --observe <config.json> --plan <new-plan.json> --output <new-observations.jsonl>`。工具只读取接口、生成计划与记录，不执行故障注入，不将接口记录视为物理节点独立的证明。',
   '浏览器扩展位于 `browser-extension`，可在 Chromium/Chrome 的扩展程序页加载已解压的扩展程序；需在 Sakura 中启用账户模式并由管理员配对。',
   ...(windows ? [
@@ -265,7 +237,7 @@ const readme = [
   '能力中心的 SSH Agent 转发每次需明确提交 command、confirmed=true 和 1–300 秒时限；命令与确认不能保存为默认配置。宿主需运行 SSH Agent，客户机需 OpenSSH 客户端、系统 Python、真实 cgroup v2 与 Linux pidfd。命令使用项目账号、独立 home 和网络，通过受保护正文执行；固定 broker 和摘要清单随包提供。每条任务有独立入口与宿主连接，直接请求核对账号及完整任务域，原 SSH 监听保持私有权限。命令结束、超时或取消后确认域和资源清理再核销账号票据；未确认时保留原记录、具体错误码与待关闭连接供恢复，不关闭另一任务或宿主 Agent 守护进程。转发可请求密钥签名，提交前须确认命令及依赖可信，私钥不会复制到客户机。',
   ...(windows ? [
     '能力中心的 GPG Agent 转发也每次明确提交 command、confirmed=true 与 1–300 秒时限，并以项目账号和受保护正文执行。Windows x64 宿主需已有原生 GnuPG extra socket，固定文件/ACL/原进程身份并在发送 nonce 前保存 helper 回执；Unix/MSYS socket及命名管道当前明确拒绝。客户机需 GnuPG、系统 Python、cgroup v2、pidfd 和允许 remote Unix 转发的 sshd。每条任务有独立的项目 GNUPGHOME，需导入公钥；示例用 --no-autostart，Shell 命令自行决定调用参数。取消和退出先确认域、宿主连接与准确临时资源清理，再核销账号票据。失败保留原回执和错误码，重载不从丢失的内存登记推断已关闭，宿主 Agent 与私钥不由此入口管理。',
-    '复制或解压后，Windows GPG 中继可能继承额外写权限。请用 2.12.21 或更新版本的更新工具重新暂存。详见 `.sakura-server/docs/self-update.md` 中的“Windows 中继权限”。',
+    '复制或解压后，Windows GPG 中继可能继承额外写权限。请用 2.12.21 或更新版本的更新工具重新暂存。',
   ] : []),
   '既有 root 属主目录需由项目所有者在已保存的配置中预览迁移计划，核对后明确应用；缺失目录不会自动创建，链接、其他项目重叠和跨挂载拒绝。迁移中断或绑定确认失联时保留原计划重试，读取不自动迁移。待清理或状态未确认时拒绝覆盖配置；旧 root/tmux 运行先按原归属停止。客户机热目录满 1,024 张票据时，每批自动归档最多 512 张本次 boot 已关闭且任务域无进程的完整回执，允许继续运行新任务；归档旧 ID 仍拒绝重放，查询与重复关闭不重新占用热目录。归档按 UUID 前两位分桶，每桶最多 4,096 项；容量或写入核对失败保留原票据，须先完成原清理或排查具体错误。账号限制仅涵盖已接通的项目入口，显式管理员命令、特权代理与客户机 root 仍有其他权限路径。共享及私有项目可在空目录首次检出 Git：系统固定 smart-HTTP 代理只下载对象，项目 UID 在原网络内核对 bundle 和默认分支并检出；已有仓库不自动更新。Git 只读认证在已应用网络档案中单独配置，凭据不进入 Git 参数、项目环境和日志。取消或失败按原 boot、任务与准确资源核对清理，未确认保留记录。',
   '认证 npm/pip 仓库在网络档案中按管理器设置下载端点、认证方式和另存的只读私密配置名称，预览并应用后用于共享预取。独占 SFTP 临时文件与有界回环代理限定凭证范围，不加载项目下载配置；认证 npm 需要第 2/3 版完整锁文件，pip 需要 HTML Simple 索引和二进制 wheel，安装继续在项目网络中离线执行。',

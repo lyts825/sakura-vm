@@ -36,6 +36,9 @@ id_ed25519
 *.key
 *.pem
 
+# Host environment patch retained for local reference after the Aponia upgrade.
+/scripts/patches/posixloom-environment.json
+
 # Local verification only; tracked CI tests keep their existing paths.
 /tests/*.local.*
 /tsconfig.tsbuildinfo
@@ -130,3 +133,13 @@ id_ed25519
 /docs/temporal-data-studio-pack-design.md
 /docs/test-data-studio-pack-design.md
 /docs/unfinished-features.md
+
+# Local development documentation.
+/development-docs/
+/CHANGELOG.md
+/docs/**/*.md
+/docs/**/*.mdx
+/docs/**/*.rst
+/docs/**/*.adoc
+/apps/web/src/assets/fonts/README.md
+/native/seventh-creation-sandbox/README.md

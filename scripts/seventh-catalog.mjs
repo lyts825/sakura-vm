@@ -1,9 +1,11 @@
 /** 从已审阅的第七批成员设计生成显式目录；运行包不读取设计文档。 */
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+const archive = resolve(process.env.SAKURA_DEVELOPMENT_DOCS || 'development-docs');
 const ids = ['data-quality-studio','lineage-atlas','entity-resolution-studio','temporal-data-studio','geospatial-studio','graph-insight-studio','experiment-planner','feature-engineering-studio','classical-training-lab','constraint-solver-studio','document-extraction-studio','design-system-studio','form-flow-studio','notification-template-studio','schedule-semantics-lab','extension-authoring-studio','dependency-resolution-studio','protocol-state-lab','replica-sync-lab','service-virtualization-studio'];
 const packs=[];
 for(const [index,id] of ids.entries()) {
-  const text=await readFile(new URL('../docs/'+id+'-pack-design.md',import.meta.url),'utf8');
+  const text=await readFile(join(archive, 'workspace', 'docs', id+'-pack-design.md'),'utf8');
   const section=text.split(/^## 2\.[^\n]*$/m)[1].split(/^## 3\./m)[0];
   const members=section.split('\n').filter(l=>/^\|\s*`[a-z]/.test(l)).map(line=>{
     const c=line.split('|').slice(1,-1).map(s=>s.trim());
@@ -23,7 +25,7 @@ await writeFile(new URL('../packages/contracts/src/seventh-catalog.json',import.
 const membersGuide=[
   '# 第七批插件成员目录',
   '',
-  '本目录由 `scripts/seventh-catalog.mjs` 从正式成员表生成，与运行目录共用输入，共 20 个包、285 个内部插件。每行列出独立所有者、领域职责、专有方法与直接必需依赖。包的操作流程及实际容量边界见[使用指南](seventh-plugin-packs.md)。',
+  '本目录由 `scripts/seventh-catalog.mjs` 从正式成员表生成，与运行目录共用输入，共 20 个包、285 个内部插件。每行列出独立所有者、领域职责、专有方法与直接必需依赖。包的操作流程及实际容量边界见[使用指南](../publication-source/docs/seventh-plugin-packs.md)。',
   '',
   '普通领域还提供严格的空间内保存、封存、固定修订读取、引用查询、归档、清理预览及批准、执行计划、状态、取消和原任务核对接口；交换插件提供导出、上传、检查、接受及原票据恢复。具体请求与响应以当前 HTTP 模式和服务 V1 契约为准。下面的专有方法不代表任意命令或动态调用入口。',
   ...packs.flatMap(pack=>[
@@ -34,5 +36,6 @@ const membersGuide=[
   ]),
   '',
 ].join('\n');
-await writeFile(new URL('../docs/seventh-plugin-members.md',import.meta.url),membersGuide);
+await mkdir(join(archive, 'generated'), { recursive: true });
+await writeFile(join(archive, 'generated', 'seventh-plugin-members.md'),membersGuide);
 console.log('第七批显式目录：20包，285插件。');

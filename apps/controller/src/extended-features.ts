@@ -437,7 +437,7 @@ export class ExtendedFeatures {
         executed: false,
         state: spec.state,
         adapter,
-        reason: '从安装目录使用 npm run update:check / update:stage / update:activate；重启后自动健康检查，失败回滚，也可手动运行 npm run update:rollback。升级仅替换应用版本，保留宿主数据与 QEMU/PosixLoom。',
+        reason: '从安装目录使用 npm run update:check / update:stage / update:activate；重启后自动健康检查，失败回滚，也可手动运行 npm run update:rollback。升级仅替换应用版本，保留宿主数据与 QEMU/Aponia。',
       };
     if (spec.id === 'explorer-integration')
       return {

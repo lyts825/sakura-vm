@@ -12,7 +12,7 @@ export type System = {
   pluginRuntime?: { version: number; instances: import('./plugin-runtime.ts').PluginInstanceView[] };
   version: string;
   engine: string;
-  posixloom: string;
+  aponia: string;
   nativeHost: boolean;
   hostname: string;
   platform: string;

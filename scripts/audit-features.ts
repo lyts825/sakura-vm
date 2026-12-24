@@ -1,6 +1,6 @@
 /** 汇总功能实现与验收状态，生成未完成功能清单文档；目录读取与报告生成本身不代表功能测试通过。
  * Summarize feature implementation and acceptance states into the unfinished-feature document; report generation itself does not prove feature tests passed. */
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { featureCatalogView } from '../apps/controller/src/feature-suite.ts';
 import { extendedFeatureCatalog } from '../apps/controller/src/extended-features.ts';
 import { nextFeatureCatalog } from '../apps/controller/src/next-features.ts';
@@ -73,7 +73,7 @@ for (const group of groups) {
 // 将验证结果绑定到实际执行的版本，生成新目录时不自动更新验收结论。
 // Keep evidence tied to the tested version even when the catalogue is regenerated.
 const checkedRelease = '2.12.23';
-output += `\n## 自动化验证与实际环境验收\n\n[${checkedRelease} 版本说明](release-${checkedRelease}.md)记录了本次复核范围。下表列出仍有环境限制的专项。历史验证保留原版本，不计入本次结果。\n\n`;
+output += `\n## 自动化验证与实际环境验收\n\n复核范围对应 ${checkedRelease} 版本。下表列出仍有环境限制的专项。历史验证保留原版本，不计入本次结果。\n\n`;
 output += '| 专项 | 目录状态 | 自动化验证 | 实际环境验收 |\n| --- | --- | --- | --- |\n';
 const checkedEntries = acceptance.map(entry => {
   const item = all.find(candidate => candidate.id === entry.id);
@@ -90,5 +90,6 @@ for (const { entry, item } of checkedEntries) {
 }
 output += '\n## 运行环境\n\n- [ ] Windows 上的 Node.js 24.15.0 曾以 `0xC0000409` 退出。本轮验证了启动器记录原退出码、运行时和架构的行为，原生退出原因尚未确定。\n';
 output += '\n执行 `npm run features:audit` 可重新生成此页。命令只读取功能目录和已登记的验证结论，不运行测试。\n';
-await writeFile('docs/unfinished-features.md', output);
+await mkdir('development-docs/generated', { recursive: true });
+await writeFile('development-docs/generated/unfinished-features.md', output);
 console.log(`Unfinished implementation: ${unfinished.length}; implemented: ${count(all, 'available')}; catalog records: ${all.length}; deferred acceptance groups: ${acceptance.length}`);

@@ -49,10 +49,6 @@ for (const file of [
   '.sakura-server/core-drill-validation-controller.mjs',
   '.sakura-server/assets/network-parent-exec.py',
   '.sakura-server/assets/network-runtime.json',
-  '.sakura-server/docs/network-runtime.md',
-  '.sakura-server/docs/delegated-actions.md',
-  '.sakura-server/docs/incident-capture.md',
-  '.sakura-witness/docs/ha-witness-maintenance.md',
   '.sakura-server/assets/state-report.sh',
   '.sakura-server/assets/engineering-runner.py',
   '.sakura-server/assets/secure-erase.py',
@@ -68,20 +64,11 @@ for (const file of ['integration-http-worker.py', 'drill-guest.py', 'drill-watch
 if (!(await readFile(join(root, 'apps/controller/src', 'browser-pixels-worker.mjs')))
     .equals(await readFile(join(root, '.sakura-server', 'assets', 'browser-pixels-worker.mjs'))))
   throw new Error('Packaged browser pixel worker differs from its source');
-for (const file of ['browser-lab.md', 'database-evolution.md', 'event-lab.md', 'model-evaluation.md', 'media-studio.md', 'flow-studio.md', 'learning-lab.md', 'suite-execution.md', 'release-2.8.0.md', 'release-2.8.1.md'])
-  if (!(await readFile(join(root, 'docs', file))).equals(await readFile(join(root, '.sakura-server', 'docs', file))))
-    throw new Error(`Packaged suite guide differs from its source: ${file}`);
-for (const file of [
-  'ha-failover-check.md', 'ha-external-drill.md', 'ha-witness-maintenance.md',
-  'snapshot-replications.md', 'host-peers.md', 'cold-migration.md', 'maintenance-drain.md',
-  'fleet-policy-rollout.md', 'feature-rollouts.md', 'self-update.md', 'ha-witness-config.example.json',
-]) {
-  const path = join(root, '.sakura-witness', 'docs', file);
-  const info = await lstat(path);
-  if (!info.isFile() || info.isSymbolicLink() ||
-      !(await readFile(join(root, 'docs', file))).equals(await readFile(path)))
-    throw new Error(`Packaged witness guide differs from its source: ${file}`);
-}
+const witnessConfig = join(root, '.sakura-witness', 'docs', 'ha-witness-config.example.json');
+const witnessConfigInfo = await lstat(witnessConfig);
+if (!witnessConfigInfo.isFile() || witnessConfigInfo.isSymbolicLink() ||
+    !(await readFile(join(root, 'docs', 'ha-witness-config.example.json'))).equals(await readFile(witnessConfig)))
+  throw new Error('Packaged witness configuration differs from its source');
 if (!(await readFile(join(root, 'apps/controller/src', 'knowledge-worker.mjs')))
     .equals(await readFile(join(root, '.sakura-server', 'assets', 'knowledge-worker.mjs'))))
   throw new Error('Packaged knowledge parser differs from its source');

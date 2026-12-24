@@ -292,7 +292,7 @@ async function prepareRuntime(candidate, installation) {
   const expected = await readFile(join(installation, 'scripts', 'versions.mjs'), 'utf8');
   const actual = await readFile(join(candidate, 'scripts', 'versions.mjs'), 'utf8');
   if (expected !== actual)
-    throw new Error('此更新改变了 QEMU/PosixLoom 版本；请先使用完整安装流程更新运行时');
+    throw new Error('此更新改变了 QEMU/Aponia 版本；请先使用完整安装流程更新运行时');
   for (const name of ['.vendor', '.tools']) {
     const source = join(installation, name);
     const info = await lstat(source);

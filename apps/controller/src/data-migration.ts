@@ -86,7 +86,7 @@ export class DataMigration {
      * Purpose: Executes the domain-specific processing steps and returns their outcome in `DataMigration`; the calls and state transitions below complete the operation. Module context: Plans and copies data-directory migrations with cancellable activation intent, refusing overlap, links and unsupported members.
      * 处理：通过 `readdir`, `join`, `inline.includes`, `inline.test` 协调依赖；下列分支决定是否继续、返回或拒绝。
      * Processing: Coordinates its dependencies through `readdir`, `join`, `inline.includes`, `inline.test`; the branches below determine continuation, return or refusal.
-     * 分支 / Branches: `!folder && (['posixloom', '.sakura-redirect.json', '.sakura-migration.json'].includes(item.name) || …`; `path === join('jobs', 'migration.json') || item.name.endsWith('.tmp') || item.name.endsWith('.part')`; `info.isDirectory()`.
+     * 分支 / Branches: `!folder && (['aponia', 'posixloom', '.sakura-redirect.json', '.sakura-migration.json'].includes(item.name) || …`; `path === join('jobs', 'migration.json') || item.name.endsWith('.tmp') || item.name.endsWith('.part')`; `info.isDirectory()`.
      * 输入 / Inputs: folder: string
      * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
      * 副作用 / Effects: `items.push`.
@@ -95,9 +95,11 @@ export class DataMigration {
     const scan = async (folder: string) => {
       for (const item of await readdir(join(this.source, folder), { withFileTypes: true })) {
         const path = join(folder, item.name);
+        // 新旧宿主运行时目录都由运行时管理，实例数据迁移时保留原位置。
+        // Keep current and legacy host-runtime state in place during instance data migration.
         if (
           !folder &&
-          (['posixloom', '.sakura-redirect.json', '.sakura-migration.json'].includes(item.name) ||
+          (['aponia', 'posixloom', '.sakura-redirect.json', '.sakura-migration.json'].includes(item.name) ||
             /^\.(decrypt|encrypted-import)-/.test(item.name))
         )
           continue;

@@ -6358,7 +6358,7 @@ async function app(page: Page, active: string[] = [], withVm = false) {
                 plugins: active,
                 version: 'test',
                 engine: 'test',
-                posixloom: 'test',
+                aponia: 'test',
                 nativeHost: true,
                 hostname: 'localhost',
                 platform: 'test',

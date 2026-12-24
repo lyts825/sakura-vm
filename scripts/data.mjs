@@ -44,7 +44,7 @@ download  --manifest <id> --out <path>
 verify    --file <data-study.zip>（离线，无需 VM、账户、token 或构建）
 
 preview 不执行动作；commit 消费对应插件/项目的一次性 token。
-动作完整契约见 docs/data-lab.md。上传仅封存制品，随后用 capture-upload 或 import-preview 登记。
+上传仅封存制品，随后用 capture-upload 或 import-preview 登记。
 `);
     return;
   }

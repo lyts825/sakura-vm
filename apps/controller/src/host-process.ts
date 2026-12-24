@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, resolve, win32 } from 'node:path';
 import { AppError } from '../../../packages/contracts/src/errors.ts';
-import { runViaNativeHost } from '../../../.vendor/posixloom/dist/src/core/process/native.js';
+import { runViaNativeHost } from '../../../.vendor/aponia/dist/src/core/process/native.js';
 import { ROOT } from './paths.ts';
 import { resourceContext } from './host-runtime/index.ts';
 import { pluginAuthority, pluginCleanup } from './plugin-authority.ts';
@@ -36,25 +36,25 @@ export function configureHostProcessNativeOwner(path: string | undefined) {
 }
 /**
  * 入口 / Entry: ownerPath.
- * 功能：在统一启动宿主工具并关联原生资源归属中，执行此领域的具体处理步骤并返回其结果；本入口产生 `nativeHost` / `[ join(root, 'runtime/native/posixloom-host/posixloom.exe'), join(root, 'posixloom.exe'), join(root, 'native/posixloom-host/t…` 供上层消费（`host-process.ts`）。
- * Purpose: Executes the domain-specific processing steps and returns their outcome in `host-process.ts`; this entry produces `nativeHost` / `[ join(root, 'runtime/native/posixloom-host/posixloom.exe'), join(root, 'posixloom.exe'), join(root, 'native/posixloom-host/t…` for its caller. Module context: Launches host tools with native resource ownership, validating executable paths, environment and process options.
+ * 功能：在统一启动宿主工具并关联原生资源归属中，执行此领域的具体处理步骤并返回其结果；本入口产生 `nativeHost` / `[ join(root, 'runtime/native/aponia-host/aponia-host.exe'), join(root, 'aponia-host.exe'), join(root, 'native/aponia-host/t…` 供上层消费（`host-process.ts`）。
+ * Purpose: Executes the domain-specific processing steps and returns their outcome in `host-process.ts`; this entry produces `nativeHost` / `[ join(root, 'runtime/native/aponia-host/aponia-host.exe'), join(root, 'aponia-host.exe'), join(root, 'native/aponia-host/t…` for its caller. Module context: Launches host tools with native resource ownership, validating executable paths, environment and process options.
  * 处理：通过 `join`, `inline.find` 协调依赖；下列分支决定是否继续、返回或拒绝。
  * Processing: Coordinates its dependencies through `join`, `inline.find`; the branches below determine continuation, return or refusal.
  * 分支 / Branches: `nativeHost`.
  * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
- * 输出 / Returns: `nativeHost`; `[ join(root, 'runtime/native/posixloom-host/posixloom.exe'), join(root, 'posixloom.exe'), join(root, 'native/posixloom-host/t…`.
+ * 输出 / Returns: `nativeHost`; `[ join(root, 'runtime/native/aponia-host/aponia-host.exe'), join(root, 'aponia-host.exe'), join(root, 'native/aponia-host/t…`.
  * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
  * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
  */
 function ownerPath() {
   if (nativeHost) return nativeHost;
   // Standalone maintenance/tests use the same packaged/development owner, never taskkill fallback.
-  const root = join(ROOT, '.vendor/posixloom');
+  const root = join(ROOT, '.vendor/aponia');
   return [
-    join(root, 'runtime/native/posixloom-host/posixloom.exe'),
-    join(root, 'posixloom.exe'),
-    join(root, 'native/posixloom-host/target/debug/posixloom.exe'),
-    join(root, 'native/posixloom-host/target/release/posixloom.exe'),
+    join(root, 'runtime/native/aponia-host/aponia-host.exe'),
+    join(root, 'aponia-host.exe'),
+    join(root, 'native/aponia-host/target/debug/aponia-host.exe'),
+    join(root, 'native/aponia-host/target/release/aponia-host.exe'),
   ].find(existsSync);
 }
 /**

@@ -1,18 +1,18 @@
-/** 准备固定版本 PosixLoom、QEMU 与基础镜像，核对下载摘要并构建本机运行依赖。
- * Prepare pinned PosixLoom/QEMU/base images, verify download hashes and build local runtime dependencies. */
+/** 准备固定版本 Aponia、QEMU 与基础镜像，核对下载摘要并构建本机运行依赖。
+ * Prepare pinned Aponia/QEMU/base images, verify download hashes and build local runtime dependencies. */
 import { networkFor } from './network-client.mjs';
 const setupNetwork = networkFor('tool:setup');
 const { fetch } = setupNetwork;
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { downloadAsset } from './download-asset.mjs';
 import { qemuToolsIssue } from './qemu-tools.mjs';
 import { requireReleaseHost } from './release-manifest.mjs';
 import { existsSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { isAbsolute, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
-import { POSIXLOOM_COMMIT, QEMU_URL, QEMU_SHA512, ALPINE_URL, ALPINE_SHA512 } from './versions.mjs';
-import { patchPosixLoomRuntime } from './patch-posixloom-process.mjs';
+import { spawn, spawnSync } from 'node:child_process';
+import { APONIA_REPOSITORY, APONIA_COMMIT, QEMU_URL, QEMU_SHA512, ALPINE_URL, ALPINE_SHA512 } from './versions.mjs';
+import { patchAponiaProcess } from './patch-aponia-process.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 process.chdir(root);
@@ -54,13 +54,23 @@ const npm = (args, cwd) =>
 const download = (url, path, digest) => downloadAsset(fetch, url, path, 'sha512', digest);
 await mkdir('.tools/downloads', { recursive: true });
 await mkdir('.data/images', { recursive: true });
-const vendor = join(root, '.vendor/posixloom');
-if (!existsSync(vendor)) await run('git', ['clone', 'https://github.com/lyts825/posixloom.git', vendor]);
-await run('git', ['checkout', '--detach', POSIXLOOM_COMMIT], vendor);
+const vendor = join(root, '.vendor/aponia');
+const localAponia = process.env.SAKURA_APONIA_SOURCE;
+if (localAponia && (!isAbsolute(localAponia) || !(await stat(localAponia).catch(() => null))?.isDirectory()))
+  throw new Error('SAKURA_APONIA_SOURCE must point to an absolute local Git checkout');
+const aponiaSource = localAponia || APONIA_REPOSITORY;
+if (!existsSync(vendor))
+  await run('git', ['clone', '--no-checkout', '--', aponiaSource, vendor]);
+const pinned = spawnSync('git', ['cat-file', '-e', APONIA_COMMIT + '^{commit}'], {
+  cwd: vendor, stdio: 'ignore', windowsHide: true,
+});
+if (pinned.error) throw pinned.error;
+if (pinned.status !== 0) await run('git', ['fetch', '--', aponiaSource, APONIA_COMMIT], vendor);
+await run('git', ['checkout', '--detach', APONIA_COMMIT], vendor);
 await npm(['ci'], vendor);
-await patchPosixLoomRuntime(vendor, { distribution: false });
+await patchAponiaProcess(vendor, { distribution: false });
 await npm(['run', 'build:all'], vendor);
-await patchPosixLoomRuntime(vendor);
+await patchAponiaProcess(vendor);
 if (initialQemuIssue) {
   // Extract portable binaries; no installer, registry changes or administrator privileges.
   if (!existsSync('.tools/7zip/7z.exe')) {

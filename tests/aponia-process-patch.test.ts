@@ -1,6 +1,6 @@
 /**
- * 模块职责：回归验证模块，围绕 `posixloom-process-patch` 组织输入、可观察结果与失败边界；用例标题和断言定义最终验收条件。
- * Module: Regression verification for `posixloom-process-patch`. Arrange inputs, observable results and failure boundaries; case titles and assertions define acceptance.
+ * 模块职责：回归验证模块，围绕 `aponia-process-patch` 组织输入、可观察结果与失败边界；用例标题和断言定义最终验收条件。
+ * Module: Regression verification for `aponia-process-patch`. Arrange inputs, observable results and failure boundaries; case titles and assertions define acceptance.
  * 阅读方式：先看本模块的情景与夹具，再沿具名辅助函数、受控接口和复杂回调阅读；测试替身与模型不构成真实资源隔离的证明。
  * Reading guide: Start with cases/fixtures, then follow named helpers, controlled interfaces and complex callbacks. Test substitutes and models do not attest real resource isolation.
  * 重点情景 / Key scenarios: the pinned process patch verifies both artifacts, is repeatable, and refuses changed inputs.
@@ -27,12 +27,12 @@ import ts from 'typescript';
  * Design: Separate result verification from finally-based finalization so success and failure share the same finalization entry.
  */
 test('the pinned process patch verifies both artifacts, is repeatable, and refuses changed inputs', async () => {
-  const { patchPosixLoomProcess } = await import(
-    new URL('../scripts/patch-posixloom-process.mjs', import.meta.url).href
+  const { patchAponiaProcess } = await import(
+    new URL('../scripts/patch-aponia-process.mjs', import.meta.url).href
   );
-  const patch = JSON.parse(await readFile('scripts/patches/posixloom-process.json', 'utf8'));
+  const patch = JSON.parse(await readFile('scripts/patches/aponia-process.json', 'utf8'));
   const original = execFileSync('git', ['show', `${patch.commit}:src/core/process/native.ts`], {
-    cwd: '.vendor/posixloom',
+    cwd: '.vendor/aponia',
     encoding: 'utf8',
     windowsHide: true,
   }).replaceAll('\r\n', '\n');
@@ -60,24 +60,24 @@ test('the pinned process patch verifies both artifacts, is repeatable, and refus
     await mkdir(dirname(output), { recursive: true });
     await writeFile(source, original);
     await writeFile(output, compile(original) + '//# sourceMappingURL=native.js.map\n');
-    const result = await patchPosixLoomProcess(root);
+    const result = await patchAponiaProcess(root);
     assert.equal(result.sourceSha256, patch.patched);
     const changed = await readFile(source, 'utf8'),
       generated = await readFile(output, 'utf8');
     assert.equal(createHash('sha256').update(changed).digest('hex'), patch.patched);
     assert.equal(generated, compile(changed));
-    assert.deepEqual(await patchPosixLoomProcess(root), result);
+    assert.deepEqual(await patchAponiaProcess(root), result);
     await writeFile(output, generated + '\n// unexpected local change\n');
-    await assert.rejects(patchPosixLoomProcess(root), /distribution changed/);
+    await assert.rejects(patchAponiaProcess(root), /distribution changed/);
     assert.equal(await readFile(source, 'utf8'), changed);
     await writeFile(output, generated);
     await writeFile(source, changed + '\n// unexpected local change\n');
-    await assert.rejects(patchPosixLoomProcess(root), /source changed/);
+    await assert.rejects(patchAponiaProcess(root), /source changed/);
     assert.equal(await readFile(output, 'utf8'), generated);
     await writeFile(source, original);
-    await patchPosixLoomProcess(root, { distribution: false });
+    await patchAponiaProcess(root, { distribution: false });
     await writeFile(output, compile(await readFile(source, 'utf8')) + '//# sourceMappingURL=native.js.map\n');
-    await patchPosixLoomProcess(root);
+    await patchAponiaProcess(root);
   } finally {
     assert.equal(dirname(resolve(root)), resolve(tmpdir()));
     await rm(root, { recursive: true, force: true });

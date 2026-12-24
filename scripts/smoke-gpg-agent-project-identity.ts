@@ -684,7 +684,7 @@ function testOnlyEngine(setup: Setup, proof: any, diskOptions: string): Engine {
       return stdout.toString('utf8');
     } finally { receipt.settled = true; }
   };
-  // No PosixLoom manager or service is constructed. Any other runtime method,
+  // No Aponia manager or service is constructed. Any other runtime method,
   // status/image operation or availability probe fails instead of launching.
   const value = { runtime: runtimeOwner, run, runStatus: unsupported, version: 'test-only direct-spawn Engine; no version probe',
     whpxAvailable: false, qemuIoAvailable: false, aarch64Available: false,
@@ -714,7 +714,7 @@ async function runSmoke(setup: Setup) {
       files: [...setup.files].map(([file, sha256]) => ({ file, sha256 })) },
     runtimeAPI: 'runGpgAgentForward', scope: 'Existing sealed Farm accounts; source identity/GPG runtime; test-only VM startup Engine; stock guest GnuPG; native Windows extra transport.',
     startupHarness: { kind: 'test-only-direct-spawn-tcg', originalRuntimeInputs: setup.runtimeFiles, whpxProbe: false,
-      posixloomRuntimeConstructed: false, startupSubstitutions: [], unknownStartupOperations: 'refused',
+      aponiaRuntimeConstructed: false, startupSubstitutions: [], unknownStartupOperations: 'refused',
       boundary: 'Only the VM startup engine, Ubuntu test-only multi-threaded TCG clock, exact known Alpine readiness command and test-only SSH handshake budget are substituted; product readiness checks and boot deadline remain unchanged.' },
     normalBootGuardRuntime: { before: setup.bootGuardBefore },
     privateKey: 'No private-key file is read or copied. The explicit portable test Agent is managed outside this script.',
@@ -1331,7 +1331,7 @@ if (args.length === 1 && args[0] === '--describe') console.log(JSON.stringify({ 
   ownedHostRoot: '.data direct child matching ^[a-f0-9]{32}$, exact realpath and private protected ACL; all test inputs must be inside.',
   ownedHostRootPin: 'Production capture anchor FileInfo: id, owner, aclSha256, attributes, links, directory=true, protectedAcl=true.',
   ownedHostMarker: 'Exact root/host-owned-marker.json path and SHA256; version=1, kind=sakura-gpg-host-test, UUID matching root, ownedHostRoot, createdByNodePid.',
-  testOnlyStartupHarness: 'Single direct-spawn TCG Engine for exact original disk/seed; no createRuntime, WHPX probe or PosixLoom config. Ubuntu uses test-only multi-threaded TCG without icount. Requested/executed argument SHAs, original input SHAs and actual QEMU close are recorded. Only exact known Alpine readiness is replaced; known cloud readiness runs unchanged; unknown startup operations are refused.',
+  testOnlyStartupHarness: 'Single direct-spawn TCG Engine for exact original disk/seed; no createRuntime, WHPX probe or Aponia config. Ubuntu uses test-only multi-threaded TCG without icount. Requested/executed argument SHAs, original input SHAs and actual QEMU close are recorded. Only exact known Alpine readiness is replaced; known cloud readiness runs unchanged; unknown startup operations are refused.',
   privateFlag: { environment: 'SAKURA_AGENT_PRIVATE', accepted: ['', '0', '1'], reuseEffective: 'private (original Farm account contract)' },
   testInputs: inputNames.map(name => ({ name, pathEnvironment: 'SAKURA_GPG_TEST_' + name, sha256Environment: 'SAKURA_GPG_TEST_' + name + '_SHA256' })),
   preflight: 'Read-only files and exact process inventory; no native guard, VM startup, Agent management, or guest dependency installation.',

@@ -1,6 +1,6 @@
 /**
- * 模块职责：创建 QEMU/PosixLoom 引擎与运行后端，启动前检查所需宿主二进制及构建资源。
- * Module purpose: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
+ * 模块职责：创建 QEMU/Aponia 引擎与运行后端，启动前检查所需宿主二进制及构建资源。
+ * Module purpose: Creates QEMU/Aponia engines/backends after checking required host binaries and built assets.
  */
 import { mkdir } from 'node:fs/promises';
 import { writeStore } from './local-store.ts';
@@ -9,10 +9,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { freePort, qmp } from './qmp.ts';
 import {
   RuntimeManager,
-  PosixLoomService,
+  AponiaService,
   NATIVE_COMMANDS,
   NATIVE_COMMAND_ADAPTERS,
-} from '../../../.vendor/posixloom/dist/src/index.js';
+} from '../../../.vendor/aponia/dist/src/index.js';
 import { ROOT, DATA } from './paths.ts';
 import { isQemuExecutable, qemuToolPath, qemuToolsIssue } from '../../../scripts/qemu-tools.mjs';
 import { AppError } from '../../../packages/contracts/src/errors.ts';
@@ -25,8 +25,8 @@ type RunOptions = {
   timeoutMs?: number;
   /**
    * 签名 / Signature: RunOptions.output.
-   * 功能：为创建 QEMU/PosixLoom 引擎与运行后端声明 output 的输入与结果契约，所属容器为 RunOptions。
-   * Purpose: Declares the input/result contract for output in RunOptions. Module responsibility: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
+   * 功能：为创建 QEMU/Aponia 引擎与运行后端声明 output 的输入与结果契约，所属容器为 RunOptions。
+   * Purpose: Declares the input/result contract for output in RunOptions. Module responsibility: Creates QEMU/Aponia engines/backends after checking required host binaries and built assets.
    * 输入 / Inputs: data: Buffer
    * 输出 / Returns: void.
    * 契约：此声明定义调用形状，本身不执行 I/O；业务验证与副作用由实现方执行。
@@ -40,13 +40,13 @@ type RunOptions = {
 
 /**
  * 入口 / Entry: createRuntime.
- * 功能：检测 QEMU 与原生宿主资源，创建 PosixLoom 引擎并暴露受控宿主工具接口。
- * Purpose: Checks QEMU/native-host assets, creates a PosixLoom engine and exposes controlled host-tool operations.
+ * 功能：检测 QEMU 与原生宿主资源，创建 Aponia 引擎并暴露受控宿主工具接口。
+ * Purpose: Checks QEMU/native-host assets, creates a Aponia engine and exposes controlled host-tool operations.
  * 设计：二进制来自固定受支持位置，创建失败关闭已创建运行时；工具调用经监督与网络层归属，不允许任意替换程序。
  * Design: Binaries come from supported fixed paths, failed construction closes runtime resources and tools remain supervised/network-owned.
  * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
- * 输出 / Returns: PosixLoom 服务、QEMU 命令入口和可用能力 / PosixLoom service, managed QEMU commands and available capabilities.
- * 副作用 / Effects: `mkdir`; `writeStore`; `RuntimeManager.create`; `runtime.close`; `abort.abort`; 更新 / updates `process.env.POSIXLOOM_DATA_ROOT`, `whpxAvailable`.
+ * 输出 / Returns: Aponia 服务、QEMU 命令入口和可用能力 / Aponia service, managed QEMU commands and available capabilities.
+ * 副作用 / Effects: `mkdir`; `writeStore`; `RuntimeManager.create`; `runtime.close`; `abort.abort`; 更新 / updates `process.env.APONIA_DATA_ROOT`, `whpxAvailable`.
  * 拒绝 / Refusals: 模拟器、磁盘工具或 Windows 原生宿主不可用时返回 503 / Required emulator, image tool or Windows native host unavailable.
  * 收尾：退出 try 区域时始终执行 `abort.abort();`; `await probe;`；这些步骤也适用于异常退出。
  * Finalization: Leaving the try region always executes `abort.abort();`; `await probe;`; these steps also apply to exceptional exits.
@@ -63,14 +63,14 @@ export async function createRuntime() {
     'sakura-io': qemuToolPath(ROOT, 'qemu-io'),
   };
   const qemuIoAvailable = isQemuExecutable(binaries['sakura-io']);
-  const data = join(DATA, 'posixloom');
+  const data = join(DATA, 'aponia');
   await mkdir(join(data, 'config'), { recursive: true });
   await writeStore(join(data, 'config/config.json'), {
     process: { maxConcurrent: 16, maxConcurrentPerClient: 16, defaultTimeoutMs: 30000 },
     updates: { enabled: false, autoApply: false },
   });
-  process.env.POSIXLOOM_DATA_ROOT = data;
-  const runtime = await RuntimeManager.create(join(ROOT, '.vendor/posixloom'), {
+  process.env.APONIA_DATA_ROOT = data;
+  const runtime = await RuntimeManager.create(join(ROOT, '.vendor/aponia'), {
     plugins: [
       {
         manifest: {
@@ -81,8 +81,8 @@ export async function createRuntime() {
         },
         /**
          * 入口 / Entry: createRuntime.activate.
-         * 功能：在创建 QEMU/PosixLoom 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`runtime.ts`）。
-         * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; the calls and state transitions below complete the operation. Module context: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
+         * 功能：在创建 QEMU/Aponia 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`runtime.ts`）。
+         * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; the calls and state transitions below complete the operation. Module context: Creates QEMU/Aponia engines/backends after checking required host binaries and built assets.
          * 处理：仅登记可执行的 QEMU 工具。 / Register the QEMU tools present as executable files.
          * 输入 / Inputs: context
          * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
@@ -116,14 +116,14 @@ export async function createRuntime() {
   });
   if (process.platform === 'win32' && !runtime.findNativeHost()) {
     await runtime.close();
-    throw new AppError('请先构建 PosixLoom Native Host：npm run setup', 503);
+    throw new AppError('请先构建 Aponia Native Host：npm run setup', 503);
   }
-  const service = new PosixLoomService(runtime);
+  const service = new AponiaService(runtime);
   configureHostProcessNativeOwner(runtime.findNativeHost());
   /**
    * 入口 / Entry: createRuntime.execute.
-   * 功能：在创建 QEMU/PosixLoom 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；本入口产生 `processSupervisor.run( { owner: options.owner || 'core:qemu', kind, label: tool, lane: options.lane, signal: options.signal, …` 供上层消费（`runtime.ts`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; this entry produces `processSupervisor.run( { owner: options.owner || 'core:qemu', kind, label: tool, lane: options.lane, signal: options.signal, …` for its caller. Module context: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
+   * 功能：在创建 QEMU/Aponia 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；本入口产生 `processSupervisor.run( { owner: options.owner || 'core:qemu', kind, label: tool, lane: options.lane, signal: options.signal, …` 供上层消费（`runtime.ts`）。
+   * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; this entry produces `processSupervisor.run( { owner: options.owner || 'core:qemu', kind, label: tool, lane: options.lane, signal: options.signal, …` for its caller. Module context: Creates QEMU/Aponia engines/backends after checking required host binaries and built assets.
    * 处理：检查可执行文件并将命令交给进程监管器。 / Check the executable before passing the command to the process supervisor.
    * 输入 / Inputs: tool: keyof typeof binaries; args: string[]; options: RunOptions
    * 输出 / Returns: `processSupervisor.run( { owner: options.owner || 'core:qemu', kind, label: tool, lane: options.lane, signal: options.signal, …`.
@@ -174,8 +174,8 @@ export async function createRuntime() {
             {
               /**
                * 入口 / Entry: createRuntime.onStarted.
-               * 功能：在创建 QEMU/PosixLoom 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`runtime.ts`）。
-               * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; the calls and state transitions below complete the operation. Module context: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
+               * 功能：在创建 QEMU/Aponia 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；完成下述调用及状态处理（`runtime.ts`）。
+               * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; the calls and state transitions below complete the operation. Module context: Creates QEMU/Aponia engines/backends after checking required host binaries and built assets.
                * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
                * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
                * 副作用 / Effects: 更新 / updates `mayHaveStarted`.
@@ -221,8 +221,8 @@ export async function createRuntime() {
   };
   /**
    * 入口 / Entry: createRuntime.runStatus.
-   * 功能：在创建 QEMU/PosixLoom 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；本入口产生 `{ code: result.command.exitCode, stdout: result.stdout.toString(), stderr: result.stderr.toString(), }` 供上层消费（`runtime.ts`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; this entry produces `{ code: result.command.exitCode, stdout: result.stdout.toString(), stderr: result.stderr.toString(), }` for its caller. Module context: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
+   * 功能：在创建 QEMU/Aponia 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；本入口产生 `{ code: result.command.exitCode, stdout: result.stdout.toString(), stderr: result.stderr.toString(), }` 供上层消费（`runtime.ts`）。
+   * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; this entry produces `{ code: result.command.exitCode, stdout: result.stdout.toString(), stderr: result.stderr.toString(), }` for its caller. Module context: Creates QEMU/Aponia engines/backends after checking required host binaries and built assets.
    * 处理：通过 `execute`, `result.stderr.toString().trim`, `result.stderr.toString`, `result.stdout.toString` 协调依赖；下列分支决定是否继续、返回或拒绝。
    * Processing: Coordinates its dependencies through `execute`, `result.stderr.toString().trim`, `result.stderr.toString`, `result.stdout.toString`; the branches below determine continuation, return or refusal.
    * 输入 / Inputs: tool: keyof typeof binaries; args: string[]; options: RunOptions default={}
@@ -242,8 +242,8 @@ export async function createRuntime() {
   };
   /**
    * 入口 / Entry: createRuntime.run.
-   * 功能：在创建 QEMU/PosixLoom 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；本入口产生 `''` / `result.stdout.toString()` 供上层消费（`runtime.ts`）。
-   * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; this entry produces `''` / `result.stdout.toString()` for its caller. Module context: Creates QEMU/PosixLoom engines/backends after checking required host binaries and built assets.
+   * 功能：在创建 QEMU/Aponia 引擎与运行后端中，执行此领域的具体处理步骤并返回其结果；本入口产生 `''` / `result.stdout.toString()` 供上层消费（`runtime.ts`）。
+   * Purpose: Executes the domain-specific processing steps and returns their outcome in `runtime.ts`; this entry produces `''` / `result.stdout.toString()` for its caller. Module context: Creates QEMU/Aponia engines/backends after checking required host binaries and built assets.
    * 处理：通过 `execute`, `result.stderr.toString().trim`, `result.stderr.toString`, `result.stdout.toString` 协调依赖；下列分支决定是否继续、返回或拒绝。
    * Processing: Coordinates its dependencies through `execute`, `result.stderr.toString().trim`, `result.stderr.toString`, `result.stdout.toString`; the branches below determine continuation, return or refusal.
    * 分支 / Branches: `options.signal?.aborted`.

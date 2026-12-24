@@ -143,7 +143,7 @@ internal static class Program {
       // Persist original actor identity before creating any profile, ACL grant or Job.
       string jobName="Local\\"+profile;
       receipt=new Dictionary<string,object>{{"schemaVersion",1},{"runtime",runtime},{"working",working},{"profile",profile},{"jobName",jobName},{"helperPid",Process.GetCurrentProcess().Id},{"helperCreated",Creation(Process.GetCurrentProcess().Handle)},{"status","preparing"},{"cleanup","pending"},{"guarded",guarded},{"childPid",0}};
-      if(guarded){uint parent=ParentPid();using(var owner=Process.GetProcessById((int)parent)){if(!String.Equals(owner.ProcessName,"posixloom",StringComparison.OrdinalIgnoreCase))throw new Exception("SANDBOX_NATIVE_OWNER_IDENTITY");receipt["nativeOwnerPid"]=parent;receipt["nativeOwnerCreated"]=Creation(owner.Handle);}}
+      if(guarded){uint parent=ParentPid();using(var owner=Process.GetProcessById((int)parent)){if(!String.Equals(owner.ProcessName,"aponia-host",StringComparison.OrdinalIgnoreCase))throw new Exception("SANDBOX_NATIVE_OWNER_IDENTITY");receipt["nativeOwnerPid"]=parent;receipt["nativeOwnerCreated"]=Creation(owner.Handle);}}
       ProtectedWrite(ReceiptPath(working),receipt);
       int hr=CreateAppContainerProfile(profile,profile,"Fixed creation tools with no network capabilities",IntPtr.Zero,0,out sid);
       if(hr!=0)Marshal.ThrowExceptionForHR(hr);

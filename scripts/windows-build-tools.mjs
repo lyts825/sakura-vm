@@ -29,7 +29,7 @@ export function checkWindowsBuild(base) {
     const absent = ['runtime-manifest.json', 'sandbox.exe', 'runtime/python.exe', 'seventh-creation-native-worker.py']
       .filter(name => !existsSync(join(assets, name)));
     if (absent.length) missing.push('创作运行时缺少 ' + absent.join(', ') +
-      '。按 native/seventh-creation-sandbox/README.md 准备后运行 npm run setup:creation，或使用 npm run build:base');
+      '。按根目录 README 准备后运行 npm run setup:creation，或使用 npm run build:base');
   }
   if (missing.length) throw new Error('Windows 构建预检失败：\n' + missing.join('\n'));
 }

@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "commit": "92688083ff25d98f44194356f9ec93df0f1f0027",
+  "commit": "359433d61ab9de5493603a5495d3dda33e928ee6",
   "source": "src/core/process/native.ts",
-  "original": "f3d1b8fad727081f888b9cb7f28381275e1a3091bb95c71b952ec6d4e9e578f4",
-  "patched": "816a32e3b98d303333e1a8fd1ae7cb2fa8c9818433e6fda782f3ba0f262d5c48",
+  "original": "c53a84cd76d378f4956e1d55c1c18fa48075498756a7bab7466b7b6fa46e6197",
+  "patched": "c73f9a5a4b6a8e4205c261a9fc5fbf136327b26dc6feecd3a4d35d1983afd2c8",
   "changes": [
     {
       "start": 20,

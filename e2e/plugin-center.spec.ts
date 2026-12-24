@@ -194,7 +194,7 @@ async function setup(
                   plugins: active,
                   version: 'test',
                   engine: 'test',
-                  posixloom: 'test',
+                  aponia: 'test',
                   nativeHost: true,
                   hostname: 'localhost',
                   platform: 'test',

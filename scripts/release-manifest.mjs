@@ -69,14 +69,16 @@ export async function verifyCandidateGpgAssets(root, manifest) {
   }
 }
 
-/** 仅在组装新包时跳过已识别的 GPG 备份和暂存目录。旧版清单仍按实际文件逐项核对。
- * Exclude known GPG work directories only when assembling a new package. Never filter historical verification. */
+/** 新包跳过本地指南和已识别的 GPG 工作目录。旧包仍按原清单逐项核对。
+ * Exclude local guides and known GPG work directories during packaging. Verify older packages against their own manifests. */
 export async function copyReleaseBuild(root, output) {
   const base = await lstat(output);
   if (!base.isDirectory() || base.isSymbolicLink() || (await readdir(output)).length)
     throw Object.assign(new Error('发行包目录无效或已占用'), { code: 'EEXIST' });
   const filter = async (source) => {
     const part = relative(root, source).split(sep).join('/');
+    if (/^\.sakura-(?:server|witness)\/docs\/.*\.md$/i.test(part) ||
+        part === '.sakura-server/native/seventh-creation-sandbox/README.md') return false;
     if (!gpgWorkPrefix.test(part)) return true;
     const kind = gpgWorkDirectory.exec(part)?.[1];
     if (!kind || !(await lstat(source)).isDirectory()) throw new Error(`无法确认 GPG 构建目录：${part}`);
@@ -90,46 +92,7 @@ export async function copyReleaseBuild(root, output) {
     return false;
   };
   for (const folder of ['dist', '.sakura-server', '.sakura-witness'])
-    await copyReleaseEntry(root, output, folder, folder === '.sakura-server' ? filter : undefined);
-}
-
-// 构建、离线核验和打包共用同一份清单，历史版本说明随运行包保留。
-const guideFiles = Object.freeze([
-  'seventh-tool-images.md',
-  'seventh-plugin-packs.md',
-  'seventh-plugin-members.md',
-  'cold-migration.md',
-  'self-update.md',
-  'release-2.12.0.md',
-  'release-2.12.1.md',
-  'release-2.12.2.md',
-  'release-2.12.3.md',
-  'release-2.12.4.md',
-  'release-2.12.5.md',
-  'release-2.12.6.md',
-  'release-2.12.7.md',
-  'release-2.12.8.md',
-  'release-2.12.9.md',
-  'release-2.12.10.md',
-  'release-2.12.11.md',
-  'release-2.12.12.md',
-  'release-2.12.13.md',
-  'release-2.12.14.md',
-  'release-2.12.15.md',
-  'release-2.12.16.md',
-  'release-2.12.17.md',
-  'release-2.12.18.md',
-  'release-2.12.19.md',
-  'release-2.12.20.md',
-  'release-2.12.21.md',
-  'release-2.12.22.md',
-  'release-2.12.23.md',
-]);
-
-export function seventhGuideFiles(version) {
-  if (!guideFiles.includes(`release-${version}.md`))
-    throw new Error('发行指南清单缺少当前版本说明：' + version);
-  return guideFiles;
+    await copyReleaseEntry(root, output, folder, filter);
 }
 
 /** 从构建清单确定目标及原生能力。 / Derive the target and native requirements from the build. */

@@ -29,7 +29,7 @@ try {
   const base = process.argv[2] === '--base';
   if (process.argv.length > (base ? 3 : 2)) throw new Error('用法：node scripts/build.mjs [--base]');
   checkWindowsBuild(base);
-  run('scripts/patch-posixloom-process.mjs');
+  run('scripts/patch-aponia-process.mjs');
   run('scripts/prepare-api-client.mjs');
   run(tsc, ['--noEmit']);
   run('scripts/build-native-clipboard.mjs');

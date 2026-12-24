@@ -117,7 +117,7 @@ export async function startApplication() {
     const { engine } = services;
     await startApplicationHttp(services, resources);
     if (!shutdown.requested)
-      console.log(`Sakura → http://127.0.0.1:${PORT}\n${engine.version} · PosixLoom Native Host`);
+      console.log(`Sakura → http://127.0.0.1:${PORT}\n${engine.version} · Aponia Native Host`);
   })();
   try {
     await startup;

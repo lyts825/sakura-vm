@@ -144,7 +144,7 @@ export const coreResponseSchemas: Readonly<Record<string, z.ZodType>> = {
   'access.exportPolicyBundle': z.object({ bundle: dto.policyExportSchema }).strict(), 'access.previewPolicyBundle': dto.policyPreviewSchema, 'access.applyPolicyBundle': dto.policyAppliedSchema,
   'access.changes': z.object({ changes: dto.changesSchema }).strict(), 'access.createChange': dto.changeCreateSchema, 'access.decideChange': dto.changeDecisionSchema, 'access.applyChange': dto.changeAppliedSchema, 'access.password': dto.accountPasswordSchema,
   system: z.object({
-    name: z.literal('Sakura'), version: z.string(), engine: z.string(), posixloom: z.string(), nativeHost: z.boolean(), hostname: z.string(),
+    name: z.literal('Sakura'), version: z.string(), engine: z.string(), aponia: z.string(), nativeHost: z.boolean(), hostname: z.string(),
     platform: z.enum(['aix', 'android', 'darwin', 'freebsd', 'haiku', 'linux', 'openbsd', 'sunos', 'win32', 'cygwin', 'netbsd']), hostCpus: z.number(), hostMemoryMiB: z.number(),
     freeMemoryMiB: z.number(), controllerMemoryMiB: z.number(), imageReady: z.boolean(), imageBytes: z.number(), plugins: z.array(z.string()),
     pluginRuntime: dto.communityViewSchema.shape.runtime.optional(), session: sessionViewSchema

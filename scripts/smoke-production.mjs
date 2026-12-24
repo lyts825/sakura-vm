@@ -13,6 +13,7 @@ import { fetch as patchedFetch } from 'undici';
 import { request as httpRequest, createServer as createHttpServer } from 'node:http';
 
 const root = process.cwd();
+const aponiaVersion = JSON.parse(await readFile(join(root, '.vendor/aponia/package.json'), 'utf8')).version;
 /** 以自有临时状态运行指定插件组合的真实生产包，植入过期任务与损坏恢复记录验收启动清理；收集服务状态/退出/close，finally 关闭并核实目录边界。
  * Run the real production package with selected plugins in owned temporary state, seed expired jobs/damaged recovery for startup-cleanup checks and capture status/exit/close; finally stop and verify cleanup boundaries. */
 async function probe(selected, expected) {
@@ -348,6 +349,7 @@ async function probe(selected, expected) {
       fetch(`${origin}/api/plugins`, { headers }).then((response) => response.json()),
       fetch(origin).then((response) => response.text()),
     ]);
+    assert.equal(system.aponia, aponiaVersion);
     assert.deepEqual([...system.plugins].sort(), [...expected].sort());
     assert.deepEqual([...plugins.active].sort(), [...expected].sort());
     assert.deepEqual(plugins.errors, {});

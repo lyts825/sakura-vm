@@ -771,7 +771,7 @@ export function App() {
               <ShieldCheck size={14} />
             </div>
             <p>
-              PosixLoom <span>+ QEMU</span>
+              Aponia <span>+ QEMU</span>
             </p>
             <small>独立 Linux 内核 · 数据留在本机</small>
           </div>
@@ -1530,7 +1530,7 @@ export function App() {
                 <span>
                   <Flower2 size={14} />A little space. A new beginning.
                 </span>
-                <span>PosixLoom 编排 · QEMU 虚拟化 · Linux</span>
+                <span>Aponia 编排 · QEMU 虚拟化 · Linux</span>
               </div>
             </>
           )}
@@ -1802,8 +1802,8 @@ export function App() {
                     运行引擎
                   </h3>
                   <dl>
-                    <dt>PosixLoom</dt>
-                    <dd>v{system?.posixloom}</dd>
+                    <dt>Aponia</dt>
+                    <dd>v{system?.aponia}</dd>
                     <dt>原生宿主</dt>
                     <dd>{system?.nativeHost ? '已连接 · Windows Job Object' : '未连接'}</dd>
                     <dt>QEMU</dt>
@@ -1821,7 +1821,7 @@ export function App() {
                 <div>
                   <h3>让每一层各司其职。</h3>
                   <p>
-                    PosixLoom 管理命令、会话和进程生命周期，QEMU 提供独立 Linux 内核。停止 Sakura
+                    Aponia 管理命令、会话和进程生命周期，QEMU 提供独立 Linux 内核。停止 Sakura
                     服务时，已启动的虚拟机也会关闭，磁盘数据继续保留。
                   </p>
                 </div>

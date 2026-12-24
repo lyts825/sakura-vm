@@ -39,9 +39,6 @@ if (process.platform === 'win32') {
 await cp(join(root, 'apps/controller/src/network/worker.mjs'), join(target, 'network-worker.mjs'));
 await cp(join(root, 'apps/controller/src/network/bounded-qmp-policy.mjs'), join(target, 'bounded-qmp-policy.mjs'));
 await cp(join(root, 'apps/controller/src/network/parent-exec.py'), join(target, 'network-parent-exec.py'));
-await mkdir(join(root, '.sakura-server/docs'), { recursive: true });
-for (const file of ['network-runtime.md', 'delegated-actions.md', 'incident-capture.md', 'browser-lab.md', 'database-evolution.md', 'model-evaluation.md', 'event-lab.md', 'flow-studio.md', 'media-studio.md', 'learning-lab.md', 'suite-execution.md', 'release-2.8.0.md', 'release-2.8.1.md'])
-  await cp(join(root, 'docs', file), join(root, '.sakura-server/docs', file));
 const networkSources = [
   'scripts/qemu-tools.mjs',
   'apps/controller/src/network-entry.ts',
@@ -89,20 +86,7 @@ const witnessDocs = join(root, '.sakura-witness', 'docs');
 const witnessScripts = join(root, '.sakura-witness', 'scripts');
 await mkdir(witnessDocs, { recursive: true });
 await mkdir(witnessScripts, { recursive: true });
-for (const file of [
-  'ha-failover-check.md',
-  'ha-external-drill.md',
-  'ha-witness-maintenance.md',
-  'snapshot-replications.md',
-  'host-peers.md',
-  'cold-migration.md',
-  'maintenance-drain.md',
-  'fleet-policy-rollout.md',
-  'feature-rollouts.md',
-  'self-update.md',
-  'ha-witness-config.example.json',
-])
-  await cp(join(root, 'docs', file), join(witnessDocs, file));
+await cp(join(root, 'docs', 'ha-witness-config.example.json'), join(witnessDocs, 'ha-witness-config.example.json'));
 await cp(
   join(root, 'scripts', 'ha-witness.service.example'),
   join(witnessScripts, 'ha-witness.service.example'),
@@ -117,6 +101,6 @@ await cp(
 );
 await cp(join(root, 'apps/controller/src', 'project-repository-broker.py'), join(target, 'project-repository-broker.py'));
 await cp(
-  join(root, '.vendor', 'posixloom', 'dist', 'src', 'core', 'assets', 'state-report.sh'),
+  join(root, '.vendor', 'aponia', 'dist', 'src', 'core', 'assets', 'state-report.sh'),
   join(target, 'state-report.sh'),
 );
