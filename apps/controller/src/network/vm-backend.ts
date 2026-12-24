@@ -539,8 +539,9 @@ export class VmNetworkBackend {
           const line = typeof report === 'string'
             ? report.split(/\r?\n/).find((entry) => entry.trimStart().startsWith(streamId + ': '))
             : undefined;
-          const state = line?.match(/,type=stream,(.+)$/)?.[1];
-          if (state === 'listening') break;
+          const state = line?.match(/,type=stream,(.*)$/)?.[1];
+          // Older versions leave the stream status empty even after the listener starts.
+          if (state === 'listening' || state === '') break;
           if (state !== 'initializing')
             throw new Error('QEMU stream listener failed: ' + (state ?? 'missing status'));
           if (performance.now() >= deadline) throw new Error('QEMU stream listener startup timed out');
