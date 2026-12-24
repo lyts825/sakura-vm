@@ -27,6 +27,7 @@ test('compiled controller: VM lifecycle, plugin panels, restart recovery and ret
 }, testInfo) => {
   const backend = await startTestController();
   const software = process.env.SAKURA_TEST_ACCELERATOR === 'tcg';
+  const windowsSoftware = software && process.platform === 'win32';
   const terminalPreparation = software ? 10 * 60_000 : 280_000;
   const errors: string[] = [];
   let failure: unknown;
@@ -55,6 +56,10 @@ test('compiled controller: VM lifecycle, plugin panels, restart recovery and ret
     await dialog.getByLabel('发行版名称').fill('browser-lifecycle');
     if (software)
       await dialog.getByLabel('执行模式').selectOption('tcg');
+    if (windowsSoftware) {
+      await dialog.getByLabel('处理器').selectOption('1');
+      await dialog.getByLabel('内存').selectOption('1024');
+    }
     await dialog.getByRole('button', { name: '创建发行版', exact: true }).click();
     await expect(dialog).not.toBeVisible();
     const vm = (await backend.request('/vms')).find(
@@ -92,14 +97,14 @@ test('compiled controller: VM lifecycle, plugin panels, restart recovery and ret
       360000,
     );
     expect(applied.plan.state).toBe('applied');
-    await page.goto(backend.origin);
-    await expect(page.locator('.terminal-session')).toContainText('SSH 已连接', { timeout: terminalPreparation });
-    // The first project command on Windows TCG also waits for guest task setup.
-    const commandTimeout = software && process.platform === 'win32' ? 240 : 120;
+    // Finish the project task before the browser starts a new terminal session in the guest.
+    const commandTimeout = windowsSoftware ? 240 : 120;
     const executed = await backend.request(`/vms/${vm.id}/exec`, 'POST', {
       command: 'printf browser-real > /workspace/browser.txt; cat /workspace/browser.txt', timeoutSeconds: commandTimeout,
     }, 360_000);
     expect(executed.stdout).toBe('browser-real');
+    await page.goto(backend.origin);
+    await expect(page.locator('.terminal-session')).toContainText('SSH 已连接', { timeout: terminalPreparation });
     await page.getByRole('tab', { name: '文件', exact: true }).click();
     await expect(page.getByText('browser.txt', { exact: true })).toBeVisible({ timeout: software ? 120_000 : 15_000 });
     await page.locator('.machine-actions').getByRole('button', { name: '停止', exact: true }).click();
