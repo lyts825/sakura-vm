@@ -20,6 +20,47 @@ export { networkRuntime, NetworkRuntime, networkDefaults } from './core.ts';
 export type { NetworkIdentity } from './core.ts';
 export type { VmNetworkLease } from './vm-backend.ts';
 
+/** Hand HTTP an established TLS stream so the client sees only application data. */
+function connectHttpTls(socket: net.Socket, options: tls.ConnectionOptions,
+  callback: (...result: [Error, null] | [null, tls.TLSSocket]) => void, signal?: AbortSignal) {
+  let encrypted: tls.TLSSocket;
+  try {
+    signal?.throwIfAborted();
+    encrypted = tls.connect({ ...options, socket });
+  } catch (error) {
+    socket.destroy();
+    callback(error as Error, null);
+    return;
+  }
+  let settled = false;
+  const finish = (error?: Error) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', aborted);
+    encrypted.off('secureConnect', connected);
+    encrypted.off('error', failed);
+    encrypted.off('close', closed);
+    if (error) {
+      encrypted.destroy();
+      callback(error, null);
+    } else callback(null, encrypted);
+  };
+  const connected = () => finish();
+  const failed = (error: Error) => finish(error);
+  const closed = () => finish(new Error('TLS connection closed before handshake completed'));
+  const aborted = () => finish(signal?.reason ?? new Error('TLS handshake cancelled'));
+  const timer = setTimeout(
+    () => finish(Object.assign(new Error('TLS handshake timed out'), { code: 'ETIMEDOUT' })),
+    10_000,
+  );
+  timer.unref();
+  encrypted.once('secureConnect', connected);
+  encrypted.once('error', failed);
+  encrypted.once('close', closed);
+  signal?.addEventListener('abort', aborted, { once: true });
+}
+
 /** Host-issued capability: consumers cannot change its owner or grant themselves another generation. */
 /**
  * 入口 / Entry: NetworkScope.callback@52.
@@ -372,21 +413,16 @@ export class NetworkScope {
         })
         .then(
           (socket) => {
-            connecting.delete(abort);
             if (secure) {
-              // TLS stays at the protocol adapter so existing CA/mTLS/pinning checks retain their meaning.
-              try {
-                const encrypted = tls.connect({
-                  ...options,
-                  socket,
-                  servername: options.servername ?? (net.isIP(options.host) ? undefined : options.host),
-                });
-                callback(null, encrypted);
-              } catch (error) {
-                socket.destroy();
-                callback(error as Error);
-              }
+              connectHttpTls(socket, {
+                ...options,
+                servername: options.servername ?? (net.isIP(options.host) ? undefined : options.host),
+              }, (error, encrypted) => {
+                connecting.delete(abort);
+                callback(error, encrypted ?? undefined);
+              }, abort.signal);
             } else {
+              connecting.delete(abort);
               callback(null, socket);
               socket.resume();
             }
@@ -801,71 +837,11 @@ export class NetworkScope {
           .then(
             (socket) => {
               if (options.protocol === 'https:') {
-                let encrypted: tls.TLSSocket;
-                try {
-                  encrypted = tls.connect({
-                    socket,
-                    host: hostname,
-                    ALPNProtocols: ['http/1.1'],
-                    servername: options.servername || (net.isIP(hostname) ? undefined : hostname),
-                  });
-                } catch (error) {
-                  socket.destroy();
-                  callback(error as Error, null);
-                  return;
-                }
-                let complete = false;
-                /**
-                 * 入口 / Entry: NetworkScope.finish.
-                 * 功能：在提供按所有者划分的网络作用域中，执行此领域的具体处理步骤并返回其结果；本入口产生 `void` 供上层消费（`NetworkScope`）。
-                 * Purpose: Executes the domain-specific processing steps and returns their outcome in `NetworkScope`; this entry produces `void` for its caller. Module context: Provides owner-scoped requests, proxy environments and connection lifecycles over the shared network runtime.
-                 * 处理：通过 `clearTimeout`, `encrypted.off`, `encrypted.destroy`, `callback` 协调依赖；下列分支决定是否继续、返回或拒绝。
-                 * Processing: Coordinates its dependencies through `clearTimeout`, `encrypted.off`, `encrypted.destroy`, `callback`; the branches below determine continuation, return or refusal.
-                 * 分支 / Branches: `complete`; `error`.
-                 * 输入 / Inputs: error: Error optional
-                 * 输出 / Returns: `void`.
-                 * 副作用 / Effects: `clearTimeout`; `encrypted.destroy`; 更新 / updates `complete`.
-                 * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-                 */
-                const finish = (error?: Error) => {
-                  if (complete) return;
-                  complete = true;
-                  clearTimeout(timer);
-                  encrypted.off('error', failed);
-                  encrypted.off('close', closed);
-                  if (error) {
-                    encrypted.destroy();
-                    callback(error, null);
-                  } else callback(null, encrypted);
-                };
-                /**
-                 * 入口 / Entry: NetworkScope.failed.
-                 * 功能：把本层请求转交 `finish`，沿用该实现的结果与失败路径。
-                 * Purpose: Delegates this request to `finish` and propagates the provider result or rejection.
-                 * 输入 / Inputs: error: Error
-                 * 输出 / Returns: `finish(error)`.
-                 * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-                 * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-                 */
-                const failed = (error: Error) => finish(error);
-                /**
-                 * 入口 / Entry: NetworkScope.closed.
-                 * 功能：把本层请求转交 `finish`，沿用该实现的结果与失败路径。
-                 * Purpose: Delegates this request to `finish` and propagates the provider result or rejection.
-                 * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-                 * 输出 / Returns: `finish(new Error('TLS connection closed before handshake completed'))`.
-                 * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-                 * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-                 */
-                const closed = () => finish(new Error('TLS connection closed before handshake completed'));
-                const timer = setTimeout(
-                  () => finish(Object.assign(new Error('TLS handshake timed out'), { code: 'ETIMEDOUT' })),
-                  10_000,
-                );
-                timer.unref();
-                encrypted.once('secureConnect', () => finish());
-                encrypted.once('error', failed);
-                encrypted.once('close', closed);
+                connectHttpTls(socket, {
+                  host: hostname,
+                  ALPNProtocols: ['http/1.1'],
+                  servername: options.servername || (net.isIP(hostname) ? undefined : hostname),
+                }, callback);
               } else {
                 callback(null, socket);
                 socket.resume();

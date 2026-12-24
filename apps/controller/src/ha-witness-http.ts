@@ -123,17 +123,15 @@ export function haHttpsRequest(urlText: string, method: 'GET' | 'POST',
      * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
      */
     request.once('socket', (socket) => {
-      socket.once('secureConnect', () => {
-        try {
-          const raw = (socket as TLSSocket).getPeerCertificate(true)?.raw;
-          const cert = raw ? new X509Certificate(raw) : null;
-          if (!cert || cert.fingerprint256 !== options.fingerprint ||
-              Date.parse(cert.validFrom) > Date.now() ||
-              Date.parse(cert.validTo) <= Date.now())
-            throw new AppError('见证上游证书指纹无效', 409);
-          request.end(body);
-        } catch (error) { request.destroy(error as Error); }
-      });
+      try {
+        const raw = (socket as TLSSocket).getPeerCertificate(true)?.raw;
+        const cert = raw ? new X509Certificate(raw) : null;
+        if (!cert || cert.fingerprint256 !== options.fingerprint ||
+            Date.parse(cert.validFrom) > Date.now() ||
+            Date.parse(cert.validTo) <= Date.now())
+          throw new AppError('见证上游证书指纹无效', 409);
+        request.end(body);
+      } catch (error) { request.destroy(error as Error); }
     });
     request.on('error', reject);
     if (!options.fingerprint) request.end(body);

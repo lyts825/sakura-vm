@@ -476,14 +476,12 @@ function requestPeer(
       },
     );
     request.once('socket', (socket) => {
-      socket.once('secureConnect', () => {
-        try {
-          checkPinnedCertificate(socket as TLSSocket, pin);
-          request.end(body);
-        } catch (error) {
-          request.destroy(error as Error);
-        }
-      });
+      try {
+        checkPinnedCertificate(socket as TLSSocket, pin);
+        request.end(body);
+      } catch (error) {
+        request.destroy(error as Error);
+      }
     });
     request.on('error', reject);
   });
@@ -535,16 +533,14 @@ function connectPinnedPeerStream(urlText: string, pin: string, path: string, tok
       clearTimeout(timer);
       reject(error);
     };
-    request.once('socket', (socket) =>
-      socket.once('secureConnect', () => {
-        try {
-          checkPinnedCertificate(socket as TLSSocket, pin);
-          request.end();
-        } catch (error) {
-          request.destroy(error as Error);
-        }
-      }),
-    );
+    request.once('socket', (socket) => {
+      try {
+        checkPinnedCertificate(socket as TLSSocket, pin);
+        request.end();
+      } catch (error) {
+        request.destroy(error as Error);
+      }
+    });
     /**
      * 入口 / Entry: connectPinnedPeerStream.callback@366.
      * 功能：响应登记事件，按下述条件处理当前连接或资源的数据（request.once / connect）。
@@ -2226,35 +2222,22 @@ export class HostPeers {
          * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
          */
         request.once('socket', (socket) => {
-          /**
-           * 入口 / Entry: HostPeers.upload.callback@1356.
-           * 功能：响应登记事件，按下述条件处理当前连接或资源的数据（socket.once / secureConnect）。
-           * Purpose: Handles the registered event and processes current connection/resource data under the conditions below (socket.once / secureConnect).
-           * 输入 / Inputs: 无显式参数；可使用捕获状态 / no explicit parameters; may use captured state.
-           * 输出 / Returns: 无显式返回值；异步实现成功时完成 Promise / no explicit value; async implementations resolve on success.
-           * 副作用 / Effects: 此函数体没有直接状态赋值；所委派调用的 I/O 见其提供者契约 / no direct state assignment in this body; delegated I/O follows the provider contract.
-           * 失败 / Failure: 无直接 throw；依赖调用仍可能抛出或拒绝，处理方式见本实现 / no direct throw; dependency calls may throw or reject as handled by this implementation.
-           * 失败处理：catch 分支执行 `fail(error as Error);`，是否吞掉错误或重新拒绝由这些语句决定。
-           * Failure handling: Catch paths execute `fail(error as Error);`; these statements determine whether a failure is absorbed or rejected again.
-           */
-          socket.once('secureConnect', () => {
-            try {
-              checkPinnedCertificate(socket as TLSSocket, peer.fingerprint);
-              void produce(request, operationSignal)
-                .then(() => {
-                  producerDone = true;
-                  if (!reply && !request.writableEnded) request.end();
-                  complete();
-                })
-                .catch((error) => {
-                  producerDone = true;
-                  if (reply) complete();
-                  else fail(error as Error);
-                });
-            } catch (error) {
-              fail(error as Error);
-            }
-          });
+          try {
+            checkPinnedCertificate(socket as TLSSocket, peer.fingerprint);
+            void produce(request, operationSignal)
+              .then(() => {
+                producerDone = true;
+                if (!reply && !request.writableEnded) request.end();
+                complete();
+              })
+              .catch((error) => {
+                producerDone = true;
+                if (reply) complete();
+                else fail(error as Error);
+              });
+          } catch (error) {
+            fail(error as Error);
+          }
         });
       });
     } finally {
