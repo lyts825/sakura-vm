@@ -4,6 +4,7 @@
  */
 import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { HostNetworkPool } from './host-pool.ts';
 import { ROOT } from '../paths.ts';
 import { qemuToolPath } from '../../../../scripts/qemu-tools.mjs';
@@ -125,7 +126,7 @@ export class VmNetworkBackend {
    * 设计：同一实例不能重复附加，端口配置在固定工作进程中串行；部分准备失败只收回本次申请资源。
    * Design: Duplicate attachment is refused, port changes serialize on the pinned worker and partial failure closes only this attempt's resources.
    * 输入 / Inputs: options: VmNetworkOptions
-   * 输出 / Returns: Promise<VmNetworkLease>；结果来自 / values from `await serial(async () => { const port = await availablePort(); for (const config of [ userConfig(), { type: 'stream', id: id …`.
+   * 输出 / Returns: Promise<VmNetworkLease>；结果来自 / values from `await serial(async () => { const port = await availablePort(); await add(userConfig()); …`.
    * 副作用 / Effects: `randomUUID().replaceAll`; `this.leases.set`; `lease.close().catch`; `lease.close`.
    * 拒绝 / Refusals: 条件 / conditions `this.closed`; `this.leases.has(options.vmId)`; 异常 / errors `new Error('VM network backend is closed')`; `new Error('VM already has a network attachment')`.
    * 失败处理：catch 分支执行 `await lease.close().catch(() => {});`; `throw error;`，是否吞掉错误或重新拒绝由这些语句决定。
@@ -520,19 +521,33 @@ export class VmNetworkBackend {
        */
       return await serial(async () => {
         const port = await availablePort();
-        for (const config of [
-          userConfig(),
-          {
-            type: 'stream',
-            id: id + 's',
-            server: true,
-            addr: { type: 'inet', host: '127.0.0.1', port: String(port) },
-          },
-          { type: 'hubport', id: id + 'hu', hubid, netdev: id + 'u' },
-          { type: 'hubport', id: id + 'hs', hubid, netdev: id + 's' },
-        ]) {
-          await add(config);
+        const streamId = id + 's';
+        await add(userConfig());
+        await add({
+          type: 'stream',
+          id: streamId,
+          server: true,
+          addr: { type: 'inet', host: '127.0.0.1', port: String(port) },
+        });
+        // QEMU starts the stream listener asynchronously after acknowledging netdev_add.
+        // Observe the registered device without occupying its single Ethernet connection.
+        const deadline = performance.now() + 5000;
+        for (;;) {
+          abort.signal.throwIfAborted();
+          const report = await command('human-monitor-command', { 'command-line': 'info network' });
+          abort.signal.throwIfAborted();
+          const line = typeof report === 'string'
+            ? report.split(/\r?\n/).find((entry) => entry.trimStart().startsWith(streamId + ': '))
+            : undefined;
+          const state = line?.match(/,type=stream,(.+)$/)?.[1];
+          if (state === 'listening') break;
+          if (state !== 'initializing')
+            throw new Error('QEMU stream listener failed: ' + (state ?? 'missing status'));
+          if (performance.now() >= deadline) throw new Error('QEMU stream listener startup timed out');
+          await delay(25, undefined, { signal: abort.signal });
         }
+        await add({ type: 'hubport', id: id + 'hu', hubid, netdev: id + 'u' });
+        await add({ type: 'hubport', id: id + 'hs', hubid, netdev: streamId });
         netdev = `stream,id=sakura-net,server=off,addr.type=inet,addr.host=127.0.0.1,addr.port=${port}`;
         abort.signal.throwIfAborted();
         return lease;
